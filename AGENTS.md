@@ -2,6 +2,13 @@
 
 Shared instructions for Codex, GitHub Copilot, and Claude Code.
 
+## Optional Home orientation
+
+Agents with Home access may consult `../home/AGENTS.md` when working from
+sibling primary checkouts. In an Orca worktree, use the primary Home path
+supplied by the coordinator. Catchlogr's own instructions govern implementation,
+and contributors can work here independently of Home.
+
 ## Work efficiently
 - Give a short plan before editing, then proceed within the requested scope.
 - Inspect the working-tree diff; preserve unrelated changes.
