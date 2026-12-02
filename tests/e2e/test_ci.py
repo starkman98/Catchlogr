@@ -14,10 +14,20 @@ class HostOwnershipTests(unittest.TestCase):
         children = []
         with patch.object(emulator, "emulator_ready", return_value=True), \
                 patch.object(emulator, "appium_ready", return_value=True), \
+                patch.object(emulator.subprocess, "run", return_value=Mock(returncode=0, stdout="catchlogr-api36\nOK\n")), \
                 patch.object(emulator.subprocess, "Popen") as spawn:
             emulator.start_hosts(children, Mock())
         spawn.assert_not_called()
         self.assertEqual(children, [])
+
+    def test_existing_unrelated_emulator_is_left_alone(self):
+        response = Mock(returncode=0, stdout="unrelated-avd\nOK\n")
+        with patch.object(emulator, "emulator_ready", return_value=True), \
+                patch.object(emulator.subprocess, "run", return_value=response), \
+                patch.object(emulator.subprocess, "Popen") as spawn:
+            with self.assertRaisesRegex(emulator.BlockedError, "dedicated catchlogr-api36 AVD"):
+                emulator.start_hosts([], Mock())
+        spawn.assert_not_called()
 
     def test_partial_host_startup_failure_stops_owned_process(self):
         child = Mock()

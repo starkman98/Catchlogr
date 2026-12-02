@@ -363,7 +363,10 @@ python3 tests/e2e/run.py --scenario saved-trip
 
 The runner builds the worktree's Local `com.catchlogr.e2e` APK and starts a
 fresh stack before launching missing hosts for `emulator-5554` (AVD
-`catchlogr-api36` by default). It registers and confirms `saved-journey@catchlogr.test` through the
+`catchlogr-api36` by default). The automatic launcher uses a temporary AVD
+overlay with 3 GiB of RAM and four virtual cores. If the default serial is
+already running, the runner verifies that it belongs to the dedicated AVD.
+It registers and confirms `saved-journey@catchlogr.test` through the
 normal API, Mailpit and Web flow. The fixture has one trip named **Willow Lake
 morning**, dated June 12, 2025, and one **Northern pike** catch.
 Appium signs in through the app and opens the trip. It verifies **Catches (1)**
@@ -469,6 +472,65 @@ on Linux; the actual Android target builds with existing XAML warnings. No share
 database is used or reset. The host owner subsequently installed the Actions runner, which was verified
 online and listening for jobs. The scenario result above is a local execution
 of the CI entry point, not a completed GitHub Actions job.
+
+## Agent Android verification
+
+Write tickets with the starting state, user actions, and a visible expected
+outcome. Include an app restart when persistence is part of the change. The
+implementer runs the check or delegates it. The reviewer repeats it on the
+exact review commit in a separate clean checkout and reports what they observe.
+Routine checks run on the agent-server. Follow the [laptop verification runbook](ANDROID_LAPTOP_VERIFICATION.md)
+for an owner-requested live or Samsung check.
+
+Use the [isolated E2E prerequisites and environment](#isolated-authentication-and-sync-e2e)
+from the checkout under test. Run `python3 tests/e2e/run.py --scenario saved-trip`
+for the saved trip journey. To explore a ticket before a saved scenario exists,
+launch an interactive session from that same entry point.
+
+```sh
+python3 tests/e2e/run.py --explore --state populated --minutes 10
+```
+
+`signed-out` opens the sign-in form and is the default. `empty` signs into a
+confirmed synthetic account with no trips. `populated` signs into a fresh
+account with the Willow Lake morning trip and one Northern pike catch, 42 cm
+and 900 g. The runner builds the checkout, starts its own isolated backend,
+and holds the host lock while the session is active. The 1–30 minute UI window
+starts when the runner prints `READY` and the path to `session.json`.
+
+Keep the launcher in its own terminal. Read `session.json` for the loopback
+Appium server, active session ID, emulator serial, package, expiry, and
+observation path. Use that WebDriver session's `/source` and `/element`
+endpoints to inspect the accessibility tree and act on XAML `AutomationId`
+values or visible text. The existing [Android controls](../tests/e2e/android.mjs)
+can join it with `new Android(sessionId)`. Leave session teardown to the
+launcher. To restart in the same session, call `android.restart()` or use
+Appium's `mobile: terminateApp` and `mobile: activateApp` with the reported E2E
+package. The app data and disposable backend survive this restart.
+
+When done, write the following JSON to a temporary file in the run directory
+and rename it to the observation path in `session.json`.
+
+```json
+{
+  "steps": ["Open the saved trip and its catch", "Restart and reopen the trip"],
+  "expected": "The Northern pike catch remains visible after restart.",
+  "actual": "The trip showed one Northern pike catch before and after restart.",
+  "outcome": "pass"
+}
+```
+
+Use `fail` when the behavior differs from the expectation and `blocked` when
+you cannot exercise it. The launcher writes `result.json` with the observation,
+commit and device, then exits. Ctrl+C cancels the run. Expiry without an
+observation reports `blocked`. Completion, expiry and cancellation release
+Appium, the E2E app state and the disposable backend owned by the run.
+
+Capture a screenshot in the run directory when a visible state helps explain a
+result. `adb -s SERIAL exec-out screencap -p` can capture it on the dedicated
+device. Use `E2E_RECORD_VIDEO=1` when a short launch clip helps explain an
+interaction. Screenshots and recordings are subject to the same
+[local evidence retention](#isolated-authentication-and-sync-e2e).
 
 ## Android emulator and Appium verification
 

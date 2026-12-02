@@ -18,6 +18,7 @@ from host_lock import host_lock
 from android_host import build_android, prepare_android
 from emulator import managed_hosts
 from evidence import run_evidence
+from exploration import explore, exploration_minutes
 from recording import record_android
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,12 +40,15 @@ def execute(args, artifacts, ci=False):
     recording = clip_seconds if env.get("E2E_RECORD_VIDEO") == "1" else None
     with disposable_backend(env), hosts, android:
         with record_android(adb, args.device, artifacts, recording):
+            if args.explore:
+                return explore(args.state, args.minutes, artifacts, env)
             run_scenario(args, artifacts, env)
 
 
 def should_start_hosts(args, ci):
     """Provision the default emulator for CI and the one-command journey."""
-    return not args.backend_only and args.device == "emulator-5554" and (ci or args.scenario is not None)
+    wants_hosts = ci or args.scenario is not None or args.explore
+    return not args.backend_only and args.device == "emulator-5554" and wants_hosts
 
 
 def run_scenario(args, artifacts, env):
@@ -97,8 +101,16 @@ def main(ci=False):
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
     mode.add_argument("--scenario", choices=["saved-trip"], help="Run a saved Android user journey")
+    mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
+    parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
+    parser.add_argument("--minutes", type=exploration_minutes, help="Exploratory UI time limit (1–30, default: 10)")
     args = parser.parse_args()
+    has_exploration_options = args.state is not None or args.minutes is not None
+    if has_exploration_options and not args.explore:
+        parser.error("--state and --minutes require --explore")
+    args.state = args.state or "signed-out"
+    args.minutes = args.minutes if args.minutes is not None else 10
     signal.signal(signal.SIGINT, interrupt)
     signal.signal(signal.SIGTERM, interrupt)
     report = new_report(args)
@@ -115,13 +127,14 @@ def main(ci=False):
 def new_report(args):
     """Describe the requested run before acquiring any shared resources."""
     commit, dirty = checkout_identity()
-    scenario = args.scenario or ("backend-auth" if args.backend_only else "android-e2e")
+    scenario = "explore" if args.explore else args.scenario or ("backend-auth" if args.backend_only else "android-e2e")
     expected = {
+        "explore": "Exercise the ticket's acceptance steps through the Android UI.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
         "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage, and isolate accounts.",
     }
-    return {
+    report = {
         "commit": commit,
         "dirty": dirty,
         "scenario": scenario,
@@ -129,6 +142,9 @@ def new_report(args):
         "expected": expected[scenario],
         "backendOnly": args.backend_only,
     }
+    if args.explore:
+        report["startingState"] = args.state
+    return report
 
 
 def checkout_identity():
@@ -157,7 +173,7 @@ def require_tools(args, manage_hosts):
 def run_and_report(args, ci, report, artifacts):
     try:
         require_tools(args, should_start_hosts(args, ci))
-        execute(args, artifacts, ci=ci)
+        exploration = execute(args, artifacts, ci=ci)
     except BlockedError as error:
         return show_result(report, str(error), 2, artifacts)
     except KeyboardInterrupt:
@@ -167,6 +183,10 @@ def run_and_report(args, ci, report, artifacts):
     except (OSError, subprocess.SubprocessError) as error:
         # Do not expose subprocess environments, email links, or response bodies.
         return show_result(report, f"{type(error).__name__}. See the failing step above.", 1, artifacts)
+    if exploration is not None:
+        report.update(steps=exploration["steps"], expected=exploration["expected"])
+        status = {"pass": 0, "fail": 1, "blocked": 2}[exploration["outcome"]]
+        return show_result(report, exploration["actual"], status, artifacts)
     actual = ("Willow Lake morning showed Catches (1) and Northern pike after sign-in and after relaunch."
               if args.scenario == "saved-trip" else "All scenario assertions passed.")
     return show_result(report, actual, 0, artifacts)

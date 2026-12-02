@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PACKAGE, waitFor } from './support.mjs';
 
-const SERVER = 'http://127.0.0.1:4723';
+export const SERVER = 'http://127.0.0.1:4723';
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
 /** Drives only the disposable E2E package on the explicitly selected emulator. */
 export class Android {
-  constructor() {
+  constructor(sessionId) {
+    this.prefix = sessionId ? `/session/${sessionId}` : undefined;
     this.interrupted = false;
     for (const signal of ['SIGINT', 'SIGTERM']) {
       process.once(signal, () => { this.interrupted = true; });
@@ -29,7 +30,7 @@ export class Android {
     return result.value;
   }
 
-  async start() {
+  async start(commandTimeout = 300) {
     const result = await this.command('POST', '/session', {
       capabilities: { alwaysMatch: {
         platformName: 'Android',
@@ -40,13 +41,14 @@ export class Android {
         'appium:noReset': true,
         'appium:autoGrantPermissions': true,
         'appium:forceAppLaunch': true,
-        'appium:newCommandTimeout': 300,
+        'appium:newCommandTimeout': commandTimeout,
         'appium:adbExecTimeout': 120000,
         'appium:uiautomator2ServerInstallTimeout': 120000,
         'appium:uiautomator2ServerLaunchTimeout': 120000,
       } },
     });
     this.prefix = `/session/${result.sessionId}`;
+    return result.sessionId;
   }
 
   async source() { return this.command('GET', `${this.prefix}/source`); }

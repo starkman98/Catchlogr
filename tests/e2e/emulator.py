@@ -27,24 +27,34 @@ def emulator_ready():
 
 def start_hosts(processes, log):
     """Reuse live hosts or start owned processes with bounded readiness waits."""
+    avd = os.environ.get("E2E_AVD", "catchlogr-api36")
     if not emulator_ready():
         require_free_ports(5554, 5555)
         start_process(processes, log, [
-            "emulator", "-avd", os.environ.get("E2E_AVD", "catchlogr-api36"), "-port", "5554",
+            "emulator", "-avd", avd, "-port", "5554",
             "-no-window", "-no-audio", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
-            "-memory", "2048", "-cores", "2", "-no-snapshot", "-no-metrics",
+            "-memory", "3072", "-cores", "4", "-no-snapshot", "-no-metrics", "-read-only",
         ])
         deadline = time.monotonic() + 180
         while not emulator_ready():
             if time.monotonic() > deadline:
                 raise RuntimeError("Dedicated emulator did not boot within 180 seconds")
             time.sleep(2)
+    require_avd(avd)
     if not appium_ready():
         require_free_ports(4723)
         start_process(processes, log, [
             "appium", "--address", "127.0.0.1", "--port", "4723", "--log-level", "warn", "--log-no-colors",
         ])
         wait_http("http://127.0.0.1:4723/status")
+
+
+def require_avd(avd):
+    """Refuse to install test builds on an unrelated emulator at the default serial."""
+    response = subprocess.run(["adb", "-s", "emulator-5554", "emu", "avd", "name"],
+                              capture_output=True, text=True, timeout=10)
+    if response.returncode != 0 or response.stdout.splitlines()[:1] != [avd]:
+        raise BlockedError(f"emulator-5554 must be the dedicated {avd} AVD")
 
 
 def start_process(processes, log, command):

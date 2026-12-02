@@ -67,6 +67,22 @@ class RunnerCliTests(unittest.TestCase):
         self.assertEqual(report["outcome"], "blocked")
         self.assertIn("Missing prerequisite: docker", report["actual"])
 
+    def test_exploratory_starting_state_is_recorded_when_launch_is_blocked(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            result = subprocess.run(
+                [sys.executable, str(RUN), "--explore", "--state", "populated", "--minutes", "2"],
+                env={**os.environ, "PATH": "/nonexistent", "XDG_STATE_HOME": temporary},
+                capture_output=True, text=True, timeout=5,
+            )
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("Missing prerequisite: docker", result.stdout)
+            report_path, = Path(temporary).glob("catchlogr/android-e2e/*/result.json")
+            report = json.loads(report_path.read_text())
+        self.assertEqual(report["scenario"], "explore")
+        self.assertEqual(report["startingState"], "populated")
+        self.assertEqual(report["device"], "emulator-5554")
+        self.assertEqual(report["outcome"], "blocked")
+
     def test_local_evidence_expires_and_stays_within_the_size_cap(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

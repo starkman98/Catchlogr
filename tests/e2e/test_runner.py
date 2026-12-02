@@ -22,7 +22,7 @@ class CleanupTests(unittest.TestCase):
             if "up" in args:
                 raise RuntimeError("Simulated partial startup failure")
 
-        options = argparse.Namespace(backend_only=True, device="emulator-5554", scenario=None)
+        options = argparse.Namespace(backend_only=True, device="emulator-5554", scenario=None, explore=False)
         with patch.object(runner, "require_free_ports"), patch.object(runner, "certificates"), \
                 patch.object(runner, "run", side_effect=command):
             with self.assertRaises(RuntimeError):
@@ -76,7 +76,7 @@ class CleanupTests(unittest.TestCase):
         def command(*args, **_kwargs):
             commands.append(args)
 
-        options = argparse.Namespace(backend_only=False, device="emulator-5554", scenario=None)
+        options = argparse.Namespace(backend_only=False, device="emulator-5554", scenario=None, explore=False)
         with patch.object(runner, "require_free_ports"), patch.object(runner, "certificates"), \
                 patch.object(runner, "build_android", return_value="/fake/adb"), \
                 patch.object(runner, "prepare_android", side_effect=android), \

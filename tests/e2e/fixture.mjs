@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { confirmAccount, registerAccount } from './account.mjs';
+import { API, jsonRequest, login } from './support.mjs';
+
+const EMAIL = 'saved-journey@catchlogr.test';
+const PASSWORD = 'Saved journey beside the reeds 42!';
+export const TRIP = 'Willow Lake morning';
+export const SPECIES = 'Northern pike';
+
+/** Prepare a confirmed account and optionally a fixed trip and catch through the real API. */
+export async function seedFixture(state) {
+  await registerAccount(EMAIL, PASSWORD);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    await confirmAccount(browser, EMAIL);
+  } finally {
+    await browser.close();
+  }
+  if (state === 'empty') return;
+
+  const signedIn = await login(EMAIL, PASSWORD);
+  assert.equal(signedIn.status, 200, 'Fixture account must be confirmed');
+  const { accessToken } = await signedIn.json();
+  const headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  const trip = await jsonRequest(`${API}/api/fishing-trips`, {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      name: TRIP, locationName: 'Willow Lake', startTime: '2025-06-12T08:00:00Z',
+      endTime: '2025-06-12T10:00:00Z',
+    }),
+  });
+  await jsonRequest(`${API}/api/fishing-trips/${trip.id}/catches`, {
+    method: 'POST', headers,
+    body: JSON.stringify({
+      species: SPECIES, length: 42, weight: 900, caughtAt: '2025-06-12T08:30:00Z',
+    }),
+  });
+}
+
+/** Sign into the fixed synthetic account through the app and confirm its initial trip list. */
+export async function signIntoFixture(android, state) {
+  await android.fill('LoginEmailEntry', EMAIL);
+  await android.fill('LoginPasswordEntry', PASSWORD);
+  await android.click('LoginButton');
+  await android.waitVisibleText(state === 'empty' ? 'No fishing trips yet.' : TRIP);
+}
