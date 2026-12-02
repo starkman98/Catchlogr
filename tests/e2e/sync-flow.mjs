@@ -70,12 +70,7 @@ async function recoverOffline(android, headers) {
     await createCatch(android, 'Offline E2E perch');
     await android.waitText('Offline E2E trip');
     // Relaunch while the API is still stopped: this proves SQLite persistence.
-    await android.command('POST', `${android.prefix}/execute/sync`, {
-      script: 'mobile: terminateApp', args: [{ appId: PACKAGE }],
-    });
-    await android.command('POST', `${android.prefix}/execute/sync`, {
-      script: 'mobile: activateApp', args: [{ appId: PACKAGE }],
-    });
+    await android.restart();
     await android.waitText('Offline E2E trip');
   } finally {
     apiService('start');

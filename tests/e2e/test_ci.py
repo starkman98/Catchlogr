@@ -4,7 +4,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-import ci
+import emulator
 
 
 class HostOwnershipTests(unittest.TestCase):
@@ -12,10 +12,10 @@ class HostOwnershipTests(unittest.TestCase):
 
     def test_live_hosts_are_reused(self):
         children = []
-        with patch.object(ci, "emulator_ready", return_value=True), \
-                patch.object(ci, "appium_ready", return_value=True), \
-                patch.object(ci.subprocess, "Popen") as spawn:
-            ci.start_hosts(children, Mock())
+        with patch.object(emulator, "emulator_ready", return_value=True), \
+                patch.object(emulator, "appium_ready", return_value=True), \
+                patch.object(emulator.subprocess, "Popen") as spawn:
+            emulator.start_hosts(children, Mock())
         spawn.assert_not_called()
         self.assertEqual(children, [])
 
@@ -27,13 +27,12 @@ class HostOwnershipTests(unittest.TestCase):
             raise RuntimeError("Appium startup failed")
 
         with tempfile.TemporaryDirectory() as temporary, \
-                patch.object(ci, "ROOT", Path(temporary)), \
-                patch.object(ci.signal, "signal"), \
-                patch.object(ci, "start_hosts", side_effect=fail_after_start), \
-                patch.object(ci, "stop_hosts") as stop:
+                patch.object(emulator, "start_hosts", side_effect=fail_after_start), \
+                patch.object(emulator, "stop_child") as stop:
             with self.assertRaises(RuntimeError):
-                ci.main()
-        stop.assert_called_once_with([child])
+                with emulator.managed_hosts(Path(temporary) / "host.log"):
+                    self.fail("A failed host cannot run a scenario")
+        stop.assert_called_once_with(child, timeout=15)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run isolated Catchlogr authentication and sync E2E on a Linux Android host."""
 import argparse
-import fcntl
+from contextlib import contextmanager, nullcontext
 import json
 import os
 from pathlib import Path
@@ -9,28 +9,63 @@ import secrets
 import shutil
 import signal
 import ssl
+import subprocess
 import tempfile
 import uuid
 
-from host import run, certificates, require_free_ports, wait_http
-from android_host import prepare_android
+from host import BlockedError, finish_cleanup, run, certificates, require_free_ports, wait_http
+from host_lock import host_lock
+from android_host import build_android, prepare_android
+from emulator import managed_hosts
+from evidence import run_evidence
 from recording import record_android
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-PACKAGE = "com.catchlogr.e2e"
 
 
-def execute(args, artifacts):
+def execute(args, artifacts, ci=False):
     """Own one disposable Compose project and clean it on success or failure."""
     print("Checking dedicated E2E ports and prerequisites...", flush=True)
     require_free_ports()
     env = os.environ.copy()
     env["E2E_DEVICE"] = args.device
     env["E2E_ARTIFACTS"] = str(artifacts)
-    adb = None
-    if not args.backend_only:
-        adb = prepare_android(args.device, env)
+    env["E2E_CAPTURE_SUCCESS"] = "1" if ci else "0"
+    adb = None if args.backend_only else build_android(args.device, env)
+    hosts = managed_hosts(artifacts / "host.log") if should_start_hosts(args, ci) else nullcontext()
+    android = prepare_android(adb, args.device, env) if adb else nullcontext()
+    clip_seconds = 0 if ci else 120
+    recording = clip_seconds if env.get("E2E_RECORD_VIDEO") == "1" else None
+    with disposable_backend(env), hosts, android:
+        with record_android(adb, args.device, artifacts, recording):
+            run_scenario(args, artifacts, env)
+
+
+def should_start_hosts(args, ci):
+    """Provision the default emulator for CI and the one-command journey."""
+    return not args.backend_only and args.device == "emulator-5554" and (ci or args.scenario is not None)
+
+
+def run_scenario(args, artifacts, env):
+    script = "saved-trip.mjs" if args.scenario == "saved-trip" else "auth-smoke.mjs"
+    command = ["node", str(HERE / script)]
+    if args.backend_only:
+        command.append("--backend-only")
+    step = artifacts / "journey-step.txt"
+    try:
+        run(*command, env=env, interrupt_timeout=200)
+    except subprocess.CalledProcessError as error:
+        if step.is_file():
+            raise RuntimeError("Journey stopped during: " + step.read_text()) from error
+        raise
+    finally:
+        step.unlink(missing_ok=True)
+
+
+@contextmanager
+def disposable_backend(env):
+    """Create and dispose the uniquely named migration-backed stack."""
     with tempfile.TemporaryDirectory(prefix="catchlogr-e2e-certs-") as temporary:
         certs = Path(temporary)
         certificates(certs)
@@ -46,19 +81,10 @@ def execute(args, artifacts):
             wait_http("http://127.0.0.1:15001/health")
             wait_http("https://localhost:17056/confirm-email", ssl.create_default_context(cafile=str(certs / "ca.crt")))
             wait_http("http://127.0.0.1:18025/api/v1/info")
-            command = ["node", str(HERE / "auth-smoke.mjs")]
-            if args.backend_only:
-                command.append("--backend-only")
-            with record_android(adb, args.device, artifacts, env.get("E2E_RECORD_VIDEO") == "1"):
-                run(*command, env=env)
+            yield
         finally:
-            # Restrict cleanup to the generated project and our separate app package.
-            try:
-                if adb:
-                    run(adb, "-s", args.device, "shell", "am", "force-stop", PACKAGE)
-                    run(adb, "-s", args.device, "shell", "pm", "clear", PACKAGE)
-            finally:
-                run(*compose, "down", "--volumes", "--remove-orphans", env=env)
+            with finish_cleanup():
+                run(*compose, "down", "--volumes", "--remove-orphans", env=env, timeout=90)
 
 
 def interrupt(_signal, _frame):
@@ -66,34 +92,96 @@ def interrupt(_signal, _frame):
     raise KeyboardInterrupt
 
 
-def main():
+def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
+    mode.add_argument("--scenario", choices=["saved-trip"], help="Run a saved Android user journey")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
     args = parser.parse_args()
+    signal.signal(signal.SIGINT, interrupt)
     signal.signal(signal.SIGTERM, interrupt)
-    for tool in ("docker", "openssl", "node", "dotnet"):
+    report = new_report(args)
+    try:
+        with host_lock(), run_evidence(ci) as artifacts:
+            return run_and_report(args, ci, report, artifacts)
+    except (OSError, BlockedError) as error:
+        reason = str(error) if isinstance(error, BlockedError) else f"Host access failed ({type(error).__name__})"
+        return show_result(report, reason, 2)
+    except KeyboardInterrupt:
+        return show_result(report, "Cancelled", 130)
+
+
+def new_report(args):
+    """Describe the requested run before acquiring any shared resources."""
+    commit, dirty = checkout_identity()
+    scenario = args.scenario or ("backend-auth" if args.backend_only else "android-e2e")
+    expected = {
+        "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
+        "backend-auth": "Register, confirm email, and sign in.",
+        "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage, and isolate accounts.",
+    }
+    return {
+        "commit": commit,
+        "dirty": dirty,
+        "scenario": scenario,
+        "device": None if args.backend_only else args.device,
+        "expected": expected[scenario],
+        "backendOnly": args.backend_only,
+    }
+
+
+def checkout_identity():
+    """Capture the checkout's commit and whether its source has local changes."""
+    try:
+        commit = run("git", "rev-parse", "HEAD", capture_output=True, text=True, timeout=5).stdout.strip()
+        changes = run("git", "status", "--porcelain", capture_output=True, text=True, timeout=5)
+        return commit, bool(changes.stdout)
+    except (OSError, subprocess.SubprocessError):
+        return None, None
+
+
+def require_tools(args, manage_hosts):
+    tools = ["docker", "openssl", "node"]
+    if not args.backend_only:
+        tools.append("dotnet")
+    if manage_hosts:
+        tools.append("adb")
+    for tool in tools:
         if not shutil.which(tool):
-            parser.error(f"Missing prerequisite: {tool}")
+            raise BlockedError(f"Missing prerequisite: {tool}")
     if not (HERE / "node_modules/playwright").is_dir():
-        parser.error("Run npm ci --prefix tests/e2e and install Playwright Chromium first")
-    base = ROOT / "artifacts/e2e"
-    base.mkdir(parents=True, exist_ok=True)
-    with (base / "run.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        artifacts = base / uuid.uuid4().hex
-        artifacts.mkdir(mode=0o700)
-        try:
-            execute(args, artifacts)
-        except (Exception, KeyboardInterrupt) as error:
-            # Do not expose subprocess environments, email links, or response bodies.
-            print(f"E2E failed ({type(error).__name__}). See the failing step above.", flush=True)
-            if isinstance(error, RuntimeError):
-                print(str(error), flush=True)
-            (artifacts / "result.json").write_text(json.dumps({"passed": False, "backendOnly": args.backend_only}))
-            return 130 if isinstance(error, KeyboardInterrupt) else 1
-        (artifacts / "result.json").write_text(json.dumps({"passed": True, "backendOnly": args.backend_only}))
-    return 0
+        raise BlockedError("Run npm ci --prefix tests/e2e and install Playwright Chromium first")
+
+
+def run_and_report(args, ci, report, artifacts):
+    try:
+        require_tools(args, should_start_hosts(args, ci))
+        execute(args, artifacts, ci=ci)
+    except BlockedError as error:
+        return show_result(report, str(error), 2, artifacts)
+    except KeyboardInterrupt:
+        return show_result(report, "Cancelled", 130, artifacts)
+    except RuntimeError as error:
+        return show_result(report, str(error), 1, artifacts)
+    except (OSError, subprocess.SubprocessError) as error:
+        # Do not expose subprocess environments, email links, or response bodies.
+        return show_result(report, f"{type(error).__name__}. See the failing step above.", 1, artifacts)
+    actual = ("Willow Lake morning showed Catches (1) and Northern pike after sign-in and after relaunch."
+              if args.scenario == "saved-trip" else "All scenario assertions passed.")
+    return show_result(report, actual, 0, artifacts)
+
+
+def show_result(report, actual, status, artifacts=None):
+    """Print a short result and keep the JSON CI consumers already use."""
+    outcome = {0: "pass", 1: "fail", 2: "blocked", 130: "fail"}[status]
+    report.update(outcome=outcome, passed=status == 0, actual=actual)
+    print(f"{outcome.upper()} {report['scenario']} | {report['device'] or 'backend'} | "
+          f"{report['commit'] or 'unknown commit'}{' (dirty)' if report['dirty'] else ''} | {actual}", flush=True)
+    if artifacts:
+        (artifacts / "result.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(f"Result: {artifacts / 'result.json'}", flush=True)
+    return status
 
 
 if __name__ == "__main__":

@@ -7,12 +7,21 @@ const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
 /** Drives only the disposable E2E package on the explicitly selected emulator. */
 export class Android {
+  constructor() {
+    this.interrupted = false;
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, () => { this.interrupted = true; });
+    }
+  }
+
   async command(method, path, data) {
+    // Let an in-flight command return its session ID before deleting the session.
+    if (this.interrupted && method !== 'DELETE') throw new Error('Android run cancelled');
     const response = await fetch(`${SERVER}${path}`, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: data === undefined ? undefined : JSON.stringify(data),
-      signal: AbortSignal.timeout(180000),
+      signal: AbortSignal.timeout(method === 'DELETE' ? 10000 : 180000),
     });
     const result = await response.json();
     // WebDriver errors may echo entered credentials. Never propagate their bodies.
@@ -77,14 +86,24 @@ export class Android {
     await this.command('POST', `${this.prefix}/element/${element[ELEMENT]}/click`, {});
   }
 
-  async tapText(text) {
-    const element = await waitFor('visible row', async () => {
+  async waitVisibleText(text) {
+    return waitFor('visible text', async () => {
       const matches = await this.command('POST', `${this.prefix}/elements`, {
-        using: 'xpath', value: `//*[@text="${text}"]`,
+        using: 'xpath', value: `//*[@text="${text}" and @displayed="true"]`,
       });
       return matches[0]?.[ELEMENT];
     });
+  }
+
+  async tapText(text) {
+    const element = await this.waitVisibleText(text);
     await this.command('POST', `${this.prefix}/element/${element}/click`, {});
+  }
+
+  async restart() {
+    for (const script of ['mobile: terminateApp', 'mobile: activateApp']) {
+      await this.command('POST', `${this.prefix}/execute/sync`, { script, args: [{ appId: PACKAGE }] });
+    }
   }
 
   async scrollTo(id) {
@@ -105,11 +124,12 @@ export class Android {
     });
   }
 
-  async capture(directory) {
+  async capture(directory, screenshot = true) {
     if (!this.prefix) return;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const source = await this.source();
     await writeFile(`${directory}/ui.xml`, source.replace(/text="[^"]*"/g, 'text="[redacted]"'), { mode: 0o600 });
+    if (!screenshot) return;
     // Screenshot capture has been unreliable on this host; hierarchy remains useful.
     try {
       const png = await this.command('GET', `${this.prefix}/screenshot`);
@@ -118,6 +138,9 @@ export class Android {
   }
 
   async stop() {
-    if (this.prefix) await this.command('DELETE', this.prefix);
+    if (this.prefix) {
+      await this.command('DELETE', this.prefix);
+      this.prefix = undefined;
+    }
   }
 }
