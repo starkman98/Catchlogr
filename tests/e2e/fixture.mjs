@@ -43,5 +43,10 @@ export async function signIntoFixture(android, state) {
   await android.fill('LoginEmailEntry', EMAIL);
   await android.fill('LoginPasswordEntry', PASSWORD);
   await android.click('LoginButton');
-  await android.waitVisibleText(state === 'empty' ? 'No fishing trips yet.' : TRIP);
+  if (state === 'empty') {
+    // MAUI exposes the empty-list message and its instruction as one label.
+    await android.waitText('No fishing trips yet.');
+  } else {
+    await android.waitVisibleText(TRIP);
+  }
 }
