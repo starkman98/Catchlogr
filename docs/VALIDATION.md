@@ -364,8 +364,12 @@ python3 tests/e2e/run.py --scenario saved-trip
 The runner builds the worktree's Local `com.catchlogr.e2e` APK and starts a
 fresh stack before launching missing hosts for `emulator-5554` (AVD
 `catchlogr-api36` by default). The automatic launcher uses a temporary AVD
-overlay with 3 GiB of RAM and four virtual cores. If the default serial is
-already running, the runner verifies that it belongs to the dedicated AVD.
+overlay with 3 GiB of RAM and four virtual cores. Before installing or
+clearing the E2E app, the runner checks that the selected emulator serial
+belongs to the designated AVD. This check also applies to manually started
+emulators and alternate serials. Set `E2E_AVD` to the exact name when using a
+different dedicated AVD. The runner uses `adb` from `ANDROID_HOME` for these
+checks and Android app preparation.
 It registers and confirms `saved-journey@catchlogr.test` through the
 normal API, Mailpit and Web flow. The fixture has one trip named **Willow Lake
 morning**, dated June 12, 2025, and one **Northern pike** catch.
@@ -374,7 +378,7 @@ and **Northern pike** on the trip screen, relaunches the app with its data
 intact, and opens the trip again to verify both labels.
 
 The result includes the commit, dirty worktree status, scenario, device,
-expected and observed outcome, and `pass`, `fail`, or `blocked`. Use a clean
+journey steps, expected and observed outcome, and `pass`, `fail`, or `blocked`. Use a clean
 worktree when reproducing a specific commit. The exit codes are 0 for pass, 1
 for failure, 2 for a blocker, and 130 for cancellation. Host contention reports
 the result in the console before allocating evidence.
@@ -429,7 +433,8 @@ oldest runs beyond 100 MiB total. CI keeps its existing upload paths under
 
 Set `E2E_RECORD_VIDEO=1` to request video. Local Android capture is limited to
 120 seconds starting after backend readiness, with the clip finalized during
-teardown. The auth suite also records the first account's Web confirmation
+teardown. A missing or empty requested Android clip reports a capture failure.
+The auth suite also records the first account's Web confirmation
 page when requested. Backend-only mode produces just that browser clip, and
 the saved journey records just the emulator. Videos contain unredacted
 synthetic test UI data. Keep raw Appium logs local because they can contain
@@ -522,14 +527,36 @@ and rename it to the observation path in `session.json`.
 
 Use `fail` when the behavior differs from the expectation and `blocked` when
 you cannot exercise it. The launcher writes `result.json` with the observation,
-commit and device, then exits. Ctrl+C cancels the run. Expiry without an
-observation reports `blocked`. Completion, expiry and cancellation release
-Appium, the E2E app state and the disposable backend owned by the run.
+commit and device, then exits. If teardown fails after submission, the final
+result retains the steps and observed behavior, records the observation's
+outcome in `observationOutcome`, and reports the runner failure in `runError`.
+Ctrl+C cancels the run. Expiry without an observation reports `blocked`.
+Completion, expiry and cancellation trigger teardown of the owned Appium
+session, E2E app state and disposable backend.
 
 Capture a screenshot in the run directory when a visible state helps explain a
 result. `adb -s SERIAL exec-out screencap -p` can capture it on the dedicated
-device. Use `E2E_RECORD_VIDEO=1` when a short launch clip helps explain an
-interaction. Screenshots and recordings are subject to the same
+device. `E2E_RECORD_VIDEO=1` requests a launch clip. For a specific interaction,
+leave `E2E_RECORD_VIDEO` unset and run this 15-second capture in a separate
+terminal while the session is `READY`. Set `run_dir` from the `READY` path and
+`serial` from the `device` field in `session.json`.
+
+```sh
+run_dir=/path/from/READY
+serial=emulator-5554
+(
+    set -e
+    adb="$ANDROID_HOME/platform-tools/adb"
+    remote="/sdcard/catchlogr-e2e-$(basename "$run_dir")-interaction.mp4"
+    trap '"$adb" -s "$serial" shell rm -f "$remote"' EXIT
+    "$adb" -s "$serial" shell screenrecord --time-limit 15 --size 540x1200 --bit-rate 1500000 "$remote"
+    "$adb" -s "$serial" pull "$remote" "$run_dir/interaction.mp4"
+)
+```
+
+Exercise the interaction during the capture and wait for the pull to finish
+before submitting the observation. The capture removes its run-specific file
+from the emulator. Screenshots and recordings share the same
 [local evidence retention](#isolated-authentication-and-sync-e2e).
 
 ## Android emulator and Appium verification

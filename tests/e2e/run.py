@@ -15,10 +15,10 @@ import uuid
 
 from host import BlockedError, finish_cleanup, run, certificates, require_free_ports, wait_http
 from host_lock import host_lock
-from android_host import build_android, prepare_android
+from android_host import DEFAULT_AVD, build_android, prepare_android
 from emulator import managed_hosts
 from evidence import run_evidence
-from exploration import explore, exploration_minutes
+from exploration import explore, exploration_minutes, load_observation
 from recording import record_android
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,15 +34,17 @@ def execute(args, artifacts, ci=False):
     env["E2E_ARTIFACTS"] = str(artifacts)
     env["E2E_CAPTURE_SUCCESS"] = "1" if ci else "0"
     adb = None if args.backend_only else build_android(args.device, env)
-    hosts = managed_hosts(artifacts / "host.log") if should_start_hosts(args, ci) else nullcontext()
+    avd = env.get("E2E_AVD", DEFAULT_AVD)
+    hosts = managed_hosts(artifacts / "host.log", adb, avd) if should_start_hosts(args, ci) else nullcontext()
     android = prepare_android(adb, args.device, env) if adb else nullcontext()
     clip_seconds = 0 if ci else 120
     recording = clip_seconds if env.get("E2E_RECORD_VIDEO") == "1" else None
     with disposable_backend(env), hosts, android:
         with record_android(adb, args.device, artifacts, recording):
             if args.explore:
-                return explore(args.state, args.minutes, artifacts, env)
-            run_scenario(args, artifacts, env)
+                explore(args.state, args.minutes, env)
+            else:
+                run_scenario(args, artifacts, env)
 
 
 def should_start_hosts(args, ci):
@@ -87,8 +89,11 @@ def disposable_backend(env):
             wait_http("http://127.0.0.1:18025/api/v1/info")
             yield
         finally:
-            with finish_cleanup():
-                run(*compose, "down", "--volumes", "--remove-orphans", env=env, timeout=90)
+            try:
+                with finish_cleanup():
+                    run(*compose, "down", "--volumes", "--remove-orphans", env=env, timeout=90)
+            except (OSError, subprocess.SubprocessError) as error:
+                raise RuntimeError("Could not remove the disposable E2E backend.") from error
 
 
 def interrupt(_signal, _frame):
@@ -124,10 +129,17 @@ def main(ci=False):
         return show_result(report, "Cancelled", 130)
 
 
+def requested_scenario(args):
+    """Name the selected verification mode in logs and evidence."""
+    if args.explore:
+        return "explore"
+    return args.scenario or ("backend-auth" if args.backend_only else "android-e2e")
+
+
 def new_report(args):
     """Describe the requested run before acquiring any shared resources."""
     commit, dirty = checkout_identity()
-    scenario = "explore" if args.explore else args.scenario or ("backend-auth" if args.backend_only else "android-e2e")
+    scenario = requested_scenario(args)
     expected = {
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
@@ -144,6 +156,12 @@ def new_report(args):
     }
     if args.explore:
         report["startingState"] = args.state
+    elif args.scenario == "saved-trip":
+        report["steps"] = [
+            "Prepare the confirmed synthetic account with one saved trip and catch.",
+            "Sign in and open Willow Lake morning. Check Catches (1) and Northern pike.",
+            "Relaunch the app, reopen the saved trip, and check both labels again.",
+        ]
     return report
 
 
@@ -157,12 +175,10 @@ def checkout_identity():
         return None, None
 
 
-def require_tools(args, manage_hosts):
+def require_tools(args):
     tools = ["docker", "openssl", "node"]
     if not args.backend_only:
         tools.append("dotnet")
-    if manage_hosts:
-        tools.append("adb")
     for tool in tools:
         if not shutil.which(tool):
             raise BlockedError(f"Missing prerequisite: {tool}")
@@ -171,25 +187,42 @@ def require_tools(args, manage_hosts):
 
 
 def run_and_report(args, ci, report, artifacts):
+    status, actual = run_result(args, ci, artifacts)
+    if args.explore:
+        status, actual = add_observation(report, artifacts / "observation.json", status, actual)
+    return show_result(report, actual, status, artifacts)
+
+
+def run_result(args, ci, artifacts):
+    """Report startup, execution, or teardown failures without subprocess details."""
     try:
-        require_tools(args, should_start_hosts(args, ci))
-        exploration = execute(args, artifacts, ci=ci)
+        require_tools(args)
+        execute(args, artifacts, ci=ci)
     except BlockedError as error:
-        return show_result(report, str(error), 2, artifacts)
+        return 2, str(error)
     except KeyboardInterrupt:
-        return show_result(report, "Cancelled", 130, artifacts)
+        return 130, "Cancelled"
     except RuntimeError as error:
-        return show_result(report, str(error), 1, artifacts)
+        return 1, str(error)
     except (OSError, subprocess.SubprocessError) as error:
-        # Do not expose subprocess environments, email links, or response bodies.
-        return show_result(report, f"{type(error).__name__}. See the failing step above.", 1, artifacts)
-    if exploration is not None:
-        report.update(steps=exploration["steps"], expected=exploration["expected"])
-        status = {"pass": 0, "fail": 1, "blocked": 2}[exploration["outcome"]]
-        return show_result(report, exploration["actual"], status, artifacts)
-    actual = ("Willow Lake morning showed Catches (1) and Northern pike after sign-in and after relaunch."
-              if args.scenario == "saved-trip" else "All scenario assertions passed.")
-    return show_result(report, actual, 0, artifacts)
+        return 1, f"{type(error).__name__}. See the failing step above."
+    if args.scenario == "saved-trip":
+        return 0, "Willow Lake morning showed Catches (1) and Northern pike after sign-in and after relaunch."
+    return 0, "All scenario assertions passed."
+
+
+def add_observation(report, submission, status, actual):
+    """Keep the observed UI result alongside any subsequent runner failure."""
+    try:
+        observation = load_observation(submission)
+    except RuntimeError as error:
+        return (status, actual) if status else (1, str(error))
+    report.update(steps=observation["steps"], expected=observation["expected"])
+    if status:
+        report.update(observationOutcome=observation["outcome"], runError=actual)
+    else:
+        status = {"pass": 0, "fail": 1, "blocked": 2}[observation["outcome"]]
+    return status, observation["actual"]
 
 
 def show_result(report, actual, status, artifacts=None):
@@ -198,6 +231,8 @@ def show_result(report, actual, status, artifacts=None):
     report.update(outcome=outcome, passed=status == 0, actual=actual)
     print(f"{outcome.upper()} {report['scenario']} | {report['device'] or 'backend'} | "
           f"{report['commit'] or 'unknown commit'}{' (dirty)' if report['dirty'] else ''} | {actual}", flush=True)
+    if "runError" in report:
+        print(f"Runner: {report['runError']}", flush=True)
     if artifacts:
         (artifacts / "result.json").write_text(json.dumps(report, indent=2) + "\n")
         print(f"Result: {artifacts / 'result.json'}", flush=True)

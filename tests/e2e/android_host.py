@@ -8,12 +8,14 @@ from host import BlockedError, ROOT, finish_cleanup, run, wait_http
 
 HERE = Path(__file__).resolve().parent
 PACKAGE = "com.catchlogr.e2e"
+DEFAULT_AVD = "catchlogr-api36"
 
 
 @contextmanager
 def prepare_android(adb, device, env):
     """Own only the app data for the E2E package installed by this run."""
     require_booted(adb, device)
+    require_avd(adb, device, env.get("E2E_AVD", DEFAULT_AVD))
     wait_http("http://127.0.0.1:4723/status")
     installed = False
     try:
@@ -47,13 +49,26 @@ def build_android(device, env):
 
 def require_booted(adb, device):
     """Report a missing or unbooted device before building."""
-    try:
-        booted = run(adb, "-s", device, "shell", "getprop", "sys.boot_completed",
-                     capture_output=True, text=True, timeout=10)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-        raise BlockedError(f"Dedicated emulator {device} is unavailable") from error
-    if booted.stdout.strip() != "1":
+    unavailable = f"Dedicated emulator {device} is unavailable"
+    booted = read_device(adb, device, ("shell", "getprop", "sys.boot_completed"), unavailable)
+    if booted.strip() != "1":
         raise BlockedError("Start the dedicated Android emulator and wait for boot")
+
+
+def require_avd(adb, device, avd):
+    """Verify the selected serial belongs to the designated test AVD."""
+    reason = f"{device} must be the dedicated {avd} AVD"
+    name = read_device(adb, device, ("emu", "avd", "name"), reason)
+    if name.splitlines()[:1] != [avd]:
+        raise BlockedError(reason)
+
+
+def read_device(adb, device, command, reason):
+    """Read emulator properties with a bounded wait and a clear blocker."""
+    try:
+        return run(adb, "-s", device, *command, capture_output=True, text=True, timeout=10).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        raise BlockedError(reason) from error
 
 
 def install_android(adb, device):
@@ -66,10 +81,14 @@ def install_android(adb, device):
 
 def clear_android(adb, device):
     """Stop the E2E app and remove its local data."""
-    cleared = run(adb, "-s", device, "shell", "pm", "clear", PACKAGE,
-                  capture_output=True, text=True, timeout=30)
+    reason = "Could not clear the E2E application's data"
+    try:
+        cleared = run(adb, "-s", device, "shell", "pm", "clear", PACKAGE,
+                      capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(reason) from error
     if cleared.stdout.strip() != "Success":
-        raise RuntimeError("Could not clear the E2E application's data")
+        raise RuntimeError(reason)
 
 
 def resolve_activity(adb, device):

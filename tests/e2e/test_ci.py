@@ -14,25 +14,15 @@ class HostOwnershipTests(unittest.TestCase):
         children = []
         with patch.object(emulator, "emulator_ready", return_value=True), \
                 patch.object(emulator, "appium_ready", return_value=True), \
-                patch.object(emulator.subprocess, "run", return_value=Mock(returncode=0, stdout="catchlogr-api36\nOK\n")), \
                 patch.object(emulator.subprocess, "Popen") as spawn:
-            emulator.start_hosts(children, Mock())
+            emulator.start_hosts(children, Mock(), "/fake/adb", "catchlogr-api36")
         spawn.assert_not_called()
         self.assertEqual(children, [])
-
-    def test_existing_unrelated_emulator_is_left_alone(self):
-        response = Mock(returncode=0, stdout="unrelated-avd\nOK\n")
-        with patch.object(emulator, "emulator_ready", return_value=True), \
-                patch.object(emulator.subprocess, "run", return_value=response), \
-                patch.object(emulator.subprocess, "Popen") as spawn:
-            with self.assertRaisesRegex(emulator.BlockedError, "dedicated catchlogr-api36 AVD"):
-                emulator.start_hosts([], Mock())
-        spawn.assert_not_called()
 
     def test_partial_host_startup_failure_stops_owned_process(self):
         child = Mock()
 
-        def fail_after_start(children, _log):
+        def fail_after_start(children, _log, _adb, _avd):
             children.append(child)
             raise RuntimeError("Appium startup failed")
 
@@ -40,7 +30,7 @@ class HostOwnershipTests(unittest.TestCase):
                 patch.object(emulator, "start_hosts", side_effect=fail_after_start), \
                 patch.object(emulator, "stop_child") as stop:
             with self.assertRaises(RuntimeError):
-                with emulator.managed_hosts(Path(temporary) / "host.log"):
+                with emulator.managed_hosts(Path(temporary) / "host.log", "/fake/adb", "catchlogr-api36"):
                     self.fail("A failed host cannot run a scenario")
         stop.assert_called_once_with(child, timeout=15)
 

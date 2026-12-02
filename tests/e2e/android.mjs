@@ -5,6 +5,14 @@ import { PACKAGE, waitFor } from './support.mjs';
 export const SERVER = 'http://127.0.0.1:4723';
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
+function verifyResponse(response, value, method, path) {
+  // A previous attempt can close the same session after its response timed out.
+  const sessionClosed = response.status === 404 && value?.error === 'invalid session id';
+  if (method === 'DELETE' && sessionClosed) return;
+  // WebDriver errors may echo entered credentials. Never propagate their bodies.
+  assert(response.ok && !value?.error, `Appium command failed: ${method} ${path.split('/').at(-1)}`);
+}
+
 /** Drives only the disposable E2E package on the explicitly selected emulator. */
 export class Android {
   constructor(sessionId) {
@@ -24,10 +32,9 @@ export class Android {
       body: data === undefined ? undefined : JSON.stringify(data),
       signal: AbortSignal.timeout(method === 'DELETE' ? 10000 : 180000),
     });
-    const result = await response.json();
-    // WebDriver errors may echo entered credentials. Never propagate their bodies.
-    assert(response.ok && !result.value?.error, `Appium command failed: ${method} ${path.split('/').at(-1)}`);
-    return result.value;
+    const { value } = await response.json();
+    verifyResponse(response, value, method, path);
+    return value;
   }
 
   async start(commandTimeout = 300) {
@@ -141,7 +148,12 @@ export class Android {
 
   async stop() {
     if (this.prefix) {
-      await this.command('DELETE', this.prefix);
+      try {
+        await this.command('DELETE', this.prefix);
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        await this.command('DELETE', this.prefix);
+      }
       this.prefix = undefined;
     }
   }

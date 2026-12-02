@@ -15,21 +15,17 @@ def exploration_minutes(value):
     return minutes
 
 
-def explore(state, minutes, artifacts, env):
+def explore(state, minutes, env):
     """Keep the Appium session alive until the agent submits a result or time expires."""
     script = Path(__file__).with_suffix(".mjs")
-    submission = artifacts / "observation.json"
     try:
         run("node", str(script), state, str(minutes), env=env, interrupt_timeout=200)
-        result = load_observation(submission)
-        validate_observation(result)
-        return result
     except subprocess.CalledProcessError as error:
         if error.returncode == 2:
             raise BlockedError("Exploratory session expired before an observation was submitted.") from error
+        if error.returncode == 3:
+            raise RuntimeError("Could not clean up the exploratory Appium session or its descriptor.") from error
         raise RuntimeError("Exploratory session could not open or complete. See the failing step above.") from error
-    finally:
-        submission.unlink(missing_ok=True)
 
 
 def load_observation(path):
@@ -39,9 +35,11 @@ def load_observation(path):
             contents = report_file.read(16_385)
         if len(contents) > 16_384:
             raise ValueError("Observation exceeds 16 KiB")
-        return json.loads(contents)
+        result = json.loads(contents)
     except (OSError, ValueError) as error:
         raise RuntimeError("The exploratory observation must be a small JSON object.") from error
+    validate_observation(result)
+    return result
 
 
 def validate_observation(result):

@@ -46,7 +46,14 @@ try {
   if (!android.interrupted) await android.capture(artifacts).catch(() => {});
   process.exitCode = 1;
 } finally {
-  await rm(descriptor, { force: true });
-  await rm(descriptorDraft, { force: true });
-  await android.stop();
+  try {
+    try {
+      await Promise.all([rm(descriptor, { force: true }), rm(descriptorDraft, { force: true })]);
+    } finally {
+      await android.stop();
+    }
+  } catch (error) {
+    console.error(`FAIL: exploratory cleanup (${error.name}); request details withheld.`);
+    process.exitCode = 3;
+  }
 }
