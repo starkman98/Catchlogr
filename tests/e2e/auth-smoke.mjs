@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { API, WEB, confirmationLink, jsonRequest, login } from './support.mjs';
+import { API, jsonRequest, login } from './support.mjs';
+import { confirmAccount, registerAccount } from './account.mjs';
 import { Android } from './android.mjs';
 import { syncFlow } from './sync-flow.mjs';
 import { ownershipFlow } from './ownership-flow.mjs';
@@ -17,14 +17,7 @@ let step = 'start';
 let tokens;
 
 async function register() {
-  if (!android) {
-    const response = await fetch(`${API}/api/auth/register`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }), signal: AbortSignal.timeout(15000),
-    });
-    assert.equal(response.status, 200, 'Registration must succeed');
-    return;
-  }
+  if (!android) return registerAccount(email, password);
   await android.start();
   await android.waitText('LoginEmailEntry');
   await android.click('OpenRegisterButton');
@@ -47,26 +40,12 @@ async function rejectUnconfirmedLogin() {
 }
 
 async function confirmInBrowser() {
-  const link = await confirmationLink(email);
   browser = await chromium.launch({ headless: true });
   // Only this disposable browser context accepts the generated local certificate.
   const recordVideo = process.env.E2E_RECORD_VIDEO === '1'
     ? { dir: join(process.env.E2E_ARTIFACTS, 'confirmation-video'), size: { width: 1280, height: 720 } }
     : undefined;
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, recordVideo });
-  try {
-    await context.route('**/*', route => {
-      if (new URL(route.request().url()).origin === WEB) return route.continue();
-      return route.abort();
-    });
-    const page = await context.newPage();
-    await page.goto(link, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    assert.equal(await page.locator('h1').innerText(), 'Email confirmed');
-    // Keep the successful page readable in an explicitly requested walkthrough.
-    if (recordVideo) await delay(3000);
-  } finally {
-    await context.close();
-  }
+  await confirmAccount(browser, email, recordVideo);
 }
 
 async function verifyAuthenticatedAccess() {
@@ -103,7 +82,9 @@ try {
     step = 'account resource isolation';
     await ownershipFlow(browser, tokens);
   }
-  await android?.capture(process.env.E2E_ARTIFACTS).catch(() => {});
+  if (process.env.E2E_CAPTURE_SUCCESS === '1') {
+    await android?.capture(process.env.E2E_ARTIFACTS, false).catch(() => {});
+  }
   console.log(backendOnly ? 'PASS: backend authentication smoke (Android omitted)' : 'PASS: Android authentication and sync E2E');
 } catch (error) {
   // Browser errors can include confirmation URLs; emit no error bodies or stacks.
@@ -114,6 +95,9 @@ try {
   if (android) await android.capture(process.env.E2E_ARTIFACTS).catch(() => {});
   process.exitCode = 1;
 } finally {
-  await browser?.close();
-  await android?.stop();
+  try {
+    await browser?.close();
+  } finally {
+    await android?.stop();
+  }
 }

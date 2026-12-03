@@ -76,7 +76,8 @@ flowchart TD
     GitHub["GitHub Actions: Android E2E"]
     subgraph Host["agent-server"]
         Runner["Runner labelled catchlogr-e2e"]
-        Python["Python: ci.py and run.py"]
+        Python["Python: ci.py calls run.py"]
+        Lock["Host lock shared with local verification"]
         Scenarios["JavaScript test scenarios"]
         Appium[Appium]
         App["Android emulator: Catchlogr E2E app"]
@@ -90,6 +91,7 @@ flowchart TD
     end
     GitHub --> Runner
     Runner --> Python
+    Python -->|Acquire before startup; hold through teardown| Lock
     Python -->|Build and install app; prepare hosts| App
     Python -->|Create, migrate and dispose stack| Stack
     Python -->|Run| Scenarios
@@ -133,11 +135,10 @@ requires removing its registration in repository Settings → Actions → Runner
 Each job provisions Node.js 24, installs the locked Playwright client/browser,
 loads the existing Android host environment, and builds the real E2E APK. The
 workflow selects the host SDK and MAUI workload under `~/.dotnet` and adds
-`~/.local/bin` to PATH so the service does not depend on an interactive shell. The wrapper reuses live
-emulator/Appium processes or starts them when absent. It stops only processes it
-owns. The backend runner disposes the generated stack on success/failure and
-interrupt. Routine uploaded artifacts contain result JSON and redacted hierarchy;
-screenshots and raw host/WebDriver logs stay local. Retention is seven days.
+`~/.local/bin` to PATH so the service does not depend on an interactive shell.
+The CI entry point runs the full suite through the same host lock and resource
+lifecycle as local verification. Routine uploaded artifacts contain result JSON and redacted hierarchy.
+Screenshots and raw host/WebDriver logs stay local. Retention is seven days.
 
 To request videos, open **Actions → Android E2E → Run workflow**, select the
 branch, and enable **Record Android and email confirmation videos**. The checkbox
