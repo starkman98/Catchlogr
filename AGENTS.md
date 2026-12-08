@@ -104,6 +104,11 @@ Application, Domain, Contracts, and Web use the shared rules and relevant guide.
 | Product scope and known hardening work | [Roadmap](docs/ROADMAP.md) |
 
 ## Finish
+- Android acceptance work starts with a ticket's starting state, user actions,
+  and visible expected result. Implementers exercise the UI or delegate the
+  check. Reviewers repeat it independently on the review commit. Use the
+  [Android verification workflow](docs/VALIDATION.md#agent-android-verification)
+  for saved journeys, exploratory sessions, results, and meaningful captures.
 - Preview relevant checks with `./scripts/validate-change.ps1`; add `-BaseRef`
   for committed branch changes and `-Run` to execute. Review its manual items
   and broaden for behavioral effects that paths cannot establish.

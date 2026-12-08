@@ -1,5 +1,8 @@
 """Host process, local TLS, and service readiness helpers for disposable E2E runs."""
+from contextlib import contextmanager
+import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
 import time
@@ -9,15 +12,40 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[2]
 
 
+class BlockedError(RuntimeError):
+    """A host prerequisite or shared resource prevented the run from starting."""
+
+
+@contextmanager
+def finish_cleanup():
+    """Finish an owned teardown step before honoring another interrupt."""
+    cancelled = False
+
+    def defer_interrupt(_signal, _frame):
+        nonlocal cancelled
+        cancelled = True
+
+    handlers = {sig: signal.signal(sig, defer_interrupt) for sig in (signal.SIGINT, signal.SIGTERM)}
+    try:
+        yield
+    finally:
+        for sig, previous in handlers.items():
+            signal.signal(sig, previous)
+    if cancelled:
+        raise KeyboardInterrupt
+
+
 def run(*args, capture_output=False, interrupt_timeout=10, **kwargs):
     """Execute checked argv and stop the child before interrupt cleanup starts."""
     if capture_output:
         kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    with subprocess.Popen(args, cwd=ROOT, **kwargs) as process:
+    timeout = kwargs.pop("timeout", None)
+    with subprocess.Popen(args, cwd=ROOT, start_new_session=True, **kwargs) as process:
         try:
-            stdout, stderr = process.communicate()
-        except KeyboardInterrupt:
-            stop_child(process, interrupt_timeout)
+            stdout, stderr = process.communicate(timeout=timeout)
+        except (KeyboardInterrupt, subprocess.TimeoutExpired):
+            with finish_cleanup():
+                stop_child(process, interrupt_timeout)
             raise
         if process.returncode:
             raise subprocess.CalledProcessError(process.returncode, args, stdout, stderr)
@@ -25,12 +53,16 @@ def run(*args, capture_output=False, interrupt_timeout=10, **kwargs):
 
 
 def stop_child(process, timeout=10):
-    """Prevent an interrupted Compose client from continuing stack startup."""
-    process.terminate()
+    """Stop only a subprocess group started by this run."""
+    if process.poll() is not None:
+        return
     try:
+        os.killpg(process.pid, signal.SIGTERM)
         process.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        process.kill()
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+    except ProcessLookupError:
         process.wait()
 
 
@@ -61,15 +93,15 @@ def certificates(directory):
         (directory / name).chmod(0o600)
 
 
-def require_free_ports():
+def require_free_ports(*ports):
     """Refuse collisions instead of stopping existing development services."""
-    for port in (15001, 17160, 17056, 18025):
+    for port in ports or (15001, 17160, 17056, 18025):
         with socket.socket() as probe:
             probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(("127.0.0.1", port))
             except OSError as error:
-                raise RuntimeError(f"E2E port {port} is occupied; existing services were left running") from error
+                raise BlockedError(f"E2E port {port} is occupied; existing services were left running") from error
 
 
 def wait_http(url, context=None):

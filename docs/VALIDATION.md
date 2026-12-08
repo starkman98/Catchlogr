@@ -334,9 +334,10 @@ not covered by these scenarios.
 
 Host prerequisites: Docker Engine with Compose v2 and daemon access, the .NET
 SDK selected by global.json, Python 3.10+, Node.js 20+, OpenSSL, and (for the
-Android flow) JDK 21, Android SDK, MAUI Android workload, a booted x86_64 emulator,
-and the localhost Appium service described in [Android UI testing](ANDROID_UI_TESTING.md). No production credentials or
-Resend key are needed. Install the pinned browser dependency once:
+Android flow) JDK 21, Android SDK, MAUI Android workload, an x86_64 emulator, and
+the localhost Appium service described in [Android UI testing](ANDROID_UI_TESTING.md).
+Load `~/.local/share/catchlogr-android/env.sh` on the existing agent-server.
+Install the pinned browser dependency from each worktree.
 
 ```sh
 npm ci --prefix tests/e2e
@@ -348,24 +349,41 @@ If Chromium reports missing OS libraries, use Playwright's documented
 administrator access. Do not install a second Appium or Android SDK over an
 existing working host setup.
 
-Recording is off by default. Set `E2E_RECORD_VIDEO=1` before invoking `ci.py`
-or `run.py` to capture Android interactions and the first account's real Web
-confirmation page. The Android host must support `screenrecord --time-limit 0`
-(as the current API 36 emulator does). Recording begins after backend readiness
-and is finalized on success or failure, before app/stack cleanup. Videos are saved
-under `artifacts/e2e/<run-id>/`: `android.mp4` and `confirmation-video/*.webm`.
-Backend-only runs produce only the browser clip. Playwright holds the confirmation
-success page for three seconds; the Mailpit inbox API lookup is not visualized.
-See [Android E2E CI](CI-CD.md#android-e2e-ci) for the manual recording checkbox
-and artifact download. Videos contain unredacted disposable test UI data.
-
 The runner's cleanup safety checks need no Docker or emulator:
 
 ```sh
 python3 -m unittest discover -s tests/e2e -p 'test_*.py'
 ```
 
-Run from the repository root:
+Run the saved journey from the repository root of the commit under review.
+
+```sh
+python3 tests/e2e/run.py --scenario saved-trip
+```
+
+The runner builds the worktree's Local `com.catchlogr.e2e` APK and starts a
+fresh stack before launching missing hosts for `emulator-5554` (AVD
+`catchlogr-api36` by default). The automatic launcher uses a temporary AVD
+overlay with 3 GiB of RAM and four virtual cores. Before installing or
+clearing the E2E app, the runner checks that the selected emulator serial
+belongs to the designated AVD. This check also applies to manually started
+emulators and alternate serials. Set `E2E_AVD` to the exact name when using a
+different dedicated AVD. The runner uses `adb` from `ANDROID_HOME` for these
+checks and Android app preparation.
+It registers and confirms `saved-journey@catchlogr.test` through the
+normal API, Mailpit and Web flow. The fixture has one trip named **Willow Lake
+morning**, dated June 12, 2025, and one **Northern pike** catch.
+Appium signs in through the app and opens the trip. It verifies **Catches (1)**
+and **Northern pike** on the trip screen, relaunches the app with its data
+intact, and opens the trip again to verify both labels.
+
+The result includes the commit, dirty worktree status, scenario, device,
+journey steps, expected and observed outcome, and `pass`, `fail`, or `blocked`. Use a clean
+worktree when reproducing a specific commit. The exit codes are 0 for pass, 1
+for failure, 2 for a blocker, and 130 for cancellation. Host contention reports
+the result in the console before allocating evidence.
+
+For the full suite and the backend smoke check, run the following commands.
 
 ```sh
 # API + PostgreSQL + captured email + actual Web page in headless Chromium
@@ -375,15 +393,9 @@ python3 tests/e2e/run.py --backend-only
 python3 tests/e2e/run.py --device emulator-5554
 ```
 
-On the existing agent-server installation, load
-`~/.local/share/catchlogr-android/env.sh` and start its emulator script before the Android command. Start Appium with
-`appium --address 127.0.0.1 --port 4723 --log-level warn --log-no-colors` so
-WebDriver command bodies are not written into routine logs. The runner builds and installs its own Local
-Catchlogr E2E APK, resolves the launch activity, and resets only
-`com.catchlogr.e2e`. Keep this emulator dedicated to testing. The runner does
-not start or stop the emulator/Appium, or modify the regular Catchlogr package.
-It currently supports Linux x86_64 Android hosts; Windows execution needs a
-portable runner adaptation.
+The full suite command expects a booted dedicated emulator and Appium at
+`127.0.0.1:4723`. Use `python3 tests/e2e/ci.py` to run the full suite with
+automatic host startup and CI artifact paths. Use a dedicated test emulator.
 
 The full flow registers a unique account through MAUI, observes the check-email
 screen, verifies API and UI rejection before confirmation, finds that recipient's
@@ -395,8 +407,10 @@ it does not establish UI, synchronization, or camera behavior.
 
 Ports are fixed and bound to loopback: API HTTP **15001** (Android Local
 exception), API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
-The runner refuses occupied ports and serializes runs per checkout. Across
-checkouts, the fixed ports still permit only one active stack. The E2E mobile
+Local and CI invocations share the Linux host lock
+`/tmp/catchlogr-android-e2e.lock` across worktrees. They hold it from before
+host startup through teardown. A competing run exits immediately with a clear
+blocker. The runner also reports occupied test ports. The E2E mobile
 package's address is documented in [Mobile configuration](MOBILE_CONFIGURATION.md#dedicated-e2e-package).
 PostgreSQL is not published. Generated TLS certificates last two days and are
 removed after the run; Web trusts only the generated CA for its API calls.
@@ -404,15 +418,27 @@ Only the disposable Chromium context ignores certificate errors and restricts
 requests to this test Web origin. Host trust and production TLS settings are
 not changed.
 
-Normal success/failure and interrupt cleanup removes that generated Compose project's
-containers/network and clears E2E app data. Build images and browser downloads
-are retained for reuse. SIGKILL or a host crash can leave containers: inspect
-`docker compose ls` and remove only the exact `catchlogr-e2e-<run-id>` project.
-Do not reset the ordinary local or deployed database. Run status and, on UI
-failure, a redacted hierarchy and best-effort screenshot go under ignored
-`artifacts/e2e/<run-id>/`. Browser errors are sanitized because they can contain
-confirmation URLs. Do not publish raw Appium logs: command bodies include test
-passwords. Inbox bodies and tokens are not included in runner artifacts.
+On success, failure, Ctrl+C or SIGTERM, the runner removes its generated
+Compose project, clears data for the E2E package it installed, and stops only
+the emulator and Appium processes it started. It reuses existing ready hosts
+and cached images and browser downloads. After SIGKILL or a host crash, use
+`docker compose ls` to identify the exact `catchlogr-e2e-<run-id>` project
+that needs cleanup.
+
+Local evidence is stored under `${XDG_STATE_HOME:-$HOME/.local/state}/catchlogr/android-e2e/<run-id>/`.
+It includes `result.json` and, on Android UI failure, a redacted hierarchy and
+best-effort screenshot. Local runs prune evidence older than seven days and
+oldest runs beyond 100 MiB total. CI keeps its existing upload paths under
+`artifacts/e2e/<run-id>/` and [retention](CI-CD.md#android-e2e-ci).
+
+Set `E2E_RECORD_VIDEO=1` to request video. Local Android capture is limited to
+120 seconds starting after backend readiness, with the clip finalized during
+teardown. A missing or empty requested Android clip reports a capture failure.
+The auth suite also records the first account's Web confirmation
+page when requested. Backend-only mode produces just that browser clip, and
+the saved journey records just the emulator. Videos contain unredacted
+synthetic test UI data. Keep raw Appium logs local because they can contain
+entered credentials and confirmation URLs.
 
 After authentication, the Android scenario creates a trip and catch through
 MAUI, captures the emulator camera scene, and checks the uploaded API records,
@@ -437,12 +463,6 @@ camera behavior, photo replacement/deletion, arbitrary interrupted requests,
 conflict resolution, deletion propagation, provider enrichment, or real Resend
 delivery. The known reconciliation limits remain in [Sync strategy](SYNC_STRATEGY.md).
 
-`tests/e2e/ci.py` starts missing emulator/Appium processes with warning-only
-Appium logging, invokes the same runner, and stops only processes it started.
-Existing host processes are reused. Keep this host dedicated and avoid concurrent
-manual E2E runs across checkouts. See [Android E2E CI](CI-CD.md#android-e2e-ci)
-for workflow and runner registration status.
-
 Observed on agent-server on 2026-11-13: the complete scenario passed through
 `tests/e2e/ci.py`, including native camera capture, owner/anonymous photo access,
 API-outage persistence/recovery, fresh app download with matching photo bytes,
@@ -457,6 +477,87 @@ on Linux; the actual Android target builds with existing XAML warnings. No share
 database is used or reset. The host owner subsequently installed the Actions runner, which was verified
 online and listening for jobs. The scenario result above is a local execution
 of the CI entry point, not a completed GitHub Actions job.
+
+## Agent Android verification
+
+Write tickets with the starting state, user actions, and a visible expected
+outcome. Include an app restart when persistence is part of the change. The
+implementer runs the check or delegates it. The reviewer repeats it on the
+exact review commit in a separate clean checkout and reports what they observe.
+Routine checks run on the agent-server. Follow the [laptop verification runbook](ANDROID_LAPTOP_VERIFICATION.md)
+for an owner-requested live or Samsung check.
+
+Use the [isolated E2E prerequisites and environment](#isolated-authentication-and-sync-e2e)
+from the checkout under test. Run `python3 tests/e2e/run.py --scenario saved-trip`
+for the saved trip journey. To explore a ticket before a saved scenario exists,
+launch an interactive session from that same entry point.
+
+```sh
+python3 tests/e2e/run.py --explore --state populated --minutes 10
+```
+
+`signed-out` opens the sign-in form and is the default. `empty` signs into a
+confirmed synthetic account with no trips. `populated` signs into a fresh
+account with the Willow Lake morning trip and one Northern pike catch, 42 cm
+and 900 g. The runner builds the checkout, starts its own isolated backend,
+and holds the host lock while the session is active. The 1–30 minute UI window
+starts when the runner prints `READY` and the path to `session.json`.
+
+Keep the launcher in its own terminal. Read `session.json` for the loopback
+Appium server, active session ID, emulator serial, package, expiry, and
+observation path. Use that WebDriver session's `/source` and `/element`
+endpoints to inspect the accessibility tree and act on XAML `AutomationId`
+values or visible text. The existing [Android controls](../tests/e2e/android.mjs)
+can join it with `new Android(sessionId)`. Leave session teardown to the
+launcher. To restart in the same session, call `android.restart()` or use
+Appium's `mobile: terminateApp` and `mobile: activateApp` with the reported E2E
+package. The app data and disposable backend survive this restart.
+
+When done, write the following JSON to a temporary file in the run directory
+and rename it to the observation path in `session.json`.
+
+```json
+{
+  "steps": ["Open the saved trip and its catch", "Restart and reopen the trip"],
+  "expected": "The Northern pike catch remains visible after restart.",
+  "actual": "The trip showed one Northern pike catch before and after restart.",
+  "outcome": "pass"
+}
+```
+
+Use `fail` when the behavior differs from the expectation and `blocked` when
+you cannot exercise it. The launcher writes `result.json` with the observation,
+commit and device, then exits. If teardown fails after submission, the final
+result retains the steps and observed behavior, records the observation's
+outcome in `observationOutcome`, and reports the runner failure in `runError`.
+Ctrl+C cancels the run. Expiry without an observation reports `blocked`.
+Completion, expiry and cancellation trigger teardown of the owned Appium
+session, E2E app state and disposable backend.
+
+Capture a screenshot in the run directory when a visible state helps explain a
+result. `adb -s SERIAL exec-out screencap -p` can capture it on the dedicated
+device. `E2E_RECORD_VIDEO=1` requests a launch clip. For a specific interaction,
+leave `E2E_RECORD_VIDEO` unset and run this 15-second capture in a separate
+terminal while the session is `READY`. Set `run_dir` from the `READY` path and
+`serial` from the `device` field in `session.json`.
+
+```sh
+run_dir=/path/from/READY
+serial=emulator-5554
+(
+    set -e
+    adb="$ANDROID_HOME/platform-tools/adb"
+    remote="/sdcard/catchlogr-e2e-$(basename "$run_dir")-interaction.mp4"
+    trap '"$adb" -s "$serial" shell rm -f "$remote"' EXIT
+    "$adb" -s "$serial" shell screenrecord --time-limit 15 --size 540x1200 --bit-rate 1500000 "$remote"
+    "$adb" -s "$serial" pull "$remote" "$run_dir/interaction.mp4"
+)
+```
+
+Exercise the interaction during the capture and wait for the pull to finish
+before submitting the observation. The capture removes its run-specific file
+from the emulator. Screenshots and recordings share the same
+[local evidence retention](#isolated-authentication-and-sync-e2e).
 
 ## Android emulator and Appium verification
 

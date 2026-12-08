@@ -1,26 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { API, WEB, confirmationLink, jsonRequest, login } from './support.mjs';
+import { API, jsonRequest, login } from './support.mjs';
+import { confirmAccount, registerAccount } from './account.mjs';
 
 /** Register a second real account and confirm it through the same Web flow. */
 async function secondAccount(browser) {
   const email = `other-${randomUUID()}@catchlogr.test`;
   const password = `still water ${randomUUID()}`;
-  const response = await fetch(`${API}/api/auth/register`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }), signal: AbortSignal.timeout(15000),
-  });
-  assert.equal(response.status, 200);
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
-  try {
-    await context.route('**/*', route => new URL(route.request().url()).origin === WEB
-      ? route.continue() : route.abort());
-    const page = await context.newPage();
-    await page.goto(await confirmationLink(email), { waitUntil: 'domcontentloaded', timeout: 30000 });
-    assert.equal(await page.locator('h1').innerText(), 'Email confirmed');
-  } finally {
-    await context.close();
-  }
+  await registerAccount(email, password);
+  await confirmAccount(browser, email);
   const signedIn = await login(email, password);
   assert.equal(signedIn.status, 200);
   return (await signedIn.json()).accessToken;

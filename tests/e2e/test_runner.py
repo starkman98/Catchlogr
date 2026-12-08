@@ -1,14 +1,47 @@
 """Verify partial startup failures cannot skip disposal of the test stack."""
 import argparse
+from contextlib import contextmanager
+import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
 import run as runner
+import android_host
 
 
 class CleanupTests(unittest.TestCase):
     """Cleanup must stay scoped and run even when Android cleanup also fails."""
+
+    def test_exploratory_report_keeps_observation_when_teardown_fails(self):
+        observation = {
+            "steps": ["Open the trip", "Restart and reopen it"],
+            "expected": "The Northern pike persists.",
+            "actual": "The reopened trip showed Northern pike.",
+            "outcome": "pass",
+        }
+        options = argparse.Namespace(backend_only=False, device="emulator-5554", scenario=None,
+                                     explore=True, state="populated")
+        report = runner.new_report(options)
+
+        def fail_after_observation(_args, artifacts, ci):
+            (artifacts / "observation.json").write_text(json.dumps(observation))
+            raise RuntimeError("Could not remove the disposable E2E backend.")
+
+        with tempfile.TemporaryDirectory() as temporary, patch.object(runner, "require_tools"), \
+                patch.object(runner, "execute", side_effect=fail_after_observation):
+            artifacts = Path(temporary)
+            status = runner.run_and_report(options, False, report, artifacts)
+            result = json.loads((artifacts / "result.json").read_text())
+
+        self.assertEqual(status, 1)
+        self.assertEqual(result["outcome"], "fail")
+        self.assertEqual(result["observationOutcome"], "pass")
+        for field in ("steps", "expected", "actual"):
+            self.assertEqual(result[field], observation[field])
+        self.assertIn("remove the disposable E2E backend", result["runError"])
 
     def test_partial_stack_startup_is_disposed(self):
         commands = []
@@ -18,7 +51,7 @@ class CleanupTests(unittest.TestCase):
             if "up" in args:
                 raise RuntimeError("Simulated partial startup failure")
 
-        options = argparse.Namespace(backend_only=True, device="emulator-5554")
+        options = argparse.Namespace(backend_only=True, device="emulator-5554", scenario=None, explore=False)
         with patch.object(runner, "require_free_ports"), patch.object(runner, "certificates"), \
                 patch.object(runner, "run", side_effect=command):
             with self.assertRaises(RuntimeError):
@@ -29,23 +62,75 @@ class CleanupTests(unittest.TestCase):
         self.assertTrue(startup[3].startswith("catchlogr-e2e-"))
         self.assertEqual(disposal[6:], ("down", "--volumes", "--remove-orphans"))
 
+    def test_unrelated_booted_avd_is_rejected_before_app_changes(self):
+        def command(*args, **_kwargs):
+            if "getprop" in args:
+                return subprocess.CompletedProcess(args, 0, "1\n")
+            if args[3:] == ("emu", "avd", "name"):
+                return subprocess.CompletedProcess(args, 0, "unrelated-avd\nOK\n")
+            self.fail(f"Unexpected device operation: {args}")
+
+        for device in ("emulator-5554", "emulator-5556"):
+            with self.subTest(device=device), patch.object(android_host, "run", side_effect=command), \
+                    patch.object(android_host, "wait_http", side_effect=AssertionError("AVD check must precede Appium")):
+                with self.assertRaisesRegex(android_host.BlockedError, f"{device} must be the dedicated catchlogr-api36 AVD"):
+                    with android_host.prepare_android("/sdk/platform-tools/adb", device, {}):
+                        self.fail("An unrelated emulator cannot run a scenario")
+
+    def test_activity_resolution_failure_clears_the_installed_e2e_package(self):
+        cleared_packages = []
+
+        def command(*args, **_kwargs):
+            if "resolve-activity" in args:
+                return subprocess.CompletedProcess(args, 0, "No activity found\n")
+            if "getprop" in args:
+                return subprocess.CompletedProcess(args, 0, "1\n")
+            if args[3:] == ("emu", "avd", "name"):
+                return subprocess.CompletedProcess(args, 0, "manual-qa\nOK\n")
+            if "clear" in args:
+                cleared_packages.append(args[-1])
+                return subprocess.CompletedProcess(args, 0, "Success\n")
+            return subprocess.CompletedProcess(args, 0)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            adb = root / "platform-tools/adb"
+            adb.parent.mkdir()
+            adb.touch()
+            apk = root / "src/Catchlogr.Mobile/bin/Local/net10.0-android/android-x64/com.catchlogr.e2e-Signed.apk"
+            apk.parent.mkdir(parents=True)
+            apk.touch()
+            with patch.object(android_host, "ROOT", root), \
+                    patch.object(android_host, "wait_http"), \
+                    patch.object(android_host, "run", side_effect=command):
+                with self.assertRaisesRegex(RuntimeError, "resolve the E2E application activity"):
+                    with android_host.prepare_android(str(adb), "emulator-5556", {"E2E_AVD": "manual-qa"}):
+                        self.fail("An unresolved launch activity cannot run a scenario")
+
+        self.assertEqual(cleared_packages, ["com.catchlogr.e2e", "com.catchlogr.e2e"])
+
     def test_android_cleanup_failure_still_disposes_stack(self):
         commands = []
 
+        @contextmanager
+        def android(_adb, _device, _env):
+            try:
+                yield "/fake/adb"
+            finally:
+                raise RuntimeError("Simulated device cleanup failure")
+
         def command(*args, **_kwargs):
             commands.append(args)
-            if "up" in args or args[0] == "/fake/adb":
-                raise RuntimeError("Simulated startup or device failure")
 
-        options = argparse.Namespace(backend_only=False, device="emulator-5554")
+        options = argparse.Namespace(backend_only=False, device="emulator-5554", scenario=None, explore=False)
         with patch.object(runner, "require_free_ports"), patch.object(runner, "certificates"), \
-                patch.object(runner, "prepare_android", return_value="/fake/adb"), \
+                patch.object(runner, "build_android", return_value="/fake/adb"), \
+                patch.object(runner, "prepare_android", side_effect=android), \
+                patch.object(runner, "wait_http"), patch.object(runner.ssl, "create_default_context"), \
                 patch.object(runner, "run", side_effect=command):
             with self.assertRaises(RuntimeError):
                 runner.execute(options, Path("/tmp/unused-e2e-artifacts"))
 
-        device_command = commands[1]
-        self.assertEqual(device_command[-1], "com.catchlogr.e2e")
         self.assertEqual(commands[-1][6:], ("down", "--volumes", "--remove-orphans"))
         self.assertEqual(commands[0][:6], commands[-1][:6])
 
