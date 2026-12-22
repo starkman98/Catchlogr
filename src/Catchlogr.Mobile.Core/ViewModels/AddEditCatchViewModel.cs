@@ -25,6 +25,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private int _tripLocalId;
     private int _catchLocalId;
+    private DateTime _loadedLocal;
     private bool _photoChanged;
     private string? _originalLocalPhotoPath;
     private string? _localPhotoPathPendingDeletion;
@@ -32,7 +33,14 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <summary>Available bait type names for the picker.</summary>
     public ObservableCollection<string> BaitTypes { get; } = new(Enum.GetNames<BaitType>());
 
-    /// <summary>Name of the caught species.</summary>
+    /// <summary>Offline catalogue search and explicit identification.</summary>
+    public SpeciesPickerViewModel Picker { get; } = new();
+
+    [RelayCommand]
+    private Task ShowCreditAsync() => _interaction.DisplayAlertAsync(
+        "Fish catalogue", Application.Services.FishCatalogue.Credit, "OK");
+
+    /// <summary>Free text for a catch without a catalogue selection.</summary>
     [ObservableProperty] public partial string Species { get; set; } = string.Empty;
 
     /// <summary>Optional catch length in centimeters.</summary>
@@ -135,26 +143,33 @@ public partial class AddEditCatchViewModel : BaseViewModel
     [RelayCommand]
     private async Task SaveAsync()
     {
+        if (IsBusy)
+            return;
+
         if (_tripLocalId <= 0)
         {
             await _interaction.DisplayAlertAsync("Validation", "A catch must belong to a fishing trip.", "OK");
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(Species))
+        if (!string.IsNullOrWhiteSpace(Picker.Query))
+        {
+            await _interaction.DisplayAlertAsync("Validation", "Select a fish or clear the search.", "OK");
+            return;
+        }
+
+        if (Picker.IsUnidentified && string.IsNullOrWhiteSpace(Species))
         {
             await _interaction.DisplayAlertAsync("Validation", "Species is required.", "OK");
             return;
         }
 
-        var caughtAtUtc = ToUtc(CaughtDate, CaughtTimeOfDay);
         try
         {
-            CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
             if (IsEditMode)
-                await UpdateExistingCatchAsync(caughtAtUtc);
+                await UpdateExistingCatchAsync();
             else
-                await AddNewCatchAsync(caughtAtUtc);
+                await AddNewCatchAsync();
         }
         catch (TripValidationException ex)
         {
@@ -238,11 +253,16 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private async Task LoadCatchAsync(int id)
     {
+        IsBusy = true;
         var localCatch = await _catchRepo.GetByIdAsync(id);
+        if (id != _catchLocalId)
+            return;
+        IsBusy = false;
         if (localCatch is null)
             return;
 
         _tripLocalId = localCatch.FishingTripLocalId;
+        Picker.Load(localCatch);
         Species = localCatch.Species;
         Length = localCatch.Length;
         Weight = localCatch.Weight;
@@ -262,19 +282,20 @@ public partial class AddEditCatchViewModel : BaseViewModel
         BaitWeightGrams = localCatch.BaitWeightGrams;
         BaitLengthMm = localCatch.BaitLengthMm;
 
-        var localCaughtAt = localCatch.CaughtAt.ToLocalTime();
-        CaughtDate = localCaughtAt.Date;
-        CaughtTimeOfDay = localCaughtAt.TimeOfDay;
+        _loadedLocal = DateTime.SpecifyKind(localCatch.CaughtAt, DateTimeKind.Utc).ToLocalTime();
+        CaughtDate = _loadedLocal.Date;
+        CaughtTimeOfDay = _loadedLocal.TimeOfDay;
         Title = "Edit Catch";
         OnPropertyChanged(nameof(IsEditMode));
     }
 
-    private async Task AddNewCatchAsync(DateTime caughtAtUtc)
+    private async Task AddNewCatchAsync()
     {
+        var caughtAtUtc = CatchInstant();
+        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
         var localCatch = new CatchLocalEntity
         {
             FishingTripLocalId = _tripLocalId,
-            Species = Species.Trim(),
             Length = Length,
             Weight = Weight,
             LocalPhotoPath = LocalPhotoPath,
@@ -293,17 +314,20 @@ public partial class AddEditCatchViewModel : BaseViewModel
             BaitLengthMm = BaitLengthMm
         };
 
+        Picker.Apply(localCatch, Species);
         await _catchRepo.AddAsync(localCatch);
     }
 
-    private async Task UpdateExistingCatchAsync(DateTime caughtAtUtc)
+    private async Task UpdateExistingCatchAsync()
     {
         var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId);
         if (localCatch is null)
             return;
 
+        var caughtAtUtc = CatchInstant(localCatch.CaughtAt);
+        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
         localCatch.FishingTripLocalId = _tripLocalId;
-        localCatch.Species = Species.Trim();
+        Picker.Apply(localCatch, Species);
         localCatch.Length = Length;
         localCatch.Weight = Weight;
         // An upload may have completed while this form was open.
@@ -331,6 +355,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private void ResetForm()
     {
         _catchLocalId = 0;
+        IsBusy = false;
+        Picker.Load(null);
         Species = string.Empty;
         Length = null;
         Weight = null;
@@ -369,6 +395,13 @@ public partial class AddEditCatchViewModel : BaseViewModel
         };
     }
 
-    private static DateTime ToUtc(DateTime localDate, TimeSpan localTime)
-        => DateTime.SpecifyKind(localDate.Date + localTime, DateTimeKind.Local).ToUniversalTime();
+    private DateTime CatchInstant(DateTime? current = null)
+    {
+        var local = CaughtDate.Date + CaughtTimeOfDay;
+        // The native picker exposes minutes. Avoid reconstructing a DST fold or losing ticks.
+        if (current is DateTime original && local.Ticks / TimeSpan.TicksPerMinute ==
+            _loadedLocal.Ticks / TimeSpan.TicksPerMinute)
+            return DateTime.SpecifyKind(original, DateTimeKind.Utc);
+        return DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime();
+    }
 }

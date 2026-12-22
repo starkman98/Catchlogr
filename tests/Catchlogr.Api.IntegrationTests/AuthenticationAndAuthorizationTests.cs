@@ -561,6 +561,43 @@ public sealed class AuthenticationAndAuthorizationTests
         (await replay.Content.ReadFromJsonAsync<FishingTripResponse>(TestContext.Current.CancellationToken)).Should().Be(trip);
     }
 
+    /// <summary>Only accepted identities may enter a catch. Old clients cannot silently detach one.</summary>
+    [Fact]
+    public async Task IdentifyLegacyCatch_ProtectsOriginalAndRejectsNameIds()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "species");
+        var caughtAt = DateTime.UtcNow.AddMinutes(-1);
+        var path = $"/api/fishing-trips/{trip.Id}/catches";
+        const string species = "  löja  ";
+        const string id = "urn:lsid:dyntaxa.se:Taxon:6000083";
+        var ct = TestContext.Current.CancellationToken;
+        using var invalid = await SendAuthorizedJsonAsync(client, HttpMethod.Post, path, owner.AccessToken,
+            new { species, caughtAt, speciesId = "urn:lsid:dyntaxa.se:TaxonName:144255" });
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var created = await SendAuthorizedJsonAsync(client, HttpMethod.Post, path, owner.AccessToken,
+            new { species, caughtAt });
+        var fish = (await created.Content.ReadFromJsonAsync<CatchResponse>(ct))!;
+        fish.SpeciesId.Should().BeNull();
+        var resource = $"/api/catches/{fish.Id}";
+        var selection = new { species = "löja", caughtAt, speciesId = id };
+        using var denied = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, other.AccessToken, selection);
+        denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var identified = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken, selection);
+        identified.EnsureSuccessStatusCode();
+        (await identified.Content.ReadFromJsonAsync<CatchResponse>(ct))!.Species.Should().Be("siklöja");
+        using var old = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken,
+            new { species = "siklöja", caughtAt, note = "keep" });
+        var edited = (await old.Content.ReadFromJsonAsync<CatchResponse>(ct))!;
+        edited.SpeciesId.Should().Be(id);
+        edited.OriginalSpecies.Should().Be(species);
+        edited.CaughtAt.Should().Be(caughtAt);
+        using var conflict = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken,
+            new { species = "makrill", caughtAt });
+        conflict.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     /// <summary>Catch replay cannot change parents or access another user's trip.</summary>
     [Fact]
     public async Task ReplayCatch_RespectsParentAndAccount()

@@ -166,6 +166,22 @@ closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and co
 - Busy, refresh, status, and error state are exposed by ViewModels without blocking
   the UI thread.
 
+### Offline catch identification
+
+From trip details, choose **Add Catch** or tap a saved catch. Search the
+[embedded Swedish fish catalogue](../catalogue/README.md) in Swedish, English
+or scientific names. Exact terms precede prefixes and substrings. The picker
+shows up to eight candidates at a time. Narrow longer lists by typing more.
+Choose a result using its scientific name, especially for collisions such as
+löja. **Undo selection** restores the previous choice before saving.
+**Catalogue sources** displays the bundled credit without a network request.
+
+A search must be cleared or resolved before saving. The separate text field
+can record an unidentified catch. It never implicitly selects an identity.
+The editor shows the original text after explicit identification and preserves
+the stored UTC instant when the displayed date and minute are unchanged,
+including during a repeated local hour. See [catch identification in sync](SYNC_STRATEGY.md#catch-identification).
+
 ## Composition root
 
 `MauiProgram.cs` loads exactly one embedded environment configuration and resolves

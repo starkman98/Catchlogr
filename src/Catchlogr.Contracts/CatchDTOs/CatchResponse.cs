@@ -18,4 +18,6 @@ public record CatchResponse(
     double? Latitude,
     double? Longitude,
     BaitDto? Bait,
-    Guid? ClientCreateId = null);
+    Guid? ClientCreateId = null,
+    string? SpeciesId = null,
+    string? OriginalSpecies = null);

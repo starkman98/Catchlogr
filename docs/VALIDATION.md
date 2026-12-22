@@ -155,8 +155,10 @@ Separate PostgreSQL connections race catch inserts and time changes against
 trip closure in both write orders. Each case checks that one conflicting
 write fails and no fish lies outside the committed trip bounds.
 On Linux the script mounts a temporary Unix socket inside the isolated
-container to run the authenticated end-boundary correction tests against
+container to run the authenticated end-boundary and species correction tests against
 PostgreSQL and real SQLite, including restart and a lost upload reply.
+The upgrade checks that ambiguous species text and fractional seconds survive
+with null identity columns.
 
 ```powershell
 ./scripts/validate-docs.ps1
@@ -561,6 +563,16 @@ for a fresh account, offline default start and end, zero after restart,
 automatic upload, and interrupted review of two legacy rows with one fish.
 The fixture inserts ambiguous rows into the disposable backend after migration.
 It exercises Android reconciliation separately from physical database upgrades.
+
+Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
+emulator initially connected. A confirmed account starts with an active trip
+and one unidentified löja. With the API stopped and airplane mode enabled,
+choose *Coregonus albula*, add gös by scientific synonym and makrill by English
+name, and relaunch. Check the three catches and original text. After restoring
+connectivity, check the accepted IDs and unchanged legacy instant via HTTP and
+reopen the saved selection. The journey captures the collision, offline list
+and reconnected editor.
+
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 

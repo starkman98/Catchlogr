@@ -1,7 +1,7 @@
 # Swedish fish catalogue v1
 
-[fish-se-v1.json](fish-se-v1.json) is the offline input for a future picker.
-Ship its embedded `credit` with the data and display it offline. Keep the
+[fish-se-v1.json](fish-se-v1.json) is embedded in Application for the picker and API.
+The catch form displays its embedded `credit` offline under **Catalogue sources**. Keep the
 source ZIP and verification files out of the app.
 
 > SLU Artdatabanken (2026). Dyntaxa – Swedish taxonomic database.

@@ -26,6 +26,12 @@ public class Catch
     [Required]
     public string Species { get; set; } = string.Empty;
 
+    /// <summary>Accepted source LSID, null for unidentified text.</summary>
+    public string? SpeciesId { get; set; }
+
+    /// <summary>Verbatim text retained when identifying a legacy catch.</summary>
+    public string? OriginalSpecies { get; set; }
+
     /// <summary>Length in centimeters of the catch.</summary>
     public int? Length { get; set; }
 

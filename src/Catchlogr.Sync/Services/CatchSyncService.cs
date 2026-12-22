@@ -111,7 +111,8 @@ public class CatchSyncService : ICatchSyncService
         if (trip is null)
             return;
 
-        if (LocalIntent.KeepOnCreate(localCatch, response.ClientCreateId, response.LastModifiedAt))
+        if (MissingIdentity(localCatch, response) ||
+            LocalIntent.KeepOnCreate(localCatch, response.ClientCreateId, response.LastModifiedAt))
         {
             LinkCreate(localCatch, response);
             await _localRepository.SaveFromServerAsync(localCatch, ct);
@@ -151,6 +152,9 @@ public class CatchSyncService : ICatchSyncService
         var trip = await _tripRepository.GetByServerIdAsync(response.FishingTripId, ct);
         if (trip is null)
             return;
+
+        if (MissingIdentity(localCatch, response))
+            throw new InvalidOperationException("The server did not confirm the species identity.");
 
         ApplyRemoteToLocal(localCatch, response, trip);
         await CompletePhotoSyncAsync(localCatch, ct);
@@ -232,6 +236,11 @@ public class CatchSyncService : ICatchSyncService
                 return;
 
             var existing = await FindCatchAsync(remoteCatch, ct);
+            if (existing is { IsDirty: false, SpeciesId: not null } && remoteCatch.SpeciesId is null)
+            {
+                _logger.LogWarning("[Sync] Deferring catch download with missing species identity.");
+                return;
+            }
             if (!await CanUseParentAsync(existing, remoteCatch, trip.Id, ct))
             {
                 _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
@@ -309,6 +318,9 @@ public class CatchSyncService : ICatchSyncService
     private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
         => HasPendingPhotoWork(existing) || LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
 
+    private static bool MissingIdentity(CatchLocalEntity local, CatchResponse remote)
+        => local.SpeciesId is not null && remote.SpeciesId != local.SpeciesId;
+
     private static void LinkCreate(CatchLocalEntity local, CatchResponse remote)
     {
         local.ServerId = remote.Id.ToString();
@@ -346,7 +358,7 @@ public class CatchSyncService : ICatchSyncService
         c.Latitude,
         c.Longitude,
         MapToBaitDto(c),
-        c.ClientCreateId);
+        c.ClientCreateId, c.SpeciesId, c.OriginalSpecies);
 
     private static UpdateCatchRequest MapToUpdateRequest(CatchLocalEntity c, string? photoUrl) => new(
         c.Species,
@@ -358,7 +370,7 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapToBaitDto(c));
+        MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies);
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
@@ -370,6 +382,8 @@ public class CatchSyncService : ICatchSyncService
         IsDirty = false,
         IsDeleted = false,
         Species = r.Species,
+        SpeciesId = r.SpeciesId,
+        OriginalSpecies = r.OriginalSpecies,
         Length = r.Length,
         Weight = r.Weight,
         PhotoUrl = r.PhotoUrl,
@@ -401,6 +415,8 @@ public class CatchSyncService : ICatchSyncService
         local.FishingTripLocalId = trip.Id;
         local.FishingTripServerId = remote.FishingTripId.ToString();
         local.Species = remote.Species;
+        local.SpeciesId = remote.SpeciesId;
+        local.OriginalSpecies = remote.OriginalSpecies;
         local.Length = remote.Length;
         local.Weight = remote.Weight;
         ApplyPhotoReference(local, remote.PhotoUrl);

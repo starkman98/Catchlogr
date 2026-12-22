@@ -24,7 +24,7 @@ INSERT INTO "FishingTrips" ("Id","UserId","Name","StartTime","EndTime","CreatedA
 SELECT gen_random_uuid(),'00000000-0000-0000-0000-000000000001',n,now()-interval '2 hours',
 CASE WHEN n='Known' THEN now() END,now(),now() FROM unnest(ARRAY['Known','A','B']) n;
 INSERT INTO "Catches" ("Id","TripId","Species","CaughtAt","LastModified")
-SELECT gen_random_uuid(),"Id",'Pike',now()-interval '1 hour',now() FROM "FishingTrips";
+SELECT gen_random_uuid(),"Id",'  löja  ',date_trunc('second',now())-interval '1 hour'+interval '0.123456 seconds',now() FROM "FishingTrips";
 INSERT INTO "CatchPhotos" ("Id","CatchId","ContentType","CreatedAtUtc","SizeBytes","StorageKey")
 SELECT gen_random_uuid(),"Id",'image/jpeg',now(),100,"Id"::text FROM "Catches";
 SQL
@@ -34,6 +34,8 @@ DO $$
 DECLARE
  violated text;
 BEGIN
+ ASSERT (SELECT count(*) FROM "Catches" WHERE "SpeciesId" IS NULL AND "OriginalSpecies" IS NULL
+         AND "Species"='  löja  ' AND extract(microseconds from "CaughtAt")::int % 1000000 = 123456) = 3;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive" IS NULL) = 2;
  ASSERT (SELECT NOT "IsActive" AND "EndTime" IS NOT NULL FROM "FishingTrips" WHERE "Name"='Known');
  UPDATE "FishingTrips" SET "IsActive"=true WHERE "Name"='A';
@@ -69,5 +71,5 @@ END $$;
 SQL
 python3 tests/postgres/trip-chronology.py "$container"
 CATCHLOGR_TRIP_TEST_SOCKET="$tmp/socket" dotnet test tests/Catchlogr.Api.IntegrationTests -m:1 \
-  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection"
+  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~SpeciesSyncTests"
 echo 'Trip lifecycle upgrade and constraints passed'

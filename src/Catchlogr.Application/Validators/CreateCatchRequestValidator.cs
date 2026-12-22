@@ -13,6 +13,10 @@ public sealed class CreateCatchRequestValidator : AbstractValidator<CreateCatchR
             .NotEmpty().WithMessage("Species is required.")
             .MaximumLength(100).WithMessage("Species must be 100 characters or fewer.");
 
+        RuleFor(c => c.OriginalSpecies).MaximumLength(100);
+        RuleFor(c => c.OriginalSpecies).Null().When(c => c.SpeciesId is null);
+        RuleFor(c => c.SpeciesId).MaximumLength(200);
+
         RuleFor(c => c.CaughtAt)
             .NotEmpty().WithMessage("CaughtAt is required.");
 

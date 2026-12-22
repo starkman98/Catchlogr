@@ -415,6 +415,24 @@ public class CatchSyncServiceTests
             Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>An older server cannot silently remove a known identity and advance the cursor.</summary>
+    [Fact]
+    public async Task DownloadWithoutIdentity_DefersKnownSelection()
+    {
+        var trip = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var local = BuildExistingLocalCatch(id, trip);
+        local.IsDirty = false;
+        local.SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206198";
+        _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([BuildServerCatch(trip, id)]);
+        _localRepository.GetByServerIdAsync(id, Arg.Any<CancellationToken>()).Returns(local);
+        _tripRepository.GetByServerIdAsync(trip, Arg.Any<CancellationToken>()).Returns(BuildLocalTrip(trip));
+        await _sut.SyncAsync(TestContext.Current.CancellationToken);
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>
     /// Verifies that the cursor advances to the newest returned server timestamp.
     /// </summary>
