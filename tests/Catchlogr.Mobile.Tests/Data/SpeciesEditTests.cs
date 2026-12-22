@@ -8,6 +8,7 @@ using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Mobile.Core.ViewModels;
 using Catchlogr.Sync.Entities;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 
 namespace Catchlogr.Mobile.Tests.Data;
@@ -322,6 +323,100 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         picker.Results.Count.Should().BeGreaterThan(8);
         await picker.SelectCommand.ExecuteAsync(picker.Results.First());
         picker.Results.Should().HaveCount(8);
+    }
+
+    /// <summary>A transient read failure must not discard a later selection or change a pin.</summary>
+    [Fact]
+    public async Task SelectionAfterFailedRead_PreservesPinsAndReordersOnRestart()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        foreach (var query in new[] { "zander", "Atlantic mackerel" })
+        {
+            picker.Query = query;
+            await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+            await picker.SelectCommand.ExecuteAsync(picker.Results.Single());
+        }
+        picker.Results.First().Fish!.Name.Should().Be("makrill");
+        await _db.Connection.ExecuteAsync("ALTER TABLE SpeciesPreference RENAME TO Unavailable");
+        await picker.RefreshCommand.ExecuteAsync(null);
+        await _db.Connection.ExecuteAsync("ALTER TABLE Unavailable RENAME TO SpeciesPreference");
+        picker.Query = "Perca lucioperca";
+        picker.CanFavourite.Should().BeFalse();
+        await picker.SelectCommand.ExecuteAsync(picker.Results.Single());
+        picker.CanFavourite.Should().BeFalse();
+        await RestartAsync();
+        picker = await OpenPickerAsync(_db);
+        picker.Results.Take(2).Should().OnlyContain(r => r.Favourite);
+        picker.Results.Take(2).Select(r => r.Fish!.Name).Should().Equal("gös", "makrill");
+    }
+
+    /// <summary>A late history snapshot must retain the private choice made during loading.</summary>
+    [Fact]
+    public async Task SelectionDuringDelayedRead_PrivateCreationSurvivesRestart()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "zander";
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+        picker.Query = "Atlantic mackerel";
+        await picker.SelectCommand.ExecuteAsync(picker.Results.Single());
+
+        var preferences = new SpeciesPreferences(_db);
+        var snapshot = await preferences.ReadAsync(_db.Connection, _ct);
+        var pending = new TaskCompletionSource<List<SpeciesPreference>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayed = Substitute.For<ISpeciesPreferences>();
+        delayed.ReadAsync(_db.Connection, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            loading.SetResult();
+            return pending.Task;
+        });
+        delayed.UpdateAsync(_db.Connection, Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(call => preferences.UpdateAsync(_db.Connection, call.Arg<string>(), null, call.Arg<CancellationToken>()));
+        picker = new SpeciesPickerViewModel(new CustomSpeciesStore(_db), preferences: delayed);
+        var refresh = picker.RefreshCommand.ExecuteAsync(null);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        picker.Query = "Private fish";
+        picker.ShowCreate.Should().BeTrue();
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        var created = picker.CustomSpeciesId!.Value;
+        pending.SetResult(snapshot);
+        await refresh;
+        var order = picker.Results.Take(3).Select(r => r.Key).ToArray();
+        await RestartAsync();
+        picker = await OpenPickerAsync(_db);
+        picker.Results.First().Favourite.Should().BeTrue();
+        picker.Results.First().Fish!.Name.Should().Be("gös");
+        (picker.Results[1].Private?.Entry.Id).Should().Be(created);
+        picker.Results[2].Fish!.Name.Should().Be("makrill");
+        picker.Results.Take(3).Select(r => r.Key).Should().Equal(order);
+    }
+
+    /// <summary>Report the failed operation without forwarding storage exceptions or user input.</summary>
+    [Fact]
+    public async Task PickerDiagnostics_ExcludeSensitiveDetails()
+    {
+        var logger = Substitute.For<ILogger<SpeciesPickerViewModel>>();
+        var store = Substitute.For<ICustomSpeciesStore>();
+        var preferences = Substitute.For<ISpeciesPreferences>();
+        var scope = new object();
+        store.Scope.Returns(scope);
+        var failure = new IOException("/private/root/secret-name");
+        store.ListAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<List<CustomSpeciesDto>>(failure));
+        preferences.ReadAsync(scope, Arg.Any<CancellationToken>()).Returns(Task.FromException<List<SpeciesPreference>>(failure));
+        preferences.UpdateAsync(scope, Arg.Any<string>(), null, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<SpeciesPreference>(failure));
+        var picker = new SpeciesPickerViewModel(store, preferences: preferences, logger: logger);
+        await picker.RefreshCommand.ExecuteAsync(null);
+        picker.Query = "zander";
+        await picker.SelectCommand.ExecuteAsync(picker.Results.Single());
+        var warnings = logger.ReceivedCalls().Select(call => call.GetArguments()).ToArray();
+        warnings.Select(args => args[2]!.ToString()).Should().Equal(
+            "Species picker read private choices failed (IOException).",
+            "Species picker read preferences failed (IOException).",
+            "Species picker record selection failed (IOException).");
+        warnings.Should().OnlyContain(args => args[3] == null);
     }
 
     private async Task RestartAsync()

@@ -9,6 +9,7 @@ using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Services;
 using System.Collections.ObjectModel;
+using Microsoft.Extensions.Logging;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
 
@@ -125,9 +126,10 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IAppInteraction interaction,
         IAppNavigator navigator,
         CatchEditorData data,
-        IPhotoCaptureService photoCaptureService)
+        IPhotoCaptureService photoCaptureService,
+        ILogger<SpeciesPickerViewModel>? pickerLogger = null)
     {
-        Picker = new(data.Choices, interaction, data.Preferences);
+        Picker = new(data.Choices, interaction, data.Preferences, pickerLogger);
         Picker.Invalidated += DiscardAccount;
         _interaction = interaction;
         _navigator = navigator;

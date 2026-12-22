@@ -56,11 +56,12 @@ shell references Core; Core and Sync have no MAUI dependencies.
 
 ## Local data and account isolation
 
-`LocalDatabase` manages four SQLite tables.
+`LocalDatabase` manages five SQLite tables.
 
 - `FishingTripLocalEntity`
 - `CatchLocalEntity`
 - `CustomSpeciesLocalEntity`
+- `SpeciesPreference`
 - `SyncMetadataEntity`.
 
 See [local metadata](SYNC_STRATEGY.md#local-metadata) for identity and
@@ -229,7 +230,10 @@ reveal another eight matches or narrow the search.
 
 SQLite activation adds an empty SpeciesPreference table to each account and
 backend database. Pins and selection order stay on this device. Existing catch
-text does not seed suggestions. Reopen the catch to retry a failed read.
+text does not seed suggestions. If history cannot be read, favourite controls
+stay hidden until the catch is reopened. Explicit selections still attempt to
+update recency while preserving existing pins, including private fish created
+while history is loading.
 A failed preference write leaves the selection usable and reports the error.
 Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
