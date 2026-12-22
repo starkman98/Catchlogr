@@ -1,5 +1,6 @@
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Application.Interfaces;
+using Catchlogr.Application.Validators;
 using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.Interfaces;
@@ -69,12 +70,10 @@ public class FishingTripService : IFishingTripService
         ValidateEnd(request.StartTime, request.EndTime, request.IsActive);
 
         var userId = _currentUserContext.UserId;
-        if (request.ClientCreateId is Guid key &&
-            await _repository.FindCreateAsync(new CreateIdentity(userId, key), ct) is { } existing)
-            return MapFromTripToResponse(existing);
-
         var trip = MapFromCreateToTrip(request);
         trip.UserId = userId;
+        if (await ResolveStartAsync(trip, ct) is { } existing)
+            return MapFromTripToResponse(existing);
         trip.MoonPhase = _moonPhaseService.Calculate(trip.StartTime);
 
         await TryEnrichWeatherAsync(trip, ct);
@@ -250,11 +249,32 @@ public class FishingTripService : IFishingTripService
 
     private static void ValidateEnd(DateTime start, DateTime? end, bool? active)
     {
-        if (active == true && end.HasValue)
-            throw new BusinessRuleException("An active trip cannot have an end time.");
-        if (end?.Ticks / TimeSpan.TicksPerMicrosecond <= start.Ticks / TimeSpan.TicksPerMicrosecond)
-            throw new BusinessRuleException("EndTime must be after StartTime.");
+        if (TripChronology.EndError(start, end, active, DateTime.UtcNow) is { } error)
+            throw new BusinessRuleException(error);
     }
+
+    private async Task<FishingTrip?> ResolveStartAsync(FishingTrip trip, CancellationToken ct)
+    {
+        // Check the key after querying open rows so a concurrent winner can be replayed.
+        var blocked = await IsBlockedAsync(trip, ct);
+        if (trip.ClientCreateId is Guid key &&
+            await _repository.FindCreateAsync(new CreateIdentity(trip.UserId, key), ct) is { } existing)
+            return existing;
+        if (blocked)
+            throw PreviousTripConflict();
+        return null;
+    }
+
+    private async Task<bool> IsBlockedAsync(FishingTrip trip, CancellationToken ct)
+    {
+        if (trip.IsActive != true)
+            return false;
+        var flags = await _repository.GetOtherActivityFlagsAsync(trip.UserId, trip.Id, ct);
+        return flags.Any(active => active is true or null);
+    }
+
+    private static ResourceConflictException PreviousTripConflict()
+        => new("Resolve the previous trip before starting another.");
 
     private async Task ApplyValidatedUpdateAsync(FishingTrip trip, UpdateFishingTripRequest request, CancellationToken ct)
     {
@@ -262,8 +282,10 @@ public class FishingTripService : IFishingTripService
             throw new BusinessRuleException("An ended trip cannot be reopened.");
         var changed = trip.StartTime != request.StartTime || trip.EndTime != request.EndTime;
         ApplyUpdate(trip, request);
+        if (await IsBlockedAsync(trip, ct))
+            throw PreviousTripConflict();
         if (changed && await _repository.ExcludesCatchesAsync(trip, ct))
-            throw new CreateConflictException("Trip times must include all catches.");
+            throw new ResourceConflictException("Trip times must include all catches.");
     }
 
     private static void ApplyUpdate(FishingTrip existing, UpdateFishingTripRequest request)

@@ -30,7 +30,9 @@ flowchart TD
     Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
-    Weather --> CatchUpload["Upload dirty catches and pending photo changes"]
+    Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
+    Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
+    Bounds -.-> Pending
     CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
@@ -107,7 +109,12 @@ the distinction between active, unknown and unresolved.
 POST without the flag starts an outing unless it supplies an end. PUT with
 neither value retains the previous activity flag. Clearing a known end keeps
 the trip inactive. Known ends must follow the start at PostgreSQL microsecond
-precision. Changed bounds must include existing catches.
+precision. The API and local store allow at most two minutes of clock skew
+ahead of the current UTC time for actual ends. Changed bounds must include
+existing catches. SQLite rechecks the live parent and catch time in the
+catch write transaction. PostgreSQL serializes catch inserts and time edits
+with trip corrections on the parent row. At the API's default Read Committed
+isolation, triggers recheck both directions and a conflicting write returns 409.
 
 SQLite checks starts in the local write transaction. The server checks for
 other active or unresolved trips belonging to the caller. Partial unique
@@ -123,6 +130,13 @@ one appears as **Needs review**. Both rows remain accessible.
   still needs a PUT. Unlinked unresolved creates wait for an explicit decision.
 - Trip HTTP 409 remains retryable. Resolving a competing outing or syncing a
   pending catch correction can unblock the next attempt.
+- A linked trip can still be dirty when catch uploads begin. Before sending a
+  live catch for that trip, read the authenticated server trip. If the catch
+  falls outside the server interval, widen it to include both the old and
+  corrected intervals, preserving server activity and other fields. This PUT
+  never clears the pending local edit. A failed or lost response defers the
+  catch and the next attempt reads the bounds again. Once the fish fit, the
+  next trip pass can apply the final bounds and start the next outing.
 
 - A live row without `ServerId` is created on the API.
 - An existing non-deleted row is updated on the API.

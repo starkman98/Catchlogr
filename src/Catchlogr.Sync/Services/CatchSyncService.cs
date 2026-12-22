@@ -11,6 +11,7 @@ namespace Catchlogr.Sync.Services;
 /// </summary>
 public class CatchSyncService : ICatchSyncService
 {
+    private readonly TripWindow _tripWindow;
     private readonly ICatchLocalRepository _localRepository;
     private readonly IFishingTripLocalRepository _tripRepository;
     private readonly ISyncMetadataRepository _syncMetadata;
@@ -29,8 +30,10 @@ public class CatchSyncService : ICatchSyncService
         ICatchApiClient apiClient,
         IPhotoApiClient photoApiClient,
         ILogger<CatchSyncService> logger,
+        IFishingTripApiClient tripApi,
         IUploadPolicy? policy = null)
     {
+        _tripWindow = new(tripRepository, tripApi, logger, policy);
         _localRepository = localRepository;
         _tripRepository = tripRepository;
         _syncMetadata = syncMetadata;
@@ -57,7 +60,7 @@ public class CatchSyncService : ICatchSyncService
         foreach (var dirtyCatch in dirtyCatches)
         {
             ct.ThrowIfCancellationRequested();
-            if (_policy?.IsRejected(dirtyCatch) == true)
+            if (_policy?.IsRejected(dirtyCatch) == true || !await _tripWindow.PrepareAsync(dirtyCatch, ct))
                 continue;
 
             try

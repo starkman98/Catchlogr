@@ -5,15 +5,16 @@ export ConnectionStrings__DefaultConnection='Host=localhost;Database=unused'
 ef=(dotnet ef migrations script --project src/Catchlogr.Infrastructure --startup-project src/Catchlogr.Api)
 base=20261222001429_AddClientCreateIds
 tmp=$(mktemp -d)
-container=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
+container=
 cleanup() {
-  docker stop "$container" >/dev/null
+  if [[ -n "$container" ]]; then docker stop "$container" >/dev/null || true; fi
   rm -f "$tmp/base.sql" "$tmp/upgrade.sql"
   rmdir "$tmp"
 }
 trap cleanup EXIT
+container=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
 "${ef[@]}" 0 "$base" -o "$tmp/base.sql"
-"${ef[@]}" "$base" TripLifecycle --no-build -o "$tmp/upgrade.sql"
+"${ef[@]}" "$base" --no-build -o "$tmp/upgrade.sql"
 query() { docker exec -i "$container" psql -q -U postgres -v ON_ERROR_STOP=1; }
 query < "$tmp/base.sql"
 query <<'SQL'
@@ -57,4 +58,5 @@ BEGIN
          JOIN "FishingTrips" t ON t."Id"=c."TripId") = 3;
 END $$;
 SQL
+python3 tests/postgres/trip-chronology.py "$container"
 echo 'Trip lifecycle upgrade and constraints passed'

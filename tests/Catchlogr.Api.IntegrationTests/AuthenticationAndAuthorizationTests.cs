@@ -521,6 +521,8 @@ public sealed class AuthenticationAndAuthorizationTests
             owner.AccessToken, CreateTripRequest("Duplicate"));
         duplicate.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await CreateTripAsync(client, other.AccessToken, "Other")).IsActive.Should().BeTrue();
+        using var planned = await Put(edit with { EndTime = DateTime.UtcNow.AddDays(1) });
+        planned.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var invalid = await Put(edit with { EndTime = edit.StartTime });
         invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var ended = await Put(edit with { IsActive = false });

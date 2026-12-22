@@ -146,9 +146,12 @@ execution policy or filesystem permissions just to avoid an approval.
 ## Commands
 
 After restoring the API, run `bash tests/postgres/trip-lifecycle.sh` from
-the repository root with Docker and dotnet-ef. It generates EF SQL, loads
+the repository root with Docker, Python 3 and dotnet-ef. It generates EF SQL, loads
 legacy trips, catches and photos into an isolated PostgreSQL 16 container,
 applies the upgrade, and checks preserved relationships and constraints.
+Separate PostgreSQL connections race catch inserts and time changes against
+trip closure in both write orders. Each case checks that one conflicting
+write fails and no fish lies outside the committed trip bounds.
 
 ```powershell
 ./scripts/validate-docs.ps1

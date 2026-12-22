@@ -84,7 +84,7 @@ public sealed class PortableTripViewModelTests
     public async Task EditUnknownEnd_RequiresStrictlyLaterCorrection()
     {
         var repository = Substitute.For<IFishingTripLocalRepository>();
-        var row = new FishingTripLocalEntity { Id = 1, Name = "A", IsActive = false };
+        var row = new FishingTripLocalEntity { Id = 1, Name = "A", IsActive = false, StartTime = DateTime.UtcNow.AddDays(-2) };
         repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(row);
         var sut = Create(repository, Substitute.For<IAppNavigator>());
         sut.LocalIdQuery = "1";

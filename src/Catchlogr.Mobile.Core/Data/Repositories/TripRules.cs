@@ -1,3 +1,4 @@
+using Catchlogr.Application.Validators;
 using Catchlogr.Sync.Entities;
 using SQLite;
 
@@ -13,12 +14,10 @@ internal static class TripRules
             trip.IsActive = null; // Surface a competing server trip for explicit resolution.
     }
 
-    internal static void Validate(SQLiteConnection db, FishingTripLocalEntity trip)
+    internal static void Validate(SQLiteConnection db, FishingTripLocalEntity trip, DateTime utcNow)
     {
-        if (trip.IsActive == true && trip.EndTime.HasValue)
-            throw new TripValidationException("An active trip cannot have an end time.");
-        if (trip.EndTime?.Ticks / TimeSpan.TicksPerMicrosecond <= trip.StartTime.Ticks / TimeSpan.TicksPerMicrosecond)
-            throw new TripValidationException("Choose an actual end after the start.");
+        if (TripChronology.EndError(trip.StartTime, trip.EndTime, trip.IsActive, utcNow) is { } error)
+            throw new TripValidationException(error);
         if (trip.IsActive == true)
             ValidateStart(db, trip.Id);
         if (trip.Id != 0 && db.ExecuteScalar<int>("""

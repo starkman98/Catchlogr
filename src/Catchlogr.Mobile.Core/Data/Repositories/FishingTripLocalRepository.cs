@@ -9,14 +9,16 @@ namespace Catchlogr.Mobile.Core.Data.Repositories;
 /// </summary>
 public class FishingTripLocalRepository : IFishingTripLocalRepository
 {
+    private readonly TimeProvider _clock;
     private readonly ILocalDatabase _localDatabase;
 
     /// <summary>
     /// Initializes a new instance of <see cref="FishingTripLocalRepository"/>.
     /// Receives the connection from the singleton <see cref="ILocalDatabase"/>.
     /// </summary>
-    public FishingTripLocalRepository(ILocalDatabase localDatabase)
+    public FishingTripLocalRepository(ILocalDatabase localDatabase, TimeProvider? clock = null)
     {
+        _clock = clock ?? TimeProvider.System;
         _localDatabase = localDatabase;
     }
 
@@ -79,7 +81,7 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
         trip.IsActive ??= !trip.EndTime.HasValue;
         await _localDatabase.WriteAsync(db =>
         {
-            TripRules.Validate(db, trip);
+            TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
             db.Insert(trip);
         }, ct);
         return trip.Id;
@@ -89,7 +91,7 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
         => _localDatabase.WriteAsync(db =>
         {
-            TripRules.Validate(db, trip);
+            TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
             LocalWrites.Edit(db, trip);
         }, ct);
 

@@ -14,27 +14,100 @@ namespace Catchlogr.Api.IntegrationTests;
 /// <summary>Exercises trip transitions through authenticated HTTP and persistent SQLite.</summary>
 public sealed class TripLifecycleTests
 {
+    private static async Task<Guid> SignInAsync(CatchlogrApiFactory factory, IServiceProvider services, CancellationToken ct)
+    {
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        const string email = "outing@example.com";
+        await RegisterConfirmedAsync(factory, client, email);
+        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
+        await services.GetRequiredService<ILocalDatabase>().ActivateAsync(user.Id, ct);
+        return user.Id;
+    }
+
+    /// <summary>Moving a fish outside the old server window cannot block the next outing.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OfflineCorrections_WidenBeforeChildAndCloseAfterRestart(bool loseWidenReply)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
+        var dropped = false;
+        bool Interrupt(HttpRequestMessage request)
+        {
+            if (!loseWidenReply || dropped)
+                return false;
+            if (request.Method != HttpMethod.Put)
+                return false;
+            dropped = request.RequestUri!.AbsolutePath.StartsWith("/api/fishing-trips/", StringComparison.Ordinal);
+            return dropped;
+        }
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), Interrupt))));
+        var services = session.Services;
+        var userId = await SignInAsync(factory, services, ct);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var day = DateTime.UtcNow.Date.AddDays(-1);
+        var id = await trips.AddAsync(new() { Name = "First", StartTime = day.AddHours(10) }, ct);
+        var key = await catches.AddAsync(new() { FishingTripLocalId = id, Species = "Pike", CaughtAt = day.AddHours(11) }, ct);
+        await sync.RefreshAsync(ct);
+        var trip = (await trips.GetByIdAsync(id, ct))!;
+        var fish = (await catches.GetByIdAsync(key, ct))!;
+        var serverFish = Guid.Parse(fish.ServerId!);
+        trip.StartTime = day.AddHours(8);
+        await trips.UpdateAsync(trip, ct);
+        fish.CaughtAt = day.AddHours(9);
+        await catches.UpdateAsync(fish, ct);
+        trip.EndTime = day.AddHours(9.5);
+        trip.IsActive = false;
+        await trips.UpdateAsync(trip, ct);
+        await trips.AddAsync(new() { Name = "Next" }, ct);
+        await db.CloseAsync(ct);
+        await db.ActivateAsync(userId, ct);
+        await sync.RefreshAsync(ct);
+        dropped.Should().Be(loseWidenReply);
+        var api = services.GetRequiredService<IFishingTripApiClient>();
+        var intermediate = (await api.GetAllAsync(ct)).Single();
+        intermediate.StartTime.Should().Be(trip.StartTime);
+        intermediate.EndTime.Should().BeNull();
+        (await trips.GetByIdAsync(id, ct))!.EndTime.Should().Be(trip.EndTime);
+        (await catches.GetByIdAsync(key, ct))!.IsDirty.Should().Be(loseWidenReply);
+        await db.CloseAsync(ct);
+        await db.ActivateAsync(userId, ct);
+        await sync.RefreshAsync(ct);
+        await sync.RefreshAsync(ct);
+        (await catches.GetDirtyAsync(ct)).Should().BeEmpty();
+        (await trips.GetDirtyAsync(ct)).Should().BeEmpty();
+        var rows = await api.GetAllAsync(ct);
+        rows.Should().HaveCount(2).And.ContainSingle(t => t.IsActive == true && t.Name == "Next");
+        var first = rows.Single(t => t.IsActive == false);
+        first.StartTime.Should().Be(trip.StartTime);
+        first.EndTime.Should().Be(trip.EndTime);
+        (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(ct)).Should()
+            .ContainSingle(c => c.Id == serverFish && c.FishingTripId == first.Id && c.CaughtAt == fish.CaughtAt);
+        (await catches.GetByTripIdAsync(id, ct)).Should().ContainSingle(c => c.Id == key && c.ServerId == fish.ServerId);
+    }
+
     /// <summary>Review can stop between decisions and resume with the original child and parent IDs.</summary>
     [Fact]
     public async Task LegacyDownload_ResolveAcrossRestartThenRepeat()
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
-        await factory.InitializeAsync(ct);
-        using var client = factory.CreateClient();
-        const string email = "review@example.com";
-        await RegisterConfirmedAsync(factory, client, email);
         await using var session = CreateSession(factory, new());
         var services = session.Services;
-        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
+        var userId = await SignInAsync(factory, services, ct);
         var db = services.GetRequiredService<ILocalDatabase>();
-        await db.ActivateAsync(user.Id, ct);
         var trips = services.GetRequiredService<IFishingTripLocalRepository>();
         var api = services.GetRequiredService<IFishingTripApiClient>();
         var sync = services.GetRequiredService<ISyncOrchestrator>();
         var start = DateTime.UtcNow.AddDays(-1);
-        var first = new FishingTrip { UserId = user.Id, Name = "A", StartTime = start };
-        var second = new FishingTrip { UserId = user.Id, Name = "B", StartTime = start };
+        var first = new FishingTrip { UserId = userId, Name = "A", StartTime = start };
+        var second = new FishingTrip { UserId = userId, Name = "B", StartTime = start };
         var fish = new Catch { TripId = first.Id, Species = "Pike", CaughtAt = start.AddMinutes(5) };
         using (var scope = factory.Services.CreateScope())
         {
@@ -55,7 +128,7 @@ public sealed class TripLifecycleTests
         details.TripLocalIdQuery = (await trips.GetByServerIdAsync(first.Id, ct))!.Id.ToString();
         await details.EndUnknownCommand.ExecuteAsync(null);
         await db.CloseAsync(ct);
-        await db.ActivateAsync(user.Id, ct);
+        await db.ActivateAsync(userId, ct);
         details.TripLocalIdQuery = (await trips.GetByServerIdAsync(second.Id, ct))!.Id.ToString();
         await details.KeepActiveCommand.ExecuteAsync(null);
         await sync.RefreshAsync(ct);
@@ -74,14 +147,9 @@ public sealed class TripLifecycleTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
-        await factory.InitializeAsync(ct);
-        using var client = factory.CreateClient();
-        const string email = "conflict@example.com";
-        await RegisterConfirmedAsync(factory, client, email);
         await using var session = CreateSession(factory, new());
         var services = session.Services;
-        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
-        await services.GetRequiredService<ILocalDatabase>().ActivateAsync(user.Id, ct);
+        await SignInAsync(factory, services, ct);
         var trips = services.GetRequiredService<IFishingTripLocalRepository>();
         var api = services.GetRequiredService<IFishingTripApiClient>();
         var sync = services.GetRequiredService<ISyncOrchestrator>();
@@ -111,18 +179,13 @@ public sealed class TripLifecycleTests
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
-        await factory.InitializeAsync(ct);
-        using var client = factory.CreateClient();
-        const string email = "outing@example.com";
-        await RegisterConfirmedAsync(factory, client, email);
         var offline = true;
         await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
             builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(),
                 request => offline && request.RequestUri!.AbsolutePath.Contains("/fishing-trips")))));
         var services = session.Services;
-        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
+        var userId = await SignInAsync(factory, services, ct);
         var db = services.GetRequiredService<ILocalDatabase>();
-        await db.ActivateAsync(user.Id, ct);
         var sync = services.GetRequiredService<ISyncOrchestrator>();
         var trips = services.GetRequiredService<IFishingTripLocalRepository>();
         var api = services.GetRequiredService<IFishingTripApiClient>();
@@ -137,7 +200,7 @@ public sealed class TripLifecycleTests
         await (known ? details.EndTripCommand : details.EndUnknownCommand).ExecuteAsync(null);
         await trips.AddAsync(new() { Name = "Next" }, ct);
         await db.CloseAsync(ct);
-        await db.ActivateAsync(user.Id, ct);
+        await db.ActivateAsync(userId, ct);
         offline = false;
         await sync.RefreshAsync(ct);
         (await api.GetAllAsync(ct)).Should().ContainSingle();

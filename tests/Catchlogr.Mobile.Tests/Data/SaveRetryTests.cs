@@ -65,8 +65,8 @@ public sealed class SaveRetryTests : IAsyncDisposable
         if (_errors.TryGetValue(trip.Name, out var status))
             throw new HttpRequestException("Injected failure", null, status);
         var now = DateTime.UtcNow;
-        return new(Guid.NewGuid(), trip.Name, null, null, null, null, null, now, now, null,
-            now, now, null, null, null, null, null, null, null, null, trip.ClientCreateId);
+        return new(Guid.NewGuid(), trip.Name, null, null, null, null, null, trip.StartTime, trip.EndTime, null,
+            now, now, null, null, null, null, null, null, null, null, trip.ClientCreateId, trip.IsActive);
     }
 
     private async Task AdvanceAsync(int seconds)
@@ -91,7 +91,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
         };
         foreground.Start();
         await _db.ActivateAsync(_user, _ct);
-        await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        await _trips.AddAsync(new() { Name = "Lake", IsActive = false }, _ct);
         await _db.CloseAsync(_ct);
         await _db.ActivateAsync(_user, _ct);
         _tick.Should().BeNull();

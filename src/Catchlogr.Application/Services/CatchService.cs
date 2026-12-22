@@ -49,7 +49,7 @@ public class CatchService : ICatchService
     private static CatchResponse MapCreateResult(Catch result, Guid tripId)
     {
         if (result.TripId != tripId)
-            throw new CreateConflictException("This catch create key belongs to a different trip.");
+            throw new ResourceConflictException("This catch create key belongs to a different trip.");
         return MapFromCatchToResponse(result);
     }
 

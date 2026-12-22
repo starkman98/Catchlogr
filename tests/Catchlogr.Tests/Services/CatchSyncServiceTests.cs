@@ -28,6 +28,10 @@ public class CatchSyncServiceTests
     {
         _localRepository = Substitute.For<ICatchLocalRepository>();
         _tripRepository = Substitute.For<IFishingTripLocalRepository>();
+        _tripRepository.GetByIdAsync(42, Arg.Any<CancellationToken>()).Returns(new FishingTripLocalEntity
+        {
+            Id = 42, IsDirty = false
+        });
         _syncMetadata = Substitute.For<ISyncMetadataRepository>();
         _apiClient = Substitute.For<ICatchApiClient>();
         _photoApiClient = Substitute.For<IPhotoApiClient>();
@@ -38,7 +42,7 @@ public class CatchSyncServiceTests
             _syncMetadata,
             _apiClient,
             _photoApiClient,
-            NullLogger<CatchSyncService>.Instance);
+            NullLogger<CatchSyncService>.Instance, Substitute.For<IFishingTripApiClient>());
 
         _localRepository.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([]);
         _localRepository.SaveFromServerAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);

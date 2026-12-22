@@ -71,7 +71,7 @@ public class CatchRepository : ICatchRepository
     public async Task UpdateAsync(Catch catchToUpdate, CancellationToken ct = default)
     {
         _context.Catches.Update(catchToUpdate);
-        await _context.SaveChangesAsync();
+        await _context.SaveChangesAsync(ct);
     }
 
     private IQueryable<Catch> QueryForUser(Guid userId)
