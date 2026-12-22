@@ -20,12 +20,13 @@ internal sealed class PendingSaves
 
     private readonly HashSet<Guid> _rejectedChoices = [];
 
-    internal bool NeedsSpeciesRefresh { get; private set; }
+    private CatchRefreshResult _refresh;
+    internal bool NeedsRefresh => _refresh is CatchRefreshResult.MissingSpecies or CatchRefreshResult.MissingTallies;
 
     internal void RecordRefresh(CatchRefreshResult result)
     {
         if (result != CatchRefreshResult.Deferred)
-            NeedsSpeciesRefresh = result == CatchRefreshResult.MissingSpecies;
+            _refresh = result;
     }
 
     internal void Reject(Guid id) => _rejectedChoices.Add(id);
@@ -48,8 +49,18 @@ internal sealed class PendingSaves
         if (IsRejected(row)) return false;
         if (row is CatchLocalEntity { IsDeleted: false, CustomSpeciesId: Guid id } && _rejectedChoices.Contains(id))
             return false;
+        if (row is TallyLocalEntity tally)
+            return CanUploadTally(tally, trips);
         if (row is not CatchLocalEntity { ServerId: null } fish) return true;
         return !trips.Any(t => t.Id == fish.FishingTripLocalId && t.ServerId is null && IsRejected(t));
+    }
+
+    private bool CanUploadTally(TallyLocalEntity tally, List<FishingTripLocalEntity> trips)
+    {
+        if (tally.CustomSpeciesId is Guid custom && IsRejected(custom)) return false;
+        var parent = trips.Find(t => t.Id == tally.TripId);
+        if (parent is null || parent is { IsDeleted: false, ServerId: not null }) return true;
+        return !IsRejected(parent);
     }
 
     internal string RecordOutcome(IEnumerable<ILocalSyncRow> rows, bool retry)
@@ -57,7 +68,8 @@ internal sealed class PendingSaves
         Attempts = retry ? Math.Min(Attempts + 1, 5) : 0;
         if (NeedsLogin)
             return "Sign out from Fishing Trips and sign back in to sync. Local saves are kept.";
-        if (NeedsSpeciesRefresh) return "Catch history may be incomplete. Retrying the private species and catch download.";
+        if (_refresh == CatchRefreshResult.MissingTallies) return "Tallies may be incomplete. Retrying the download.";
+        if (_refresh == CatchRefreshResult.MissingSpecies) return "Catch history may be incomplete. Retrying the private species and catch download.";
         return DescribePending(rows);
     }
 
@@ -69,6 +81,7 @@ internal sealed class PendingSaves
             return $"Review “{pending.Name}” to keep it active or end it.";
         if (rejected is FishingTripLocalEntity trip)
             return $"Couldn’t save trip “{trip.Name}”. Check the details and retry.";
+        if (rejected is TallyLocalEntity) return "Couldn’t save a tally. Refresh the trip and retry.";
         if (rejected is CatchLocalEntity fish)
             return $"Couldn’t save catch “{fish.Species}”. Check the details and retry.";
         return Attempts >= 3 ? "Changes saved locally. Still trying to sync." : string.Empty;

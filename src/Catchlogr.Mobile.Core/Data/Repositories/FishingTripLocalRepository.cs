@@ -153,6 +153,7 @@ public class FishingTripLocalRepository : ICatchTripRepository
         => _localDatabase.ApplyTripSyncAsync(db =>
         {
             db.Execute("DELETE FROM CatchLocalEntity WHERE FishingTripLocalId = ?", id);
+            db.Execute("DELETE FROM TallyLocalEntity WHERE TripId = ?", id);
             db.Delete<FishingTripLocalEntity>(id);
         }, ct);
 

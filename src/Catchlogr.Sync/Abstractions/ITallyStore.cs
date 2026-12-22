@@ -1,0 +1,20 @@
+using Catchlogr.Contracts.CatchDTOs;
+using Catchlogr.Sync.Entities;
+
+namespace Catchlogr.Sync.Abstractions;
+
+/// <summary>Membership changes in the active account.</summary>
+public interface ITallyStore
+{
+    /// <summary>Read visible memberships for one local trip.</summary>
+    Task<List<TallyLocalEntity>> ListAsync(int trip, CancellationToken ct);
+
+    /// <summary>Change membership only in the originating activation.</summary>
+    Task SetAsync(object scope, TallyKey key, bool present, CancellationToken ct);
+
+    /// <summary>Read pending revisions including removals.</summary>
+    Task<List<TallyLocalEntity>> PendingAsync(CancellationToken ct);
+
+    /// <summary>Apply a snapshot or acknowledgement without losing newer edits.</summary>
+    Task MergeAsync(IEnumerable<TallyDto> rows, CancellationToken ct);
+}

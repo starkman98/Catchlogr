@@ -26,11 +26,13 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
             ConfigureCatchPhoto(modelBuilder);
             ConfigureCustomSpecies(modelBuilder);
             ConfigureFishingTrip(modelBuilder);
+            ConfigureTally(modelBuilder);
             ConfigureApplicationUser(modelBuilder);
             ConfigureRoles(modelBuilder);
             ConfigureUserClaimsAndLogins(modelBuilder);
             ConfigureUserRolesAndTokens(modelBuilder);
             ConfigureCatchRelationships(modelBuilder);
+            ConfigureTallyRelationships(modelBuilder);
             ConfigureIdentityRelationships(modelBuilder);
             ConfigureNavigations(modelBuilder);
         }
@@ -285,6 +287,47 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                     b.ToTable("FishingTrips", t =>
                         {
                             t.HasCheckConstraint("CK_FishingTrip_End", "\"EndTime\" IS NULL OR (\"IsActive\" IS FALSE AND \"EndTime\" > \"StartTime\")");
+                        });
+                });
+        }
+
+        private static void ConfigureTally(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity("Catchlogr.Domain.Entities.SpeciesTally", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomSpeciesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Removed")
+                        .HasColumnType("boolean");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SpeciesId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomSpeciesId");
+
+                    b.HasIndex("TripId", "CustomSpeciesId")
+                        .IsUnique();
+
+                    b.HasIndex("TripId", "SpeciesId")
+                        .IsUnique();
+
+                    b.ToTable("Tallies", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tally_Identity", "num_nonnulls(\"SpeciesId\", \"CustomSpeciesId\") = 1 AND \"Revision\" > 0");
                         });
                 });
         }
@@ -567,6 +610,23 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                     b.HasOne("Catchlogr.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+        }
+
+        private static void ConfigureTallyRelationships(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity("Catchlogr.Domain.Entities.SpeciesTally", b =>
+                {
+                    b.HasOne("Catchlogr.Domain.Entities.CustomSpecies", null)
+                        .WithMany()
+                        .HasForeignKey("CustomSpeciesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Catchlogr.Domain.Entities.FishingTrip", null)
+                        .WithMany()
+                        .HasForeignKey("TripId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

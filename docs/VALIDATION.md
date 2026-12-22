@@ -160,7 +160,11 @@ PostgreSQL and real SQLite, including restart and a lost upload reply.
 The same fixture checks planned-end creation, remote editing and removal.
 The upgrade checks that ambiguous species text and fractional seconds survive
 with null identity columns. The fixture rejects unknown private references and
-dual identities and tests private create replay with two dependent catches.
+dual identities and tests private create replay with two dependent catches
+and a tally. The tally upgrade leaves old trips without memberships, enforces
+one row per trip and identity, and preserves photos through removal. The
+authenticated tests cover a lost PUT reply and recreation when a fresh
+installation received the trip before its memberships.
 It exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
@@ -595,6 +599,14 @@ catch. Expect five catches. After restoring connectivity, check accepted IDs,
 one private choice shared by two catches and the unchanged legacy instant via
 HTTP. Reopen search and verify both gös choices. The journey captures collisions,
 offline counts and the reconnected picker.
+
+Run `python3 tests/e2e/run.py --scenario empty-tallies` with the disposable
+Android fixture. Start with an active trip, an unresolved fish and an
+untallied pike. With the API stopped, photograph a catalogue gös, prepare its
+tally through two names, remove and recreate it, then prepare a private gös.
+Restart offline and expect totals of one and zero with three fish on the trip.
+Reconnect and check both memberships, authenticated photo bytes and History.
+The journey saves captures after removal, offline restart and return to History.
 
 Run each dashboard journey separately on the isolated emulator.
 

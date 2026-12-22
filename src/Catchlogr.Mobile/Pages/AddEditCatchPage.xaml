@@ -4,6 +4,7 @@
     x:Class="Catchlogr.Mobile.Pages.AddEditCatchPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:pages="clr-namespace:Catchlogr.Mobile.Pages"
     xmlns:vm="clr-namespace:Catchlogr.Mobile.Core.ViewModels;assembly=Catchlogr.Mobile.Core"
     x:DataType="vm:AddEditCatchViewModel"
     Title="{Binding Title}">
@@ -11,54 +12,7 @@
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="8" IsEnabled="{Binding IsNotBusy}">
             <Label FontAttributes="Bold" Text="Species *" />
-            <Label AutomationId="SelectedSpecies" FontAttributes="Bold" Text="{Binding Picker.Selection}" />
-            <Label FontSize="13" Text="{Binding Picker.Original, StringFormat='Original text: {0}'}">
-                <Label.Triggers>
-                    <DataTrigger TargetType="Label" Binding="{Binding Picker.Original}" Value="{x:Null}">
-                        <Setter Property="IsVisible" Value="False" />
-                    </DataTrigger>
-                </Label.Triggers>
-            </Label>
-            <Button Command="{Binding Picker.UndoCommand}" IsVisible="{Binding Picker.CanUndo}" Text="Undo selection" />
-            <Entry
-                AutomationId="SpeciesSearch"
-                ClearButtonVisibility="WhileEditing"
-                Placeholder="Search Swedish, English or scientific names"
-                Text="{Binding Picker.Query}" />
-            <Label FontSize="13" Text="{Binding Picker.Hint}" />
-            <Label FontSize="13" Text="{Binding Picker.PrivateError}" />
-            <Label FontSize="13" Text="{Binding Picker.ReadError}" />
-            <Button
-                AutomationId="CreatePrivateSpecies"
-                Command="{Binding Picker.CreatePrivateCommand}"
-                IsVisible="{Binding Picker.ShowCreate}"
-                Text="Save as new private species" />
-            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="6">
-                <BindableLayout.ItemTemplate>
-                    <DataTemplate x:DataType="vm:SpeciesResult">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                            <Button
-                                Command="{Binding Source={x:Reference page}, Path=BindingContext.Picker.SelectCommand}"
-                                CommandParameter="{Binding .}"
-                                LineBreakMode="WordWrap"
-                                Text="{Binding Description}"
-                                TextTransform="None" />
-                            <Button
-                                Grid.Column="1"
-                                IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Picker.CanFavourite}"
-                                Command="{Binding Source={x:Reference page}, Path=BindingContext.Picker.ToggleFavouriteCommand}"
-                                CommandParameter="{Binding .}"
-                                Text="{Binding FavouriteAction}"
-                                TextTransform="None" />
-                        </Grid>
-                    </DataTemplate>
-                </BindableLayout.ItemTemplate>
-            </VerticalStackLayout>
-            <Button
-                AutomationId="MoreSpecies"
-                Command="{Binding Picker.MoreCommand}"
-                IsVisible="{Binding Picker.HasMore}"
-                Text="Show more fish" />
+            <pages:SpeciesPicker BindingContext="{Binding Picker}" />
             <Entry
                 AutomationId="CatchSpeciesEntry"
                 IsVisible="{Binding Picker.IsUnidentified}"

@@ -11,6 +11,7 @@ namespace Catchlogr.Sync.Services;
 /// </summary>
 public class CatchSyncService : ICatchSyncService
 {
+    private readonly TallySync? _tallies;
     private readonly CustomSpeciesSync? _custom;
     private HashSet<Guid> _confirmed = [];
     private readonly TripWindow _tripWindow;
@@ -32,9 +33,11 @@ public class CatchSyncService : ICatchSyncService
         CatchSyncClients clients,
         ILogger<CatchSyncService> logger,
         IUploadPolicy? policy = null,
-        CustomSpeciesSync? custom = null)
+        CustomSpeciesSync? custom = null,
+        TallySync? tallies = null)
     {
         _custom = custom;
+        _tallies = tallies;
         _tripWindow = new(tripRepository, clients.Trips, logger, policy);
         _localRepository = localRepository;
         _tripRepository = tripRepository;
@@ -53,9 +56,11 @@ public class CatchSyncService : ICatchSyncService
     {
         _logger.LogInformation("[Sync] Starting catch sync using {ApiClient}.", _apiClient.GetType().Name);
         if (_custom is not null) _confirmed = await _custom.ReconcileAsync(ct);
+        var complete = _tallies is null || await _tallies.ReconcileAsync(_confirmed, ct);
         await UploadDirtyCatchesAsync(ct);
         var download = await DownloadRemoteChangesAsync(ct);
-        LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies : download;
+        LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies
+            : complete ? download : CatchRefreshResult.MissingTallies;
         _logger.LogInformation("[Sync] Catch sync complete.");
     }
 

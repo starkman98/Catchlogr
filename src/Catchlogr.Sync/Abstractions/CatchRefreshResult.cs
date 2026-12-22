@@ -9,6 +9,9 @@ public enum CatchRefreshResult
     /// <summary>The private list or a required private identity was unavailable.</summary>
     MissingSpecies,
 
+    /// <summary>The membership snapshot was incomplete.</summary>
+    MissingTallies,
+
     /// <summary>The list and catch batch both finished, including an empty batch.</summary>
     Complete
 }

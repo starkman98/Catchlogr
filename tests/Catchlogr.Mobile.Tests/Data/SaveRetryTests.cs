@@ -53,14 +53,51 @@ public sealed class SaveRetryTests : IAsyncDisposable
         catches.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
         var privateApi = Substitute.For<ICustomSpeciesApi>();
         privateApi.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var tallyApi = Substitute.For<ITallyApi>();
+        tallyApi.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
         _services = new ServiceCollection()
             .AddMobileCore(new() { Database = new() { RootDirectory = _root } }, new("https://example.test"))
             .AddSingleton(privateApi)
+            .AddSingleton(tallyApi)
             .AddSingleton(clock).AddSingleton(ui).AddSingleton(_api).AddSingleton(catches)
             .AddSingleton(Substitute.For<IPhotoApiClient>()).BuildServiceProvider();
         _retry = _services.GetRequiredService<SaveRetry>();
         _db = _services.GetRequiredService<ILocalDatabase>();
         _trips = _services.GetRequiredService<IFishingTripLocalRepository>();
+    }
+
+    /// <summary>A lone tally retries on reconnect. An older response cannot clear a removal.</summary>
+    [Fact]
+    public async Task Tally_RetryAfterLateReplyKeepsRemoval()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        var sync = _services.GetRequiredService<ISyncOrchestrator>();
+        await sync.SyncAsync(_ct);
+        var store = _services.GetRequiredService<ITallyStore>();
+        var api = _services.GetRequiredService<ITallyApi>();
+        const string pike = "urn:lsid:dyntaxa.se:Taxon:206139";
+        await store.SetAsync(_db.Connection, new(trip, pike, null), true, _ct);
+        var sent = new TaskCompletionSource<TallyDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reply = new TaskCompletionSource<TallyDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        api.SaveAsync(Arg.Any<TallyDto>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            sent.TrySetResult(call.Arg<TallyDto>());
+            return reply.Task;
+        });
+        var uploading = sync.SyncAsync(_ct);
+        var first = await sent.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        await store.SetAsync(_db.Connection, new(trip, pike, null), false, _ct);
+        reply.SetResult(first);
+        await uploading;
+        (await store.PendingAsync(_ct)).Should().ContainSingle().Which.IsDeleted.Should().BeTrue();
+        api.ListAsync(Arg.Any<CancellationToken>()).Returns([first]);
+        api.SaveAsync(Arg.Any<TallyDto>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<TallyDto>());
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        (await store.PendingAsync(_ct)).Should().BeEmpty();
+        (await store.ListAsync(trip, _ct)).Should().BeEmpty();
+        await api.Received().SaveAsync(first with { Removed = true, Revision = 2 }, Arg.Any<CancellationToken>());
     }
 
     private FishingTripResponse Create(CreateFishingTripRequest trip)

@@ -35,7 +35,9 @@ flowchart TD
     Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Private["Replay pending private names and merge the account list"]
     Private -.-> Pending
-    Private --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
+    Private --> Tallies["Upload eligible tally revisions and merge the account snapshot"]
+    Tallies -.-> Pending
+    Tallies --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
     Bounds -.-> Pending
     CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
@@ -43,8 +45,8 @@ flowchart TD
     CatchUpload -.-> Pending
     CatchDownload -->|Automatic recovery after a complete batch| Reload["Reload matching visible trip from SQLite on the UI thread"]
     Reload --> Check
-    CatchDownload -->|Other outcomes| Check["Check pending edits and incomplete private species refresh under lock"]
-    Check -->|Private refresh incomplete| Warning["Warn that history may be incomplete"]
+    CatchDownload -->|Other outcomes| Check["Check pending edits and incomplete species or tally refresh under lock"]
+    Check -->|Species or tally refresh incomplete| Warning["Warn that history may be incomplete"]
     Check -->|Retryable work remains| Backoff["Wait up to 30 seconds"]
     Backoff --> Schedule
     Check -->|Rejected edit| Problem["Show recovery action"]
@@ -157,6 +159,34 @@ the fetch. Leaving the page detaches its reload callback.
 Private choices have no cursor,
 rename or deletion operation. They remain pending even if the catch is cancelled
 and count toward logout preparation.
+
+### Species tallies
+
+Upgrade the API and PostgreSQL before Mobile. Both databases add an empty
+membership table. No catch creates a membership implicitly. Each trip can
+have one row per accepted catalogue ID or account-owned private GUID. Aliases
+resolve in the picker. Each displayed total counts live details with that exact
+identity. Trip totals include every live detail once, including untallied and
+unresolved fish. There are no quick fish yet. Removal and recreation change
+only the membership. Downgrading the server drops memberships and retains
+the independent catches and photos.
+
+SQLite persists the tally GUID and a positive revision before upload. A change
+of presence increments the revision. PUT sends the GUID, parent trip GUID,
+one species identity, revision and `removed` flag. The API checks ownership and
+accepts a delayed upload after the trip ends. Exact retries succeed. Conflicting
+or older revisions return 409. Both stores retain the removed row, so a delayed
+create cannot bring it back. Permanent trip deletion also deletes its tallies.
+
+After private species reconciliation, uploads wait for a linked trip and any
+private dependency. GET returns all the account's rows including removals,
+without a cursor. An acknowledgement or matching download clears only the
+matching dirty revision. If a trip arrived without its memberships and the
+angler prepared the same species, SQLite adopts the existing GUID. A different
+desired state stays pending above both revisions. A missing parent resets the
+trip cursor for replay. An incomplete tally refresh schedules recovery and
+keeps a warning visible until the dependent refresh completes. Pending tally
+edits also participate in logout preparation.
 
 ### Trip lifecycle
 
@@ -304,6 +334,9 @@ POST   /api/fishing-trips
 PUT    /api/fishing-trips/{id}
 DELETE /api/fishing-trips/{id}
 
+GET    /api/tallies
+PUT    /api/tallies/{id}
+
 GET    /api/catches?modifiedSince=<utc>
 POST   /api/fishing-trips/{tripId}/catches
 PUT    /api/catches/{id}
@@ -326,12 +359,12 @@ re-reads SQLite inside the account lock and only runs full sync for eligible
 work. Stopping the window, losing connectivity or closing the account cancels
 automatic work. There is no guarantee of progress while the app is suspended.
 
-After sync, pending trips, catches, private creations and incomplete private
+After sync, pending trips, catches, tallies, private creations and incomplete tally or private
 species refreshes determine whether to retry. Retry delays are 2, 4, 8,
 16 and then 30 seconds. Timeouts, HTTP 408, 429 and server errors leave work
 eligible. After three incomplete upload checks, the list and details show a
 Retry action. Other upload 4xx responses except 401 and trip 409 flag the
-specific trip, catch or private creation for review. That revision waits for
+specific trip, catch, tally or private creation for review. That revision waits for
 an edit or explicit retry while independent rows can proceed. A rejected parent can also block an unlinked catch. If the
 trip list cannot reach the server for an explicit Retry, it explains that
 the user should retry again when connected. A 401, including during weather

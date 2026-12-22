@@ -34,6 +34,108 @@ public sealed class DashboardTests : IAsyncDisposable
         _fish = new(_db);
     }
 
+    private FishingTripDetailsViewModel Details(int trip)
+    {
+        var choices = new CustomSpeciesStore(_db);
+        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui);
+        return new(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
+            Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
+    }
+
+    private static async Task PrepareAsync(TallyPanel panel, string query, bool create = false)
+    {
+        await panel.OpenCommand.ExecuteAsync(null);
+        panel.Picker.Query = query;
+        if (create) await panel.Picker.CreatePrivateCommand.ExecuteAsync(null);
+        else await panel.Picker.SelectCommand.ExecuteAsync(panel.Picker.Results.First(r => r.Fish != null));
+        await panel.AddCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Upgrade without inferring membership, then count exact identities across restart and recreation.</summary>
+    [Fact]
+    public async Task Tally_UpgradeAndRestartPreserveDetailsAndPhoto()
+    {
+        var account = Guid.NewGuid();
+        await _db.ActivateAsync(account, _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        var photo = await SeedDetailsAsync(trip);
+        await _db.Connection.ExecuteAsync("DROP TABLE TallyLocalEntity");
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        var details = Details(trip);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        panel.Rows.Should().BeEmpty();
+        await PrepareAsync(panel, "gös");
+        await PrepareAsync(panel, "Perca lucioperca");
+        await PrepareAsync(panel, "gös", true);
+        panel.Rows.Select(r => r.Total).Should().BeEquivalentTo([2, 0]);
+        details.CatchesCount.Should().Be(4);
+        var original = (await new TallyStore(_db).ListAsync(trip, _ct)).Single(t => t.SpeciesId != null);
+        await panel.RemoveCommand.ExecuteAsync(panel.Rows.Single(r => r.SpeciesId != null));
+        panel.Rows.Should().ContainSingle().Which.Total.Should().Be(0);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        details = Details(trip);
+        await details.OnPageAppearingAsync(_ct);
+        panel = details.Tallies!;
+        panel.Rows.Should().ContainSingle().Which.Label.Should().Contain("Private");
+        await PrepareAsync(panel, "gös");
+        panel.Rows.Single(r => r.SpeciesId != null).Total.Should().Be(2);
+        var restored = (await new TallyStore(_db).ListAsync(trip, _ct)).Single(t => t.SpeciesId != null);
+        restored.ClientCreateId.Should().Be(original.ClientCreateId);
+        restored.LocalRevision.Should().Be(3);
+        (await _fish.GetByIdAsync(photo.Id, _ct)).Should().BeEquivalentTo(photo);
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(4);
+    }
+
+    private async Task<Catchlogr.Sync.Entities.CatchLocalEntity> SeedDetailsAsync(int trip)
+    {
+        const string zander = "urn:lsid:dyntaxa.se:Taxon:206199";
+        foreach (var id in new[] { zander, null, "urn:lsid:dyntaxa.se:Taxon:206139" })
+            await _fish.AddAsync(new() { FishingTripLocalId = trip, CaughtAt = DateTime.UtcNow,
+                Species = "gös", SpeciesId = id }, _ct);
+        var deleted = await _fish.AddAsync(new() { FishingTripLocalId = trip, CaughtAt = DateTime.UtcNow,
+            Species = "gös", SpeciesId = zander }, _ct);
+        await _fish.DeleteAsync(deleted, _ct);
+        var photo = await _fish.AddAsync(new() { FishingTripLocalId = trip, CaughtAt = DateTime.UtcNow,
+            Species = "gös", SpeciesId = zander, LocalPhotoPath = "pending.jpg", IsPhotoUploadPending = true }, _ct);
+        return (await _fish.GetByIdAsync(photo, _ct))!;
+    }
+
+    /// <summary>Empty memberships do not create catches or leak through reused local trip IDs.</summary>
+    [Fact]
+    public async Task Tally_EmptyTripAndAccountSwitch()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        var details = Details(trip);
+        await details.OnPageAppearingAsync(_ct);
+        await PrepareAsync(details.Tallies!, "gös");
+        details.Tallies!.Rows.Should().ContainSingle().Which.Total.Should().Be(0);
+        (await _fish.GetAllAsync(_ct)).Should().BeEmpty();
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        (await _trips.AddAsync(new() { Name = "Bay" }, _ct)).Should().Be(trip);
+        await details.Tallies.RemoveCommand.ExecuteAsync(details.Tallies.Rows.Single());
+        (await new TallyStore(_db).PendingAsync(_ct)).Should().BeEmpty();
+    }
+
+    /// <summary>A missing parent requests replay of the trip stream without disturbing the catch cursor.</summary>
+    [Fact]
+    public async Task Tally_OrphanSnapshotReplaysTripsOnly()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var metadata = new SyncMetadataRepository(_db);
+        var cursor = DateTime.UtcNow;
+        await metadata.CommitTripsAsync([], cursor, _ct);
+        await metadata.CommitCatchesAsync([], cursor, _ct);
+        var store = new TallyStore(_db);
+        await Assert.ThrowsAsync<InvalidDataException>(() => store.MergeAsync(
+            [new(Guid.NewGuid(), Guid.NewGuid(), "urn:lsid:dyntaxa.se:Taxon:206139", null, 1, false)], _ct));
+        (await metadata.GetLastSyncAsync(Sync.SyncEntityType.FishingTrip, _ct)).Should().BeNull();
+        (await metadata.GetLastSyncAsync(Sync.SyncEntityType.Catch, _ct)).Should().Be(cursor);
+    }
+
     private FishingTripsViewModel Dashboard(IConnectivityService? network = null,
         IApiHealthClient? health = null, ISyncOrchestrator? sync = null)
         => new(network ?? Substitute.For<IConnectivityService>(), _ui, _trips,

@@ -86,6 +86,7 @@ public sealed class LocalDatabase : ILocalDatabase
                 await connection.CreateTableAsync<CatchLocalEntity>();
                 await connection.CreateTableAsync<CustomSpeciesLocalEntity>();
                 await connection.CreateTableAsync<SpeciesPreference>();
+                await connection.CreateTableAsync<TallyLocalEntity>();
                 await connection.RunInTransactionAsync(db =>
                 {
                     db.Execute("UPDATE FishingTripLocalEntity SET IsActive = 0 WHERE EndTime IS NOT NULL AND IsActive IS NULL");

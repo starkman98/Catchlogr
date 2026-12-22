@@ -16,6 +16,40 @@ public sealed class AuthenticationAndAuthorizationTests
 {
     private const string Password = "reeds beside quiet water";
 
+    /// <summary>Tally replay cannot resurrect a removal or cross an ownership boundary.</summary>
+    [Fact]
+    public async Task Tally_RequiresOwnedTripAndSpeciesAndPreservesNewestRevision()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(postgresSocket: Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET"));
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, $"tally-{Guid.NewGuid():N}");
+        var second = await CreateTripAsync(client, other.AccessToken, "Other");
+        var custom = new CustomSpeciesDto(Guid.NewGuid(), "gös");
+        (await SendAuthorizedJsonAsync(client, HttpMethod.Post, "/api/custom-species", owner.AccessToken, custom)).EnsureSuccessStatusCode();
+        const string path = "/api/tallies";
+        var id = Guid.NewGuid();
+        var create = new { id, tripId = trip.Id, customSpeciesId = custom.Id, revision = 1, removed = false };
+        Task<HttpResponseMessage> Put(string token, object body) =>
+            SendAuthorizedJsonAsync(client, HttpMethod.Put, $"{path}/{id}", token, body);
+        (await client.GetAsync(path, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await client.PutAsJsonAsync($"{path}/{id}", create, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Put(other.AccessToken, create)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Put(other.AccessToken, create with { tripId = second.Id })).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Put(owner.AccessToken, new { id, tripId = trip.Id, speciesId = "gös", revision = 1 }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Put(owner.AccessToken, create)).EnsureSuccessStatusCode();
+        (await Put(owner.AccessToken, create)).EnsureSuccessStatusCode();
+        (await Put(owner.AccessToken, create with { revision = 2, removed = true })).EnsureSuccessStatusCode();
+        (await Put(owner.AccessToken, create)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var list = await SendAuthorizedAsync(client, HttpMethod.Get, path, owner.AccessToken);
+        var rows = await list.Content.ReadFromJsonAsync<System.Text.Json.JsonElement[]>(ct);
+        rows.Should().ContainSingle().Which.GetProperty("removed").GetBoolean().Should().BeTrue();
+        using var denied = await SendAuthorizedAsync(client, HttpMethod.Get, path, other.AccessToken);
+        (await denied.Content.ReadAsStringAsync(ct)).Should().Be("[]");
+    }
+
     /// <summary>Verifies that a new account can register.</summary>
     [Fact]
     public async Task Register_NewAccount_Succeeds()

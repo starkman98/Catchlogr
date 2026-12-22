@@ -9,7 +9,8 @@ namespace Catchlogr.Mobile.Core.Services;
 /// <summary>Serializes pending saves, page refreshes and logout preparation.</summary>
 internal sealed class AccountSyncOrchestrator(
     AccountSession session, SyncOrchestrator sync,
-    IFishingTripLocalRepository trips, ICatchLocalRepository catches, ICustomSpeciesStore choices) : ISyncOrchestrator
+    IFishingTripLocalRepository trips, ICatchLocalRepository catches, ICustomSpeciesStore choices,
+    ITallyStore? tallies = null) : ISyncOrchestrator
 {
     /// <inheritdoc/>
     public Task SyncAsync(CancellationToken ct = default)
@@ -49,9 +50,9 @@ internal sealed class AccountSyncOrchestrator(
         ct.ThrowIfCancellationRequested();
         var parents = await trips.GetDirtyAsync(ct);
         var children = await catches.GetDirtyAsync(ct);
-        var rows = parents.Cast<ILocalSyncRow>().Concat(children);
+        var rows = parents.Cast<ILocalSyncRow>().Concat(children).Concat(await PendingTalliesAsync(ct));
         var pendingChoices = saves.HasPendingChoices(await choices.PendingAsync(ct));
-        var retry = saves.NeedsSpeciesRefresh || pendingChoices || rows.Any(row => saves.CanUpload(row, parents));
+        var retry = saves.NeedsRefresh || pendingChoices || rows.Any(row => saves.CanUpload(row, parents));
         session.NotifyChecked(owner, retry, saves.RecordOutcome(rows, retry));
         return retry;
     }
@@ -61,16 +62,20 @@ internal sealed class AccountSyncOrchestrator(
     {
         if (onRecovered is not null && !await HasWorkAsync(saves, ct)) return;
         await sync.SyncAsync(ct);
-        if (saves.NeedsSpeciesRefresh && sync.CatchRefresh == CatchRefreshResult.Complete)
+        if (saves.NeedsRefresh && sync.CatchRefresh == CatchRefreshResult.Complete)
             await (onRecovered?.Invoke(ct) ?? Task.CompletedTask);
         saves.RecordRefresh(sync.CatchRefresh);
     }
 
+    private async Task<List<TallyLocalEntity>> PendingTalliesAsync(CancellationToken ct)
+        => tallies is null ? [] : await tallies.PendingAsync(ct);
+
     private async Task<bool> HasWorkAsync(PendingSaves saves, CancellationToken ct)
     {
         var parents = await trips.GetDirtyAsync(ct);
-        if (saves.NeedsSpeciesRefresh || saves.HasPendingChoices(await choices.PendingAsync(ct))) return true;
+        if (saves.NeedsRefresh || saves.HasPendingChoices(await choices.PendingAsync(ct))) return true;
         return parents.Any(row => !saves.IsRejected(row)) ||
+               (await PendingTalliesAsync(ct)).Any(row => saves.CanUpload(row, parents)) ||
                (await catches.GetDirtyAsync(ct)).Any(row => saves.CanUpload(row, parents));
     }
 }

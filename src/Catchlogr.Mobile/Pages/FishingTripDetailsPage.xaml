@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:entities="clr-namespace:Catchlogr.Sync.Entities;assembly=Catchlogr.Sync"
+    xmlns:pages="clr-namespace:Catchlogr.Mobile.Pages"
     xmlns:vm="clr-namespace:Catchlogr.Mobile.Core.ViewModels;assembly=Catchlogr.Mobile.Core"
     x:DataType="vm:FishingTripDetailsViewModel"
     x:Name="page"
@@ -44,147 +45,9 @@
                 <Button Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />
                 <Button Grid.Column="1" Text="End · time unknown" Command="{Binding EndUnknownCommand}" AutomationId="EndUnknownButton" />
             </Grid>
-            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                <Label Grid.Row="0" Grid.Column="0" FontAttributes="Bold" Text="Start" />
-                <Label Grid.Row="0" Grid.Column="1" Text="{Binding StartDate, StringFormat='{0:MMM dd, yyyy}'}" />
-
-                <Label Grid.Column="2" Text="{Binding StartTimeOfDay, StringFormat='{0:hh\:mm}'}" />
-                <Label Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasEndDate}" Text="{Binding EndTimeOfDay, StringFormat='{0:hh\:mm}'}" />
-                <Label Grid.Row="1" Grid.Column="0" FontAttributes="Bold" IsVisible="{Binding HasEndDate}" Text="End" />
-                <Label Grid.Row="1" Grid.Column="1" IsVisible="{Binding HasEndDate}" Text="{Binding EndDate, StringFormat='{0:MMM dd, yyyy}'}" />
-            </Grid>
-
-            <Label
-                FontSize="14"
-                Text="{Binding Note}" />
-
-            <Border
-                IsVisible="{Binding IsConditionsCardAvailable}"
-                Margin="0,8,0,0"
-                Padding="16"
-                BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray900}}"
-                Stroke="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
-                StrokeThickness="1">
-                <Border.StrokeShape>
-                    <RoundRectangle CornerRadius="16" />
-                </Border.StrokeShape>
-
-                <VerticalStackLayout Spacing="14">
-                    <Grid
-                        ColumnDefinitions="Auto,*"
-                        ColumnSpacing="14"
-                        IsVisible="{Binding IsWeatherAvailable}">
-                        <Label
-                            FontSize="38"
-                            HorizontalTextAlignment="Center"
-                            SemanticProperties.Description="Weather condition icon"
-                            Text="{Binding WeatherIcon}"
-                            VerticalTextAlignment="Center"
-                            WidthRequest="52" />
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label
-                                FontAttributes="Bold"
-                                FontSize="20"
-                                Text="{Binding WeatherCondition}" />
-                            <Label
-                                FontSize="12"
-                                Text="Weather near trip start"
-                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <Grid
-                        ColumnDefinitions="*,*,*"
-                        ColumnSpacing="8"
-                        IsVisible="{Binding IsWeatherAvailable}">
-                        <VerticalStackLayout Grid.Column="0" Spacing="2">
-                            <Label FontSize="18" Text="🌡️" />
-                            <Label FontAttributes="Bold" FontSize="15" Text="{Binding AirTemperature}" />
-                            <Label FontSize="11" Text="Air" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="2">
-                            <Label FontSize="18" Text="💨" />
-                            <Label FontAttributes="Bold" FontSize="15" Text="{Binding WindSpeed}" />
-                            <HorizontalStackLayout Spacing="4">
-                                <Label
-                                    FontAttributes="Bold"
-                                    FontSize="26"
-                                    LineHeight="0.8"
-                                    Text="{Binding WindDirectionArrow}"
-                                    TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
-                                    VerticalTextAlignment="Center" />
-                                <Label
-                                    FontSize="11"
-                                    Text="{Binding WindDirectionDegrees}"
-                                    TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
-                                    VerticalTextAlignment="Center" />
-                            </HorizontalStackLayout>
-                        </VerticalStackLayout>
-
-                        <VerticalStackLayout Grid.Column="2" Spacing="2">
-                            <Label FontSize="18" Text="◉" />
-                            <Label FontAttributes="Bold" FontSize="15" Text="{Binding Pressure}" />
-                            <Label FontSize="11" Text="Pressure" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                        </VerticalStackLayout>
-                    </Grid>
-
-                    <BoxView
-                        Color="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
-                        HeightRequest="1"
-                        IsVisible="{Binding IsWeatherAvailable}" />
-
-                    <Grid
-                        ColumnDefinitions="*,Auto"
-                        ColumnSpacing="8"
-                        IsVisible="{Binding IsWeatherAvailable}">
-                        <Label
-                            FontSize="11"
-                            Text="{Binding WeatherSampleTime}"
-                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                        <Label
-                            Grid.Column="1"
-                            FontSize="11"
-                            HorizontalTextAlignment="End"
-                            SemanticProperties.Hint="Opens the weather provider website"
-                            Text="{Binding WeatherAttribution}"
-                            TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
-                            TextDecorations="Underline">
-                            <Label.GestureRecognizers>
-                                <TapGestureRecognizer Command="{Binding OpenWeatherProviderCommand}" />
-                            </Label.GestureRecognizers>
-                        </Label>
-                    </Grid>
-
-                    <Grid
-                        ColumnDefinitions="Auto,*"
-                        ColumnSpacing="14"
-                        IsVisible="{Binding IsMoonPhaseAvailable}">
-                        <Label
-                            FontSize="38"
-                            HorizontalTextAlignment="Center"
-                            SemanticProperties.Description="{Binding MoonPhaseName}"
-                            Text="{Binding MoonPhaseIcon}"
-                            VerticalTextAlignment="Center"
-                            WidthRequest="52" />
-
-                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
-                            <Label
-                                FontAttributes="Bold"
-                                FontSize="20"
-                                Text="{Binding MoonPhaseName}" />
-                            <Label
-                                FontSize="12"
-                                Text="Moon phase at trip start"
-                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </VerticalStackLayout>
-            </Border>
         </VerticalStackLayout>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
             <Label
                 FontAttributes="Bold"
                 FontSize="18"
@@ -192,7 +55,10 @@
                 VerticalOptions="Center" />
 
             <Button
-                Grid.Column="1"
+                Grid.Column="1" Text="Add tally" AutomationId="OpenTally"
+                IsVisible="{Binding Tallies.CanEdit}" Command="{Binding Tallies.OpenCommand}" />
+            <Button
+                Grid.Column="2"
                 AutomationId="AddCatchButton"
                 Command="{Binding AddCatchCommand}"
                 Text="Add Catch" />
@@ -200,14 +66,170 @@
 
         <RefreshView Grid.Row="2" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
             <CollectionView ItemsSource="{Binding Catches}" SelectionMode="None">
-                <CollectionView.EmptyView>
-                    <Label
-                        HorizontalTextAlignment="Center"
-                        Text="No catches added yet."
-                        TextColor="Gray"
-                        VerticalOptions="Center" />
-                </CollectionView.EmptyView>
+                <CollectionView.Header>
+                    <VerticalStackLayout Spacing="8">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tallies.Rows}" Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TallyRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <Label Text="{Binding Label}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Total, StringFormat='Total {0}'}"
+                                               FontAttributes="Bold" VerticalOptions="Center" />
+                                        <Button Grid.Column="2" Text="Remove"
+                                                IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}"
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                            <Label Grid.Row="0" Grid.Column="0" FontAttributes="Bold" Text="Start" />
+                            <Label Grid.Row="0" Grid.Column="1" Text="{Binding StartDate, StringFormat='{0:MMM dd, yyyy}'}" />
 
+                            <Label Grid.Column="2" Text="{Binding StartTimeOfDay, StringFormat='{0:hh\:mm}'}" />
+                            <Label Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasEndDate}" Text="{Binding EndTimeOfDay, StringFormat='{0:hh\:mm}'}" />
+                            <Label Grid.Row="1" Grid.Column="0" FontAttributes="Bold" IsVisible="{Binding HasEndDate}" Text="End" />
+                            <Label Grid.Row="1" Grid.Column="1" IsVisible="{Binding HasEndDate}" Text="{Binding EndDate, StringFormat='{0:MMM dd, yyyy}'}" />
+                        </Grid>
+
+                        <Label
+                            FontSize="14"
+                            Text="{Binding Note}" />
+
+                        <Border
+                            IsVisible="{Binding IsConditionsCardAvailable}"
+                            Margin="0,8,0,0"
+                            Padding="16"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray900}}"
+                            Stroke="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
+                            StrokeThickness="1">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="16" />
+                            </Border.StrokeShape>
+
+                            <VerticalStackLayout Spacing="14">
+                                <Grid
+                                    ColumnDefinitions="Auto,*"
+                                    ColumnSpacing="14"
+                                    IsVisible="{Binding IsWeatherAvailable}">
+                                    <Label
+                                        FontSize="38"
+                                        HorizontalTextAlignment="Center"
+                                        SemanticProperties.Description="Weather condition icon"
+                                        Text="{Binding WeatherIcon}"
+                                        VerticalTextAlignment="Center"
+                                        WidthRequest="52" />
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label
+                                            FontAttributes="Bold"
+                                            FontSize="20"
+                                            Text="{Binding WeatherCondition}" />
+                                        <Label
+                                            FontSize="12"
+                                            Text="Weather near trip start"
+                                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <Grid
+                                    ColumnDefinitions="*,*,*"
+                                    ColumnSpacing="8"
+                                    IsVisible="{Binding IsWeatherAvailable}">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                        <Label FontSize="18" Text="🌡️" />
+                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding AirTemperature}" />
+                                        <Label FontSize="11" Text="Air" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                        <Label FontSize="18" Text="💨" />
+                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding WindSpeed}" />
+                                        <HorizontalStackLayout Spacing="4">
+                                            <Label
+                                                FontAttributes="Bold"
+                                                FontSize="26"
+                                                LineHeight="0.8"
+                                                Text="{Binding WindDirectionArrow}"
+                                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
+                                                VerticalTextAlignment="Center" />
+                                            <Label
+                                                FontSize="11"
+                                                Text="{Binding WindDirectionDegrees}"
+                                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
+                                                VerticalTextAlignment="Center" />
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" Spacing="2">
+                                        <Label FontSize="18" Text="◉" />
+                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding Pressure}" />
+                                        <Label FontSize="11" Text="Pressure" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <BoxView
+                                    Color="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
+                                    HeightRequest="1"
+                                    IsVisible="{Binding IsWeatherAvailable}" />
+
+                                <Grid
+                                    ColumnDefinitions="*,Auto"
+                                    ColumnSpacing="8"
+                                    IsVisible="{Binding IsWeatherAvailable}">
+                                    <Label
+                                        FontSize="11"
+                                        Text="{Binding WeatherSampleTime}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+                                    <Label
+                                        Grid.Column="1"
+                                        FontSize="11"
+                                        HorizontalTextAlignment="End"
+                                        SemanticProperties.Hint="Opens the weather provider website"
+                                        Text="{Binding WeatherAttribution}"
+                                        TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
+                                        TextDecorations="Underline">
+                                        <Label.GestureRecognizers>
+                                            <TapGestureRecognizer Command="{Binding OpenWeatherProviderCommand}" />
+                                        </Label.GestureRecognizers>
+                                    </Label>
+                                </Grid>
+
+                                <Grid
+                                    ColumnDefinitions="Auto,*"
+                                    ColumnSpacing="14"
+                                    IsVisible="{Binding IsMoonPhaseAvailable}">
+                                    <Label
+                                        FontSize="38"
+                                        HorizontalTextAlignment="Center"
+                                        SemanticProperties.Description="{Binding MoonPhaseName}"
+                                        Text="{Binding MoonPhaseIcon}"
+                                        VerticalTextAlignment="Center"
+                                        WidthRequest="52" />
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                                        <Label
+                                            FontAttributes="Bold"
+                                            FontSize="20"
+                                            Text="{Binding MoonPhaseName}" />
+                                        <Label
+                                            FontSize="12"
+                                            Text="Moon phase at trip start"
+                                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                        <Label Text="No catches added yet." IsVisible="False" HorizontalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding CatchesCount}" Value="0">
+                                    <Setter Property="IsVisible" Value="True" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </VerticalStackLayout>
+                </CollectionView.Header>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="entities:CatchLocalEntity">
                         <SwipeView>
@@ -271,5 +293,19 @@
                 </CollectionView.ItemTemplate>
             </CollectionView>
         </RefreshView>
+        <Grid Grid.RowSpan="3" RowDefinitions="Auto,*" RowSpacing="8"
+              IsVisible="{Binding Tallies.Picking}" IsEnabled="{Binding Tallies.IsNotBusy}"
+              BackgroundColor="{AppThemeBinding Light=White, Dark=Black}">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Cancel" Command="{Binding Tallies.CancelCommand}" />
+                <Button Grid.Column="1" Text="Add tally" AutomationId="SaveTally" Command="{Binding Tallies.AddCommand}" />
+            </Grid>
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="8">
+                    <pages:SpeciesPicker BindingContext="{Binding Tallies.Picker}" />
+                    <Button Text="Catalogue sources" Command="{Binding Tallies.CreditCommand}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
     </Grid>
 </ContentPage>

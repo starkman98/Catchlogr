@@ -56,12 +56,13 @@ shell references Core; Core and Sync have no MAUI dependencies.
 
 ## Local data and account isolation
 
-`LocalDatabase` manages five SQLite tables.
+`LocalDatabase` manages six SQLite tables.
 
 - `FishingTripLocalEntity`
 - `CatchLocalEntity`
 - `CustomSpeciesLocalEntity`
 - `SpeciesPreference`
+- `TallyLocalEntity`
 - `SyncMetadataEntity`.
 
 See [local metadata](SYNC_STRATEGY.md#local-metadata) for identity and
@@ -81,7 +82,7 @@ Mobile coordinates full runs per account activation. The underlying
 
 1. `FishingTripSyncService` uploads and downloads trips, then retries missing
    server weather for eligible clean trips.
-2. `CatchSyncService` reconciles private species, uploads and downloads catches and synchronizes private
+2. `CatchSyncService` reconciles private species and tallies, uploads and downloads catches and synchronizes private
    photos.
 
 A new catch waits when the trip still lacks a server ID. See
@@ -180,6 +181,13 @@ Water, coordinates, notes and catches are optional. History shows the local
 start, status and live catch total including zero. Open details for **End trip**
 (now) or **End · time unknown**. Edit the actual end date and time to correct it.
 Clearing a known end keeps the outing closed.
+
+On an active trip, **Add tally** beside **Add Catch** opens the shared offline
+species picker. Choose a catalogue result or private species and confirm. The
+scrollable list shows the total for each prepared species, including zero.
+**Remove** hides that membership. Preparing the same species again restores
+its current count. Ended trips show the saved tallies read-only. See
+[species tallies](SYNC_STRATEGY.md#species-tallies) for identity and counting.
 
 New and active trips offer an optional local planned end. Uncheck the
 reminder and save to remove it. Details show the plan separately from the

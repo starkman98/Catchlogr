@@ -51,6 +51,29 @@ public class CatchSyncServiceTests
             .Returns((DateTime?)null);
     }
 
+    /// <summary>Only confirmed dependencies can upload, and an unavailable snapshot leaves catch sync running.</summary>
+    [Fact]
+    public async Task Tally_DefersMissingParentAndUnconfirmedPrivateSpecies()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = Substitute.For<ITallyStore>();
+        var api = Substitute.For<ITallyApi>();
+        store.PendingAsync(ct).Returns([
+            new TallyLocalEntity { TripId = 42, SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206139" },
+            new TallyLocalEntity { TripId = 43, CustomSpeciesId = Guid.NewGuid() }
+        ]);
+        api.ListAsync(ct).ThrowsAsync(new HttpRequestException());
+        var tallies = new TallySync(store, api, _tripRepository, Substitute.For<IUploadPolicy>(), NullLogger<TallySync>.Instance);
+        var sync = new CatchSyncService(_localRepository, _tripRepository, _syncMetadata,
+            new(_apiClient, _photoApiClient, Substitute.For<IFishingTripApiClient>()),
+            NullLogger<CatchSyncService>.Instance, tallies: tallies);
+        await sync.SyncAsync(ct);
+        await api.DidNotReceiveWithAnyArgs().SaveAsync(null!, ct);
+        await _tripRepository.DidNotReceive().GetByIdAsync(43, ct);
+        await _apiClient.Received().GetModifiedSinceAsync(Arg.Any<DateTime>(), ct);
+        sync.LastRefresh.Should().Be(CatchRefreshResult.MissingTallies);
+    }
+
     /// <summary>
     /// Verifies that a new local catch is created remotely and replaced with the complete server response.
     /// </summary>

@@ -20,6 +20,9 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     /// <summary>Foreground save recovery shared by both trip screens.</summary>
     public SaveRetry? Retry => _refresh?.Retry;
 
+    /// <summary>Optional species memberships and their live detail totals.</summary>
+    public TallyPanel? Tallies { get; }
+
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -144,6 +147,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             {
                 if (id == _tripLocalId) return;
                 ++_loadVersion;
+                Tallies?.Clear();
                 _tripLocalId = id;
                 if (_refresh?.IsVisible(LoadAsync) == true)
                     _ = OnPageAppearingAsync();
@@ -161,9 +165,11 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         ICatchLocalRepository catchRepo,
         ISyncOrchestrator syncOrchestrator,
         IPhotoCaptureService photoCaptureService,
-        TripRefresh? refresh = null)
+        TripRefresh? refresh = null,
+        TallyPanel? tallies = null)
     {
         _refresh = refresh;
+        Tallies = tallies;
         _interaction = interaction;
         _navigator = navigator;
         _tripRepo = tripRepo;
@@ -185,6 +191,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     {
         ++_loadVersion;
         _refresh?.Hide(LoadAsync);
+        Tallies?.Clear();
     }
 
     private bool IsCurrent(int version, AccountActivation? owner)
@@ -205,6 +212,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         ct.ThrowIfCancellationRequested();
         if (!IsCurrent(version, owner)) return;
 
+        if (Tallies is not null)
+        {
+            var rows = await Tallies.ReadAsync(id, catches, ct);
+            ct.ThrowIfCancellationRequested();
+            if (!IsCurrent(version, owner)) return;
+            Tallies.Display(trip, rows, LoadAsync);
+        }
         DisplayTrip(trip);
         Catches = new ObservableCollection<CatchLocalEntity>(catches);
     }
@@ -372,7 +386,6 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
 
         await _catchRepo.DeleteAsync(localCatch.Id);
         await _photoCaptureService.DeleteAsync(localCatch.LocalPhotoPath);
-        Catches.Remove(localCatch);
-        OnPropertyChanged(nameof(CatchesCount));
+        await LoadAsync();
     }
 }

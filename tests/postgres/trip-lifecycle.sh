@@ -41,6 +41,25 @@ DO $$
 DECLARE
  violated text;
 BEGIN
+ ASSERT NOT EXISTS (SELECT FROM "Tallies");
+ INSERT INTO "Tallies" ("Id","TripId","SpeciesId","Revision","Removed")
+ SELECT gen_random_uuid(),"Id",'urn:lsid:dyntaxa.se:Taxon:206139',1,false FROM "FishingTrips";
+ BEGIN
+   INSERT INTO "Tallies" ("Id","TripId","SpeciesId","Revision","Removed")
+   SELECT gen_random_uuid(),"TripId","SpeciesId",2,true FROM "Tallies";
+   RAISE EXCEPTION 'Duplicate species tally accepted';
+ EXCEPTION WHEN unique_violation THEN
+   GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+   ASSERT violated = 'IX_Tallies_TripId_SpeciesId';
+ END;
+ BEGIN
+   UPDATE "Tallies" SET "SpeciesId"=NULL;
+   RAISE EXCEPTION 'Tally without identity accepted';
+ EXCEPTION WHEN check_violation THEN
+   GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+   ASSERT violated = 'CK_Tally_Identity';
+ END;
+ UPDATE "Tallies" SET "Removed"=true,"Revision"=2;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "PlannedEndTime" IS NULL) = 3;
  ASSERT (SELECT count(*) FROM "Catches" WHERE "CustomSpeciesId" IS NULL AND "SpeciesId" IS NULL AND "OriginalSpecies" IS NULL
          AND "Species"='  löja  ' AND extract(microseconds from "CaughtAt")::int % 1000000 = 123456) = 3;
@@ -93,5 +112,5 @@ END $$;
 SQL
 python3 tests/postgres/trip-chronology.py "$container"
 CATCHLOGR_TRIP_TEST_SOCKET="$tmp/socket" dotnet test tests/Catchlogr.Api.IntegrationTests -m:1 \
-  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~TripLifecycleTests.PlannedEndRoundTrip|FullyQualifiedName~SpeciesSyncTests|FullyQualifiedName~PrivateSpecies_RejectsForeign"
+  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~TripLifecycleTests.PlannedEndRoundTrip|FullyQualifiedName~SpeciesSyncTests|FullyQualifiedName~Tally_|FullyQualifiedName~PrivateSpecies_RejectsForeign"
 echo 'Trip lifecycle upgrade and constraints passed'

@@ -36,6 +36,10 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddTransient<ICustomSpeciesStore, CustomSpeciesStore>();
         services.AddTransient<ISpeciesPreferences, SpeciesPreferences>();
         services.AddTransient<CustomSpeciesSync>();
+        services.AddTransient<ITallyStore, TallyStore>();
+        services.AddTransient<TallySync>();
+        services.AddTransient<SpeciesPickerViewModel>();
+        services.AddTransient<TallyPanel>();
         services.AddTransient<ISyncMetadataRepository, SyncMetadataRepository>();
         services.AddSingleton<IPhotoCaptureService, PhotoCaptureService>();
         services.AddSingleton<ITokenStore, SecureTokenStore>();
@@ -57,6 +61,11 @@ public static class MobileCoreServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);
         });
         services.AddHttpClient<IFishingTripApiClient, FishingTripApiClient>(client =>
+        {
+            client.BaseAddress = apiBaseUri;
+            client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);
+        }).AddHttpMessageHandler<AuthenticationMessageHandler>();
+        services.AddHttpClient<ITallyApi, TallyApi>(client =>
         {
             client.BaseAddress = apiBaseUri;
             client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);

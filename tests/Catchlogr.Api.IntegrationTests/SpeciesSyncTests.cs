@@ -40,6 +40,70 @@ public sealed class SpeciesSyncTests
         return user.Id;
     }
 
+    /// <summary>A committed PUT survives loss of its reply, local restart and a fresh account download.</summary>
+    [Fact]
+    public async Task Tally_LostReplyThenRecreationAfterMissedSnapshot()
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        bool DropTally(HttpRequestMessage request)
+        {
+            if (_dropped) return _offline;
+            if (request.Method == HttpMethod.Put && request.RequestUri!.AbsolutePath.StartsWith("/api/tallies/", StringComparison.Ordinal))
+                _offline = _dropped = true;
+            return _offline;
+        }
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), DropTally))));
+        var services = session.Services;
+        var user = await LoginAsync(services);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var store = services.GetRequiredService<ITallyStore>();
+        var api = services.GetRequiredService<ITallyApi>();
+        var trip = await services.GetRequiredService<IFishingTripLocalRepository>()
+            .AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        await store.SetAsync(db.Connection, new(trip, Pike, null), true, _ct);
+        var key = (await store.PendingAsync(_ct)).Single().ClientCreateId;
+        await sync.SyncAsync(_ct);
+        _dropped.Should().BeTrue();
+        (await store.PendingAsync(_ct)).Should().ContainSingle();
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        _offline = false;
+        await sync.SyncAsync(_ct);
+        (await store.PendingAsync(_ct)).Should().BeEmpty();
+        (await api.ListAsync(_ct)).Single().Id.Should().Be(key!.Value);
+        await store.SetAsync(db.Connection, new(trip, Pike, null), false, _ct);
+        await sync.SyncAsync(_ct);
+        (await api.ListAsync(_ct)).Single().Removed.Should().BeTrue();
+        await RecreateAfterPartialDownloadAsync(factory);
+        var saved = (await api.ListAsync(_ct)).Single();
+        saved.Id.Should().Be(key.Value);
+        saved.Revision.Should().Be(3);
+        saved.Removed.Should().BeFalse();
+        (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().BeEmpty();
+    }
+
+    private async Task RecreateAfterPartialDownloadAsync(CatchlogrApiFactory factory)
+    {
+        await using var fresh = CreateSession(factory, new());
+        var services = fresh.Services;
+        await LoginAsync(services);
+        await services.GetRequiredService<IFishingTripSyncService>().SyncAsync(_ct);
+        var trip = (await services.GetRequiredService<IFishingTripLocalRepository>().GetAllAsync(_ct)).Single();
+        var store = services.GetRequiredService<ITallyStore>();
+        await store.SetAsync(services.GetRequiredService<ILocalDatabase>().Connection, new(trip.Id, Pike, null), true, _ct);
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        await sync.SyncAsync(_ct);
+        await sync.RefreshAsync(_ct);
+        (await store.PendingAsync(_ct)).Should().BeEmpty();
+        (await store.ListAsync(trip.Id, _ct)).Should().ContainSingle();
+    }
+
     /// <summary>Even the losing insert must never materialize another account's private name.</summary>
     [Fact]
     public async Task PrivateReplay_DoesNotLoadForeignRows()
@@ -113,12 +177,15 @@ public sealed class SpeciesSyncTests
         await db.CloseAsync(_ct);
         await db.ActivateAsync(user, _ct);
         var id = await LogPrivateAsync(services, trip, true);
+        var memberships = services.GetRequiredService<ITallyStore>();
+        await memberships.SetAsync(db.Connection, new(trip, null, id), true, _ct);
         await db.CloseAsync(_ct);
         await db.ActivateAsync(user, _ct);
         (await LogPrivateAsync(services, trip, false)).Should().Be(id);
         await sync.SyncAsync(_ct);
         _dropped.Should().BeTrue();
         (await catches.GetDirtyAsync(_ct)).Should().HaveCount(2);
+        (await memberships.PendingAsync(_ct)).Should().ContainSingle();
         _offline = false;
         var api = services.GetRequiredService<ICatchApiClient>();
         (await api.GetAllAsync(_ct)).Should().BeEmpty();
@@ -132,6 +199,12 @@ public sealed class SpeciesSyncTests
         (await choices.ListAsync(_ct)).Should().ContainSingle().Which.Id.Should().Be(id);
         var downloaded = await fresh.Services.GetRequiredService<ICatchLocalRepository>().GetAllAsync(_ct);
         downloaded.Should().HaveCount(2).And.OnlyContain(c => c.CustomSpeciesId == id && c.Species == "gös");
+        var details = fresh.Services.GetRequiredService<FishingTripDetailsViewModel>();
+        details.TripLocalIdQuery = downloaded.First().FishingTripLocalId.ToString();
+        await details.OnPageAppearingAsync(_ct);
+        var tally = details.Tallies!.Rows.Should().ContainSingle().Which;
+        tally.CustomSpeciesId.Should().Be(id);
+        tally.Total.Should().Be(2);
         await CorrectChoiceAsync(services, id);
     }
 
