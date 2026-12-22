@@ -1,0 +1,114 @@
+[
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206198",
+    "scientific": "Perca fluviatilis",
+    "term": "European perch",
+    "item": "Q166812",
+    "revision": 2583364580,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206139",
+    "scientific": "Esox lucius",
+    "term": "Northern pike",
+    "item": "Q165278",
+    "revision": 2583693683,
+    "field": "alias"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206199",
+    "scientific": "Sander lucioperca",
+    "term": "zander",
+    "item": "Q146641",
+    "revision": 2572559284,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:100127",
+    "scientific": "Salmo trutta",
+    "term": "brown trout",
+    "item": "Q2857311",
+    "revision": 2583363028,
+    "field": "alias"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206231",
+    "scientific": "Salvelinus alpinus",
+    "term": "Arctic char",
+    "item": "Q421047",
+    "revision": 2583362993,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206243",
+    "scientific": "Scomber scombrus",
+    "term": "Atlantic mackerel",
+    "item": "Q30153",
+    "revision": 2583363874,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206142",
+    "scientific": "Gadus morhua",
+    "term": "Atlantic cod",
+    "item": "Q199788",
+    "revision": 2583365210,
+    "field": "alias"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:100126",
+    "scientific": "Salmo salar",
+    "term": "Atlantic salmon",
+    "item": "Q188879",
+    "revision": 2583363019,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206089",
+    "scientific": "Clupea harengus",
+    "term": "Atlantic herring",
+    "item": "Q2396858",
+    "revision": 2583365873,
+    "field": "alias"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206091",
+    "scientific": "Sprattus sprattus",
+    "term": "European sprat",
+    "item": "Q506823",
+    "revision": 2583365863,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206063",
+    "scientific": "Anguilla anguilla",
+    "term": "European eel",
+    "item": "Q26387",
+    "revision": 2583366141,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206227",
+    "scientific": "Oncorhynchus mykiss",
+    "term": "rainbow trout",
+    "item": "Q187986",
+    "revision": 2583362933,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206118",
+    "scientific": "Abramis brama",
+    "term": "common bream",
+    "item": "Q144534",
+    "revision": 2583365741,
+    "field": "label"
+  },
+  {
+    "taxon": "urn:lsid:dyntaxa.se:Taxon:206135",
+    "scientific": "Rutilus rutilus",
+    "term": "Roach",
+    "item": "Q182976",
+    "revision": 2583365629,
+    "field": "alias"
+  }
+]

@@ -5,6 +5,8 @@ whole-solution build for a focused change: it can require unrelated MAUI workloa
 The documentation script runs in Windows PowerShell 5.1 or PowerShell 7; CI uses
 PowerShell 7. Invoke it directly from either PowerShell without installing tools.
 
+For offline fish data, follow the [catalogue regeneration and acceptance checks](../catalogue/README.md#rebuild-and-check).
+
 ## Select checks from changed files
 
 ```powershell

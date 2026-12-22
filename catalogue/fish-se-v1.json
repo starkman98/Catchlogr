@@ -1,0 +1,8166 @@
+{
+  "archiveSha256": "07ef0697d9e26a9a8d12aba7db6a8c3cbb747c808c66ed807afd823126f66def",
+  "credit": "SLU Artdatabanken (2026). Dyntaxa – Swedish taxonomic database. https://doi.org/10.15468/j43wfc via GBIF / ChecklistBank 2041, version 2026-12-14, accessed 2026-12-22. Filtered and indexed by Catchlogr. Additional English names from Wikidata, 14 item revisions checked 2026-12-22. Both datasets CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). No SLU endorsement.",
+  "index": {
+    "abborre": [
+      "urn:lsid:dyntaxa.se:Taxon:206198"
+    ],
+    "abramis ballerus": [
+      "urn:lsid:dyntaxa.se:Taxon:100000"
+    ],
+    "abramis bjoerkna": [
+      "urn:lsid:dyntaxa.se:Taxon:206117"
+    ],
+    "abramis brama": [
+      "urn:lsid:dyntaxa.se:Taxon:206118"
+    ],
+    "abramis vimba": [
+      "urn:lsid:dyntaxa.se:Taxon:206119"
+    ],
+    "acantholabrus palloni": [
+      "urn:lsid:dyntaxa.se:Taxon:206166"
+    ],
+    "acipenser baeri": [
+      "urn:lsid:dyntaxa.se:Taxon:206048"
+    ],
+    "acipenser baerii": [
+      "urn:lsid:dyntaxa.se:Taxon:206048"
+    ],
+    "acipenser gueldenstaedti": [
+      "urn:lsid:dyntaxa.se:Taxon:206049"
+    ],
+    "acipenser gueldenstaedtii": [
+      "urn:lsid:dyntaxa.se:Taxon:206049"
+    ],
+    "acipenser huso": [
+      "urn:lsid:dyntaxa.se:Taxon:206052"
+    ],
+    "acipenser oxyrinchus": [
+      "urn:lsid:dyntaxa.se:Taxon:100002"
+    ],
+    "acipenser ruthenus": [
+      "urn:lsid:dyntaxa.se:Taxon:206050"
+    ],
+    "acipenser stellatus": [
+      "urn:lsid:dyntaxa.se:Taxon:267040"
+    ],
+    "acipenser sturio": [
+      "urn:lsid:dyntaxa.se:Taxon:249905"
+    ],
+    "agonus cataphractus": [
+      "urn:lsid:dyntaxa.se:Taxon:206053"
+    ],
+    "alburnus alburnus": [
+      "urn:lsid:dyntaxa.se:Taxon:206120"
+    ],
+    "alopias vulpinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206054"
+    ],
+    "alosa alosa": [
+      "urn:lsid:dyntaxa.se:Taxon:102134"
+    ],
+    "alosa fallax": [
+      "urn:lsid:dyntaxa.se:Taxon:102135"
+    ],
+    "amblyraja radiata": [
+      "urn:lsid:dyntaxa.se:Taxon:206220"
+    ],
+    "ameiurus melas": [
+      "urn:lsid:dyntaxa.se:Taxon:6004834"
+    ],
+    "amerikansk bäckröding": [
+      "urn:lsid:dyntaxa.se:Taxon:206232"
+    ],
+    "amerikansk stör": [
+      "urn:lsid:dyntaxa.se:Taxon:100002"
+    ],
+    "ammodytes lanceolatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206059"
+    ],
+    "ammodytes marinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206057"
+    ],
+    "ammodytes tobianus": [
+      "urn:lsid:dyntaxa.se:Taxon:206058"
+    ],
+    "amphiprion americanus": [
+      "urn:lsid:dyntaxa.se:Taxon:206212"
+    ],
+    "anarhichas denticulatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206060"
+    ],
+    "anarhichas lupus": [
+      "urn:lsid:dyntaxa.se:Taxon:206061"
+    ],
+    "anarhichas minor": [
+      "urn:lsid:dyntaxa.se:Taxon:206062"
+    ],
+    "angel shark": [
+      "urn:lsid:dyntaxa.se:Taxon:206267"
+    ],
+    "anguilla anguilla": [
+      "urn:lsid:dyntaxa.se:Taxon:206063"
+    ],
+    "ansjovis": [
+      "urn:lsid:dyntaxa.se:Taxon:206138"
+    ],
+    "aphia minuta": [
+      "urn:lsid:dyntaxa.se:Taxon:206156"
+    ],
+    "arctic char": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "arctic flounder": [
+      "urn:lsid:dyntaxa.se:Taxon:267072"
+    ],
+    "arctozenus risso": [
+      "urn:lsid:dyntaxa.se:Taxon:232200"
+    ],
+    "argentina silus": [
+      "urn:lsid:dyntaxa.se:Taxon:206064"
+    ],
+    "argentina sphyraena": [
+      "urn:lsid:dyntaxa.se:Taxon:206065"
+    ],
+    "argyropelecus olfersi": [
+      "urn:lsid:dyntaxa.se:Taxon:206268"
+    ],
+    "argyropelecus olfersii": [
+      "urn:lsid:dyntaxa.se:Taxon:206268"
+    ],
+    "argyrosomus regius": [
+      "urn:lsid:dyntaxa.se:Taxon:206236"
+    ],
+    "aristichthys nobilis": [
+      "urn:lsid:dyntaxa.se:Taxon:206127"
+    ],
+    "arnoglossus laterna": [
+      "urn:lsid:dyntaxa.se:Taxon:206072"
+    ],
+    "artediellus atlanticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206103"
+    ],
+    "asp": [
+      "urn:lsid:dyntaxa.se:Taxon:100013"
+    ],
+    "asp [fisken]": [
+      "urn:lsid:dyntaxa.se:Taxon:100013"
+    ],
+    "aspius aspius": [
+      "urn:lsid:dyntaxa.se:Taxon:100013"
+    ],
+    "atherina minuta": [
+      "urn:lsid:dyntaxa.se:Taxon:206156"
+    ],
+    "atherina presbyter": [
+      "urn:lsid:dyntaxa.se:Taxon:262069"
+    ],
+    "atlantic cod": [
+      "urn:lsid:dyntaxa.se:Taxon:206142"
+    ],
+    "atlantic herring": [
+      "urn:lsid:dyntaxa.se:Taxon:206089"
+    ],
+    "atlantic mackerel": [
+      "urn:lsid:dyntaxa.se:Taxon:206243"
+    ],
+    "atlantic salmon": [
+      "urn:lsid:dyntaxa.se:Taxon:100126"
+    ],
+    "atlantisk stör": [
+      "urn:lsid:dyntaxa.se:Taxon:100002"
+    ],
+    "atlantstör": [
+      "urn:lsid:dyntaxa.se:Taxon:100002"
+    ],
+    "auxid": [
+      "urn:lsid:dyntaxa.se:Taxon:206238"
+    ],
+    "auxis rochei": [
+      "urn:lsid:dyntaxa.se:Taxon:206238"
+    ],
+    "auxis rochei rochei": [
+      "urn:lsid:dyntaxa.se:Taxon:206238"
+    ],
+    "balistes capriscus": [
+      "urn:lsid:dyntaxa.se:Taxon:206066"
+    ],
+    "balistes carolinensis": [
+      "urn:lsid:dyntaxa.se:Taxon:206066"
+    ],
+    "balistes maculatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206067"
+    ],
+    "balistes scolopax": [
+      "urn:lsid:dyntaxa.se:Taxon:232202"
+    ],
+    "ballerus ballerus": [
+      "urn:lsid:dyntaxa.se:Taxon:100000"
+    ],
+    "barbatula barbatula": [
+      "urn:lsid:dyntaxa.se:Taxon:100016"
+    ],
+    "barbatula barbatulus": [
+      "urn:lsid:dyntaxa.se:Taxon:100016"
+    ],
+    "basking shark": [
+      "urn:lsid:dyntaxa.se:Taxon:102129"
+    ],
+    "batrachus didactylus": [
+      "urn:lsid:dyntaxa.se:Taxon:206069"
+    ],
+    "belone belone": [
+      "urn:lsid:dyntaxa.se:Taxon:206070"
+    ],
+    "benlöja": [
+      "urn:lsid:dyntaxa.se:Taxon:206120"
+    ],
+    "berggylta": [
+      "urn:lsid:dyntaxa.se:Taxon:206169"
+    ],
+    "bergsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:206106"
+    ],
+    "bergskädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206208"
+    ],
+    "bergstubb": [
+      "urn:lsid:dyntaxa.se:Taxon:206164"
+    ],
+    "bergtunga": [
+      "urn:lsid:dyntaxa.se:Taxon:206208"
+    ],
+    "bergvar": [
+      "urn:lsid:dyntaxa.se:Taxon:206249"
+    ],
+    "beryx decadactylus": [
+      "urn:lsid:dyntaxa.se:Taxon:206071"
+    ],
+    "birkelånga": [
+      "urn:lsid:dyntaxa.se:Taxon:206179"
+    ],
+    "björkna": [
+      "urn:lsid:dyntaxa.se:Taxon:206117"
+    ],
+    "blackmouth catshark": [
+      "urn:lsid:dyntaxa.se:Taxon:206253"
+    ],
+    "blaggarnsrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "bleka": [
+      "urn:lsid:dyntaxa.se:Taxon:206146"
+    ],
+    "blennius gattorugine ascanii": [
+      "urn:lsid:dyntaxa.se:Taxon:100029"
+    ],
+    "blennius gunnellus": [
+      "urn:lsid:dyntaxa.se:Taxon:206203"
+    ],
+    "blennius lampretaeformis": [
+      "urn:lsid:dyntaxa.se:Taxon:206272"
+    ],
+    "blennius pholis": [
+      "urn:lsid:dyntaxa.se:Taxon:6332832"
+    ],
+    "blennius raninus": [
+      "urn:lsid:dyntaxa.se:Taxon:206221"
+    ],
+    "blennius viviparus": [
+      "urn:lsid:dyntaxa.se:Taxon:206293"
+    ],
+    "blicca bjoerkna": [
+      "urn:lsid:dyntaxa.se:Taxon:206117"
+    ],
+    "blomrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "blue shark": [
+      "urn:lsid:dyntaxa.se:Taxon:206081"
+    ],
+    "blue skate": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "bluntnose sixgill shark": [
+      "urn:lsid:dyntaxa.se:Taxon:250268"
+    ],
+    "blå gaffelmakrill": [
+      "urn:lsid:dyntaxa.se:Taxon:206079"
+    ],
+    "blå havskatt": [
+      "urn:lsid:dyntaxa.se:Taxon:206060"
+    ],
+    "blåfenad tonfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206244"
+    ],
+    "blågylta": [
+      "urn:lsid:dyntaxa.se:Taxon:206170"
+    ],
+    "blåhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206081"
+    ],
+    "blåkäft": [
+      "urn:lsid:dyntaxa.se:Taxon:206250"
+    ],
+    "blåkäxa": [
+      "urn:lsid:dyntaxa.se:Taxon:206140"
+    ],
+    "blåstråle": [
+      "urn:lsid:dyntaxa.se:Taxon:206170"
+    ],
+    "blåvitling": [
+      "urn:lsid:dyntaxa.se:Taxon:206145"
+    ],
+    "bonit": [
+      "urn:lsid:dyntaxa.se:Taxon:206240"
+    ],
+    "bonito": [
+      "urn:lsid:dyntaxa.se:Taxon:206242"
+    ],
+    "boops boops": [
+      "urn:lsid:dyntaxa.se:Taxon:206260"
+    ],
+    "bracknors": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "brama brama": [
+      "urn:lsid:dyntaxa.se:Taxon:206073"
+    ],
+    "braxen": [
+      "urn:lsid:dyntaxa.se:Taxon:206118"
+    ],
+    "brisling": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "brosme brosme": [
+      "urn:lsid:dyntaxa.se:Taxon:206174"
+    ],
+    "brown trout": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "brugd": [
+      "urn:lsid:dyntaxa.se:Taxon:102129"
+    ],
+    "brunsnultra": [
+      "urn:lsid:dyntaxa.se:Taxon:206166"
+    ],
+    "buenia jeffreysi": [
+      "urn:lsid:dyntaxa.se:Taxon:232204"
+    ],
+    "buenia jeffreysii": [
+      "urn:lsid:dyntaxa.se:Taxon:232204"
+    ],
+    "buglossidium luteum": [
+      "urn:lsid:dyntaxa.se:Taxon:206257"
+    ],
+    "bäcknejonöga": [
+      "urn:lsid:dyntaxa.se:Taxon:102128"
+    ],
+    "bäckröding": [
+      "urn:lsid:dyntaxa.se:Taxon:206232"
+    ],
+    "bäcköring": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "callionymus lyra": [
+      "urn:lsid:dyntaxa.se:Taxon:206075"
+    ],
+    "callionymus maculatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206076"
+    ],
+    "callionymus reticulatus": [
+      "urn:lsid:dyntaxa.se:Taxon:6004616"
+    ],
+    "canthidermis maculata": [
+      "urn:lsid:dyntaxa.se:Taxon:206067"
+    ],
+    "capros aper": [
+      "urn:lsid:dyntaxa.se:Taxon:206077"
+    ],
+    "carassius auratus": [
+      "urn:lsid:dyntaxa.se:Taxon:6004146"
+    ],
+    "carassius auratus gibelio": [
+      "urn:lsid:dyntaxa.se:Taxon:261433"
+    ],
+    "carassius carassius": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "carassius gibelio": [
+      "urn:lsid:dyntaxa.se:Taxon:261433"
+    ],
+    "carcharhinus longimanus": [
+      "urn:lsid:dyntaxa.se:Taxon:235067"
+    ],
+    "centrolabrus exoletus": [
+      "urn:lsid:dyntaxa.se:Taxon:100026"
+    ],
+    "centrolophus medusophagus": [
+      "urn:lsid:dyntaxa.se:Taxon:206085"
+    ],
+    "centrolophus niger": [
+      "urn:lsid:dyntaxa.se:Taxon:206084"
+    ],
+    "cetorhinus maximus": [
+      "urn:lsid:dyntaxa.se:Taxon:102129"
+    ],
+    "chelidonichthys cuculus": [
+      "urn:lsid:dyntaxa.se:Taxon:206284"
+    ],
+    "chelidonichthys gurnardus": [
+      "urn:lsid:dyntaxa.se:Taxon:206285"
+    ],
+    "chelidonichthys lastoviza": [
+      "urn:lsid:dyntaxa.se:Taxon:206286"
+    ],
+    "chelidonichthys lucerna": [
+      "urn:lsid:dyntaxa.se:Taxon:206287"
+    ],
+    "chelidonichthys lucernus": [
+      "urn:lsid:dyntaxa.se:Taxon:206287"
+    ],
+    "chelon auratus": [
+      "urn:lsid:dyntaxa.se:Taxon:206187"
+    ],
+    "chelon labrosus": [
+      "urn:lsid:dyntaxa.se:Taxon:206186"
+    ],
+    "chelon ramada": [
+      "urn:lsid:dyntaxa.se:Taxon:206188"
+    ],
+    "chimaera monstrosa": [
+      "urn:lsid:dyntaxa.se:Taxon:206086"
+    ],
+    "chirolophis ascanii": [
+      "urn:lsid:dyntaxa.se:Taxon:100029"
+    ],
+    "ciliata mustela": [
+      "urn:lsid:dyntaxa.se:Taxon:102140"
+    ],
+    "ciliata septentrionalis": [
+      "urn:lsid:dyntaxa.se:Taxon:232201"
+    ],
+    "clinus maculatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206271"
+    ],
+    "clupea alosa": [
+      "urn:lsid:dyntaxa.se:Taxon:102134"
+    ],
+    "clupea encrasicolus": [
+      "urn:lsid:dyntaxa.se:Taxon:206138"
+    ],
+    "clupea fallax": [
+      "urn:lsid:dyntaxa.se:Taxon:102135"
+    ],
+    "clupea harengus": [
+      "urn:lsid:dyntaxa.se:Taxon:206089"
+    ],
+    "clupea harengus pilchardus": [
+      "urn:lsid:dyntaxa.se:Taxon:206090"
+    ],
+    "clupea sprattus": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "clupea sprattus balticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "clupea villosa": [
+      "urn:lsid:dyntaxa.se:Taxon:232199"
+    ],
+    "cobitis barbatula": [
+      "urn:lsid:dyntaxa.se:Taxon:100016"
+    ],
+    "cobitis taenia": [
+      "urn:lsid:dyntaxa.se:Taxon:100036"
+    ],
+    "coho-lax": [
+      "urn:lsid:dyntaxa.se:Taxon:206226"
+    ],
+    "common bream": [
+      "urn:lsid:dyntaxa.se:Taxon:206118"
+    ],
+    "common skate": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "common stingray": [
+      "urn:lsid:dyntaxa.se:Taxon:206137"
+    ],
+    "conger conger": [
+      "urn:lsid:dyntaxa.se:Taxon:206093"
+    ],
+    "coregonus albula": [
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "coregonus albula s.lat.": [
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "coregonus maraena": [
+      "urn:lsid:dyntaxa.se:Taxon:234372"
+    ],
+    "coregonus peled": [
+      "urn:lsid:dyntaxa.se:Taxon:6000184"
+    ],
+    "coryphaena hippurus": [
+      "urn:lsid:dyntaxa.se:Taxon:6332608"
+    ],
+    "coryphaena perciformis": [
+      "urn:lsid:dyntaxa.se:Taxon:232205"
+    ],
+    "coryphaenoides rupestris": [
+      "urn:lsid:dyntaxa.se:Taxon:206181"
+    ],
+    "cottus bicornis": [
+      "urn:lsid:dyntaxa.se:Taxon:102142"
+    ],
+    "cottus bubalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206110"
+    ],
+    "cottus cataphractus": [
+      "urn:lsid:dyntaxa.se:Taxon:206053"
+    ],
+    "cottus gobio": [
+      "urn:lsid:dyntaxa.se:Taxon:102609"
+    ],
+    "cottus koshewnikowi": [
+      "urn:lsid:dyntaxa.se:Taxon:100042"
+    ],
+    "cottus lilljeborgii": [
+      "urn:lsid:dyntaxa.se:Taxon:102143"
+    ],
+    "cottus poecilopus": [
+      "urn:lsid:dyntaxa.se:Taxon:206106"
+    ],
+    "cottus quadricornis": [
+      "urn:lsid:dyntaxa.se:Taxon:100140"
+    ],
+    "cottus scorpius": [
+      "urn:lsid:dyntaxa.se:Taxon:206109"
+    ],
+    "crystallogobius linearis": [
+      "urn:lsid:dyntaxa.se:Taxon:206157"
+    ],
+    "ctenolabrus rupestris": [
+      "urn:lsid:dyntaxa.se:Taxon:206168"
+    ],
+    "ctenopharyngodon idella": [
+      "urn:lsid:dyntaxa.se:Taxon:206123"
+    ],
+    "ctenopharyngodon idellus": [
+      "urn:lsid:dyntaxa.se:Taxon:206123"
+    ],
+    "cuckoo ray": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "cyclopterus bimaculatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206155"
+    ],
+    "cyclopterus liparis": [
+      "urn:lsid:dyntaxa.se:Taxon:206114"
+    ],
+    "cyclopterus lumpus": [
+      "urn:lsid:dyntaxa.se:Taxon:206113"
+    ],
+    "cyclopterus montagui": [
+      "urn:lsid:dyntaxa.se:Taxon:206115"
+    ],
+    "cyprinus alburnus": [
+      "urn:lsid:dyntaxa.se:Taxon:206120"
+    ],
+    "cyprinus aspius": [
+      "urn:lsid:dyntaxa.se:Taxon:100013"
+    ],
+    "cyprinus auratus": [
+      "urn:lsid:dyntaxa.se:Taxon:6004146"
+    ],
+    "cyprinus ballerus": [
+      "urn:lsid:dyntaxa.se:Taxon:100000"
+    ],
+    "cyprinus bjoerkna": [
+      "urn:lsid:dyntaxa.se:Taxon:206117"
+    ],
+    "cyprinus brama": [
+      "urn:lsid:dyntaxa.se:Taxon:206118"
+    ],
+    "cyprinus carassius": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "cyprinus carpio": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "cyprinus cephalus": [
+      "urn:lsid:dyntaxa.se:Taxon:102136"
+    ],
+    "cyprinus cultratus": [
+      "urn:lsid:dyntaxa.se:Taxon:102138"
+    ],
+    "cyprinus erythrophthalmus": [
+      "urn:lsid:dyntaxa.se:Taxon:206134"
+    ],
+    "cyprinus gibelio": [
+      "urn:lsid:dyntaxa.se:Taxon:261433"
+    ],
+    "cyprinus gobio": [
+      "urn:lsid:dyntaxa.se:Taxon:100064"
+    ],
+    "cyprinus idbarus": [
+      "urn:lsid:dyntaxa.se:Taxon:102137"
+    ],
+    "cyprinus idus": [
+      "urn:lsid:dyntaxa.se:Taxon:102137"
+    ],
+    "cyprinus leuciscus": [
+      "urn:lsid:dyntaxa.se:Taxon:206131"
+    ],
+    "cyprinus phoxinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206133"
+    ],
+    "cyprinus rutilus": [
+      "urn:lsid:dyntaxa.se:Taxon:206135"
+    ],
+    "cyprinus tinca": [
+      "urn:lsid:dyntaxa.se:Taxon:206136"
+    ],
+    "cyprinus vimba": [
+      "urn:lsid:dyntaxa.se:Taxon:206119"
+    ],
+    "dammruda": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "darrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:256761"
+    ],
+    "dasyatis pastinaca": [
+      "urn:lsid:dyntaxa.se:Taxon:206137"
+    ],
+    "dicentrarchus labrax": [
+      "urn:lsid:dyntaxa.se:Taxon:206185"
+    ],
+    "diplecogaster bimaculata": [
+      "urn:lsid:dyntaxa.se:Taxon:206155"
+    ],
+    "diplecogaster bimaculata bimaculata": [
+      "urn:lsid:dyntaxa.se:Taxon:206155"
+    ],
+    "diplodus sargus": [
+      "urn:lsid:dyntaxa.se:Taxon:262070"
+    ],
+    "diplodus sargus sargus": [
+      "urn:lsid:dyntaxa.se:Taxon:262070"
+    ],
+    "dipturus batis": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "dipturus flossada": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "dipturus intermedius": [
+      "urn:lsid:dyntaxa.se:Taxon:6046610"
+    ],
+    "dipturus linteus": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "dipturus oxyrinchus": [
+      "urn:lsid:dyntaxa.se:Taxon:235070"
+    ],
+    "dipturus sp. cf. flossada": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "donaulax": [
+      "urn:lsid:dyntaxa.se:Taxon:206223"
+    ],
+    "dvärgsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:206110"
+    ],
+    "dvärgstubb": [
+      "urn:lsid:dyntaxa.se:Taxon:262071"
+    ],
+    "dystubb": [
+      "urn:lsid:dyntaxa.se:Taxon:232197"
+    ],
+    "eagle ray": [
+      "urn:lsid:dyntaxa.se:Taxon:206191"
+    ],
+    "echiodon drummondii": [
+      "urn:lsid:dyntaxa.se:Taxon:262068"
+    ],
+    "electric ray": [
+      "urn:lsid:dyntaxa.se:Taxon:256761"
+    ],
+    "elritsa": [
+      "urn:lsid:dyntaxa.se:Taxon:206133"
+    ],
+    "enchelyopus cimbrius": [
+      "urn:lsid:dyntaxa.se:Taxon:206176"
+    ],
+    "engelsk svartfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206085"
+    ],
+    "engraulis encrasicholus": [
+      "urn:lsid:dyntaxa.se:Taxon:206138"
+    ],
+    "engraulis encrasicolus": [
+      "urn:lsid:dyntaxa.se:Taxon:206138"
+    ],
+    "entelurus aequoraeus": [
+      "urn:lsid:dyntaxa.se:Taxon:206273"
+    ],
+    "entelurus aequoreus": [
+      "urn:lsid:dyntaxa.se:Taxon:206273"
+    ],
+    "esox belone": [
+      "urn:lsid:dyntaxa.se:Taxon:206070"
+    ],
+    "esox lucius": [
+      "urn:lsid:dyntaxa.se:Taxon:206139"
+    ],
+    "esox saurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206237"
+    ],
+    "etmopterus spinax": [
+      "urn:lsid:dyntaxa.se:Taxon:206140"
+    ],
+    "european eel": [
+      "urn:lsid:dyntaxa.se:Taxon:206063"
+    ],
+    "european perch": [
+      "urn:lsid:dyntaxa.se:Taxon:206198"
+    ],
+    "european sprat": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "europeisk stör": [
+      "urn:lsid:dyntaxa.se:Taxon:249905"
+    ],
+    "euthynnus alletteratus": [
+      "urn:lsid:dyntaxa.se:Taxon:206239"
+    ],
+    "eutrigla gurnardus": [
+      "urn:lsid:dyntaxa.se:Taxon:206285"
+    ],
+    "faren": [
+      "urn:lsid:dyntaxa.se:Taxon:100000"
+    ],
+    "femtömmad skärlånga": [
+      "urn:lsid:dyntaxa.se:Taxon:102140"
+    ],
+    "fengömmare": [
+      "urn:lsid:dyntaxa.se:Taxon:206074"
+    ],
+    "fenknot": [
+      "urn:lsid:dyntaxa.se:Taxon:206287"
+    ],
+    "fjällbrosme": [
+      "urn:lsid:dyntaxa.se:Taxon:206204"
+    ],
+    "fjällkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "fjällröding": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "fjärsing": [
+      "urn:lsid:dyntaxa.se:Taxon:206279"
+    ],
+    "flapper skate": [
+      "urn:lsid:dyntaxa.se:Taxon:6046610"
+    ],
+    "flodnejonöga": [
+      "urn:lsid:dyntaxa.se:Taxon:102127"
+    ],
+    "fläckig filfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206067"
+    ],
+    "fläckig havskatt": [
+      "urn:lsid:dyntaxa.se:Taxon:206062"
+    ],
+    "fläckig sjökock": [
+      "urn:lsid:dyntaxa.se:Taxon:206076"
+    ],
+    "fläckpagell": [
+      "urn:lsid:dyntaxa.se:Taxon:206263"
+    ],
+    "fläckrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:232198",
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "fyrtömmad skärlånga": [
+      "urn:lsid:dyntaxa.se:Taxon:206176"
+    ],
+    "färna": [
+      "urn:lsid:dyntaxa.se:Taxon:102136"
+    ],
+    "gadiculus argenteus": [
+      "urn:lsid:dyntaxa.se:Taxon:206141"
+    ],
+    "gadiculus thori": [
+      "urn:lsid:dyntaxa.se:Taxon:206141"
+    ],
+    "gadus aeglefinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206143"
+    ],
+    "gadus blennoides": [
+      "urn:lsid:dyntaxa.se:Taxon:206204"
+    ],
+    "gadus brosme": [
+      "urn:lsid:dyntaxa.se:Taxon:206174"
+    ],
+    "gadus cimbrius": [
+      "urn:lsid:dyntaxa.se:Taxon:206176"
+    ],
+    "gadus dypterygius": [
+      "urn:lsid:dyntaxa.se:Taxon:206179"
+    ],
+    "gadus esmarkii": [
+      "urn:lsid:dyntaxa.se:Taxon:206148"
+    ],
+    "gadus lota": [
+      "urn:lsid:dyntaxa.se:Taxon:206178"
+    ],
+    "gadus luscus": [
+      "urn:lsid:dyntaxa.se:Taxon:206149"
+    ],
+    "gadus merlangus": [
+      "urn:lsid:dyntaxa.se:Taxon:206144"
+    ],
+    "gadus merluccius": [
+      "urn:lsid:dyntaxa.se:Taxon:206183"
+    ],
+    "gadus minutus": [
+      "urn:lsid:dyntaxa.se:Taxon:206150"
+    ],
+    "gadus molva": [
+      "urn:lsid:dyntaxa.se:Taxon:206180"
+    ],
+    "gadus morhua": [
+      "urn:lsid:dyntaxa.se:Taxon:206142"
+    ],
+    "gadus mustela": [
+      "urn:lsid:dyntaxa.se:Taxon:102140"
+    ],
+    "gadus pollachius": [
+      "urn:lsid:dyntaxa.se:Taxon:206146"
+    ],
+    "gadus virens": [
+      "urn:lsid:dyntaxa.se:Taxon:206147"
+    ],
+    "gaidropsarus vulgaris": [
+      "urn:lsid:dyntaxa.se:Taxon:102141"
+    ],
+    "galeorhinus galeus": [
+      "urn:lsid:dyntaxa.se:Taxon:206281"
+    ],
+    "galeus melastomus": [
+      "urn:lsid:dyntaxa.se:Taxon:206253"
+    ],
+    "gasterosteus aculeatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206151"
+    ],
+    "gasterosteus aculeatus aculeatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206151"
+    ],
+    "gasterosteus ductor": [
+      "urn:lsid:dyntaxa.se:Taxon:206078"
+    ],
+    "gasterosteus gymnurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206151"
+    ],
+    "gasterosteus ovatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206079"
+    ],
+    "gasterosteus pungitius": [
+      "urn:lsid:dyntaxa.se:Taxon:206152"
+    ],
+    "gasterosteus spinachia": [
+      "urn:lsid:dyntaxa.se:Taxon:206153"
+    ],
+    "glansfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206172"
+    ],
+    "glasbult": [
+      "urn:lsid:dyntaxa.se:Taxon:206157"
+    ],
+    "glasvar": [
+      "urn:lsid:dyntaxa.se:Taxon:206245"
+    ],
+    "glatthaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206282"
+    ],
+    "glyptocephalus cynoglossus": [
+      "urn:lsid:dyntaxa.se:Taxon:206205"
+    ],
+    "glyskolja": [
+      "urn:lsid:dyntaxa.se:Taxon:206150"
+    ],
+    "gobio gobio": [
+      "urn:lsid:dyntaxa.se:Taxon:100064"
+    ],
+    "gobius ephippiatus": [
+      "urn:lsid:dyntaxa.se:Taxon:102144"
+    ],
+    "gobius flavescens": [
+      "urn:lsid:dyntaxa.se:Taxon:206159"
+    ],
+    "gobius friesii": [
+      "urn:lsid:dyntaxa.se:Taxon:100073"
+    ],
+    "gobius jeffreysii": [
+      "urn:lsid:dyntaxa.se:Taxon:232204"
+    ],
+    "gobius linearis": [
+      "urn:lsid:dyntaxa.se:Taxon:206157"
+    ],
+    "gobius melanostomus": [
+      "urn:lsid:dyntaxa.se:Taxon:233631"
+    ],
+    "gobius microps": [
+      "urn:lsid:dyntaxa.se:Taxon:206162"
+    ],
+    "gobius minutus": [
+      "urn:lsid:dyntaxa.se:Taxon:206163"
+    ],
+    "gobius minutus norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:232197"
+    ],
+    "gobius niger": [
+      "urn:lsid:dyntaxa.se:Taxon:206158"
+    ],
+    "gobius pictus": [
+      "urn:lsid:dyntaxa.se:Taxon:206164"
+    ],
+    "gobius scorpioides": [
+      "urn:lsid:dyntaxa.se:Taxon:206160"
+    ],
+    "gobius scorpioides guilleti": [
+      "urn:lsid:dyntaxa.se:Taxon:262071"
+    ],
+    "gobiusculus flavescens": [
+      "urn:lsid:dyntaxa.se:Taxon:206159"
+    ],
+    "greenland shark": [
+      "urn:lsid:dyntaxa.se:Taxon:206259"
+    ],
+    "groplöja": [
+      "urn:lsid:dyntaxa.se:Taxon:100074"
+    ],
+    "gräskarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206123"
+    ],
+    "grässnultra": [
+      "urn:lsid:dyntaxa.se:Taxon:100026"
+    ],
+    "grå tryckarfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206066"
+    ],
+    "gråhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206281"
+    ],
+    "gråsej": [
+      "urn:lsid:dyntaxa.se:Taxon:206147"
+    ],
+    "grönling": [
+      "urn:lsid:dyntaxa.se:Taxon:100016"
+    ],
+    "guldfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:6004146"
+    ],
+    "guldlax": [
+      "urn:lsid:dyntaxa.se:Taxon:206064"
+    ],
+    "guldmakrill": [
+      "urn:lsid:dyntaxa.se:Taxon:6332608"
+    ],
+    "guldmulte": [
+      "urn:lsid:dyntaxa.se:Taxon:206187"
+    ],
+    "guldsparid": [
+      "urn:lsid:dyntaxa.se:Taxon:232207"
+    ],
+    "gulstrimmig barb": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "gulstrimmig mulle": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "gulstrimmig mullus": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "gymnocephalus cernua": [
+      "urn:lsid:dyntaxa.se:Taxon:206197"
+    ],
+    "gymnocephalus cernuus": [
+      "urn:lsid:dyntaxa.se:Taxon:206197"
+    ],
+    "gymnogaster arcticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206280"
+    ],
+    "gädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206139"
+    ],
+    "gärs": [
+      "urn:lsid:dyntaxa.se:Taxon:206197"
+    ],
+    "gökrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "gös": [
+      "urn:lsid:dyntaxa.se:Taxon:206199"
+    ],
+    "halobatrachus didactylus": [
+      "urn:lsid:dyntaxa.se:Taxon:206069"
+    ],
+    "halvulk": [
+      "urn:lsid:dyntaxa.se:Taxon:206103"
+    ],
+    "harr": [
+      "urn:lsid:dyntaxa.se:Taxon:100139"
+    ],
+    "havsabborre": [
+      "urn:lsid:dyntaxa.se:Taxon:206185"
+    ],
+    "havsbraxen": [
+      "urn:lsid:dyntaxa.se:Taxon:206073"
+    ],
+    "havsgädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206154"
+    ],
+    "havsgös": [
+      "urn:lsid:dyntaxa.se:Taxon:206236"
+    ],
+    "havskatt": [
+      "urn:lsid:dyntaxa.se:Taxon:206061"
+    ],
+    "havsmus": [
+      "urn:lsid:dyntaxa.se:Taxon:206086"
+    ],
+    "havsnejonöga": [
+      "urn:lsid:dyntaxa.se:Taxon:100101"
+    ],
+    "havsruda": [
+      "urn:lsid:dyntaxa.se:Taxon:206265"
+    ],
+    "havstobis": [
+      "urn:lsid:dyntaxa.se:Taxon:206057"
+    ],
+    "havsängel": [
+      "urn:lsid:dyntaxa.se:Taxon:206267"
+    ],
+    "havsål": [
+      "urn:lsid:dyntaxa.se:Taxon:206093"
+    ],
+    "havsöring": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "helgeflundra": [
+      "urn:lsid:dyntaxa.se:Taxon:102145"
+    ],
+    "helgeflundra (hälleflundra)": [
+      "urn:lsid:dyntaxa.se:Taxon:102145"
+    ],
+    "helicolenus dactylopterus": [
+      "urn:lsid:dyntaxa.se:Taxon:206250"
+    ],
+    "hexanchus griseus": [
+      "urn:lsid:dyntaxa.se:Taxon:250268"
+    ],
+    "hippocampus guttulatus": [
+      "urn:lsid:dyntaxa.se:Taxon:6052560"
+    ],
+    "hippocampus hippocampus": [
+      "urn:lsid:dyntaxa.se:Taxon:267071"
+    ],
+    "hippoglossoides platessoides": [
+      "urn:lsid:dyntaxa.se:Taxon:206206"
+    ],
+    "hippoglossus hippoglossus": [
+      "urn:lsid:dyntaxa.se:Taxon:102145"
+    ],
+    "horngädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206070"
+    ],
+    "hornsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:100140"
+    ],
+    "hornsimpa (insjöbestånd)": [
+      "urn:lsid:dyntaxa.se:Taxon:100140"
+    ],
+    "hucho hucho": [
+      "urn:lsid:dyntaxa.se:Taxon:206223"
+    ],
+    "hus": [
+      "urn:lsid:dyntaxa.se:Taxon:206052"
+    ],
+    "huso huso": [
+      "urn:lsid:dyntaxa.se:Taxon:206052"
+    ],
+    "hyperoglyphe perciformis": [
+      "urn:lsid:dyntaxa.se:Taxon:232205"
+    ],
+    "hyperoplus lanceolatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206059"
+    ],
+    "hypophthalmichthys molitrix": [
+      "urn:lsid:dyntaxa.se:Taxon:206126"
+    ],
+    "hypophthalmichthys nobilis": [
+      "urn:lsid:dyntaxa.se:Taxon:206127"
+    ],
+    "hälleflundra": [
+      "urn:lsid:dyntaxa.se:Taxon:102145"
+    ],
+    "håbrand": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "hågäl": [
+      "urn:lsid:dyntaxa.se:Taxon:206253"
+    ],
+    "håkäring": [
+      "urn:lsid:dyntaxa.se:Taxon:206259"
+    ],
+    "icelus bicornis": [
+      "urn:lsid:dyntaxa.se:Taxon:102142"
+    ],
+    "id": [
+      "urn:lsid:dyntaxa.se:Taxon:102137"
+    ],
+    "indianlax": [
+      "urn:lsid:dyntaxa.se:Taxon:206228"
+    ],
+    "insjööring": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "jeffreys smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:232204"
+    ],
+    "kanadaröding": [
+      "urn:lsid:dyntaxa.se:Taxon:206233"
+    ],
+    "karp": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "karussa": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "katsuwonus pelamis": [
+      "urn:lsid:dyntaxa.se:Taxon:206240"
+    ],
+    "klarbult": [
+      "urn:lsid:dyntaxa.se:Taxon:206156"
+    ],
+    "klorocka": [
+      "urn:lsid:dyntaxa.se:Taxon:206220"
+    ],
+    "klumpfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206184"
+    ],
+    "klykskrabb": [
+      "urn:lsid:dyntaxa.se:Taxon:102142"
+    ],
+    "knaggrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:102133"
+    ],
+    "knorrhane": [
+      "urn:lsid:dyntaxa.se:Taxon:206285"
+    ],
+    "knot": [
+      "urn:lsid:dyntaxa.se:Taxon:206285"
+    ],
+    "koi": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "kolja": [
+      "urn:lsid:dyntaxa.se:Taxon:206143"
+    ],
+    "kolmule": [
+      "urn:lsid:dyntaxa.se:Taxon:206145"
+    ],
+    "kortnosad sjöhäst": [
+      "urn:lsid:dyntaxa.se:Taxon:267071"
+    ],
+    "krumnosig havsnål": [
+      "urn:lsid:dyntaxa.se:Taxon:206274"
+    ],
+    "kummel": [
+      "urn:lsid:dyntaxa.se:Taxon:206183"
+    ],
+    "kusttobis": [
+      "urn:lsid:dyntaxa.se:Taxon:206058"
+    ],
+    "labrus bergylta": [
+      "urn:lsid:dyntaxa.se:Taxon:206169"
+    ],
+    "labrus exoletus": [
+      "urn:lsid:dyntaxa.se:Taxon:100026"
+    ],
+    "labrus melops": [
+      "urn:lsid:dyntaxa.se:Taxon:206171"
+    ],
+    "labrus mixtus": [
+      "urn:lsid:dyntaxa.se:Taxon:206170"
+    ],
+    "labrus rupestris": [
+      "urn:lsid:dyntaxa.se:Taxon:206168"
+    ],
+    "lake": [
+      "urn:lsid:dyntaxa.se:Taxon:206178"
+    ],
+    "lamna nasus": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "lampetra fluviatilis": [
+      "urn:lsid:dyntaxa.se:Taxon:102127"
+    ],
+    "lampetra planeri": [
+      "urn:lsid:dyntaxa.se:Taxon:102128"
+    ],
+    "lampris guttatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206172"
+    ],
+    "lax": [
+      "urn:lsid:dyntaxa.se:Taxon:100126"
+    ],
+    "lax (vilda populationer)": [
+      "urn:lsid:dyntaxa.se:Taxon:100126"
+    ],
+    "laxsill": [
+      "urn:lsid:dyntaxa.se:Taxon:206269"
+    ],
+    "laxtobis": [
+      "urn:lsid:dyntaxa.se:Taxon:206196"
+    ],
+    "laxöring": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "lebetus guilleti": [
+      "urn:lsid:dyntaxa.se:Taxon:262071"
+    ],
+    "lebetus scorpioides": [
+      "urn:lsid:dyntaxa.se:Taxon:206160"
+    ],
+    "leopardbult": [
+      "urn:lsid:dyntaxa.se:Taxon:102144"
+    ],
+    "leopardfläckig smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:102144"
+    ],
+    "lepidopus caudatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206283"
+    ],
+    "lepidorhombus whiffiagonis": [
+      "urn:lsid:dyntaxa.se:Taxon:206245"
+    ],
+    "lepomis gibbosus": [
+      "urn:lsid:dyntaxa.se:Taxon:261434"
+    ],
+    "leptoclinus maculatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206271"
+    ],
+    "lerskädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206206"
+    ],
+    "lerstubb": [
+      "urn:lsid:dyntaxa.se:Taxon:206162"
+    ],
+    "lesueurigobius friesii": [
+      "urn:lsid:dyntaxa.se:Taxon:100073"
+    ],
+    "leucaspius delineatus": [
+      "urn:lsid:dyntaxa.se:Taxon:100074"
+    ],
+    "leuciscus aspius": [
+      "urn:lsid:dyntaxa.se:Taxon:100013"
+    ],
+    "leuciscus cephalus": [
+      "urn:lsid:dyntaxa.se:Taxon:102136"
+    ],
+    "leuciscus idella": [
+      "urn:lsid:dyntaxa.se:Taxon:206123"
+    ],
+    "leuciscus idus": [
+      "urn:lsid:dyntaxa.se:Taxon:102137"
+    ],
+    "leuciscus leuciscus": [
+      "urn:lsid:dyntaxa.se:Taxon:206131"
+    ],
+    "leuciscus molitrix": [
+      "urn:lsid:dyntaxa.se:Taxon:206126"
+    ],
+    "leuciscus nobilis": [
+      "urn:lsid:dyntaxa.se:Taxon:206127"
+    ],
+    "leucoraja fullonica": [
+      "urn:lsid:dyntaxa.se:Taxon:235071"
+    ],
+    "leucoraja naevus": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "limanda limanda": [
+      "urn:lsid:dyntaxa.se:Taxon:206210"
+    ],
+    "liopsetta glacialis": [
+      "urn:lsid:dyntaxa.se:Taxon:267072"
+    ],
+    "liopsetta limanda": [
+      "urn:lsid:dyntaxa.se:Taxon:206210"
+    ],
+    "liparis liparis": [
+      "urn:lsid:dyntaxa.se:Taxon:206114"
+    ],
+    "liparis montagui": [
+      "urn:lsid:dyntaxa.se:Taxon:206115"
+    ],
+    "lipophrys pholis": [
+      "urn:lsid:dyntaxa.se:Taxon:6332832"
+    ],
+    "liza aurata": [
+      "urn:lsid:dyntaxa.se:Taxon:206187"
+    ],
+    "liza ramada": [
+      "urn:lsid:dyntaxa.se:Taxon:206188"
+    ],
+    "lodda": [
+      "urn:lsid:dyntaxa.se:Taxon:232199"
+    ],
+    "long-nosed skate": [
+      "urn:lsid:dyntaxa.se:Taxon:235070"
+    ],
+    "lophius piscatorius": [
+      "urn:lsid:dyntaxa.se:Taxon:206173"
+    ],
+    "lota lota": [
+      "urn:lsid:dyntaxa.se:Taxon:206178"
+    ],
+    "lotsfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206078"
+    ],
+    "lubb": [
+      "urn:lsid:dyntaxa.se:Taxon:206174"
+    ],
+    "lumpenus lampretaeformis": [
+      "urn:lsid:dyntaxa.se:Taxon:206272"
+    ],
+    "lutjanus palloni": [
+      "urn:lsid:dyntaxa.se:Taxon:206166"
+    ],
+    "lycenchelys sarsii": [
+      "urn:lsid:dyntaxa.se:Taxon:206291"
+    ],
+    "lycodes gracilis": [
+      "urn:lsid:dyntaxa.se:Taxon:249107"
+    ],
+    "lycodes sarsii": [
+      "urn:lsid:dyntaxa.se:Taxon:206291"
+    ],
+    "lyrknot": [
+      "urn:lsid:dyntaxa.se:Taxon:206288"
+    ],
+    "lyrtorsk": [
+      "urn:lsid:dyntaxa.se:Taxon:206146"
+    ],
+    "läderkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "långa": [
+      "urn:lsid:dyntaxa.se:Taxon:206180"
+    ],
+    "långnosad sjöhäst": [
+      "urn:lsid:dyntaxa.se:Taxon:6052560"
+    ],
+    "löja": [
+      "urn:lsid:dyntaxa.se:Taxon:206120",
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "macroramphosus scolopax": [
+      "urn:lsid:dyntaxa.se:Taxon:232202"
+    ],
+    "macrourus laevis": [
+      "urn:lsid:dyntaxa.se:Taxon:206182"
+    ],
+    "magnisudis atlantica": [
+      "urn:lsid:dyntaxa.se:Taxon:206196"
+    ],
+    "mahi-mahi": [
+      "urn:lsid:dyntaxa.se:Taxon:6332608"
+    ],
+    "majfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:102134"
+    ],
+    "makrill": [
+      "urn:lsid:dyntaxa.se:Taxon:206243"
+    ],
+    "makrillgädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206237"
+    ],
+    "mal": [
+      "urn:lsid:dyntaxa.se:Taxon:100131"
+    ],
+    "malacocephalus laevis": [
+      "urn:lsid:dyntaxa.se:Taxon:206182"
+    ],
+    "mallotus villosus": [
+      "urn:lsid:dyntaxa.se:Taxon:232199"
+    ],
+    "marmorkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206127"
+    ],
+    "marulk": [
+      "urn:lsid:dyntaxa.se:Taxon:206173"
+    ],
+    "maurolicus muelleri": [
+      "urn:lsid:dyntaxa.se:Taxon:206269"
+    ],
+    "medusafisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206085"
+    ],
+    "melanogrammus aeglefinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206143"
+    ],
+    "merlangius merlangus": [
+      "urn:lsid:dyntaxa.se:Taxon:206144"
+    ],
+    "merlangus merlangus": [
+      "urn:lsid:dyntaxa.se:Taxon:206144"
+    ],
+    "merlangus poutassou": [
+      "urn:lsid:dyntaxa.se:Taxon:206145"
+    ],
+    "merluccius merluccius": [
+      "urn:lsid:dyntaxa.se:Taxon:206183"
+    ],
+    "micrenophrys lilljeborgii": [
+      "urn:lsid:dyntaxa.se:Taxon:102143"
+    ],
+    "micromesistius poutassou": [
+      "urn:lsid:dyntaxa.se:Taxon:206145"
+    ],
+    "micropterus dolomieu": [
+      "urn:lsid:dyntaxa.se:Taxon:206082"
+    ],
+    "microstomus kitt": [
+      "urn:lsid:dyntaxa.se:Taxon:206208"
+    ],
+    "mindre havsnål": [
+      "urn:lsid:dyntaxa.se:Taxon:206275"
+    ],
+    "mindre kantnål": [
+      "urn:lsid:dyntaxa.se:Taxon:206277"
+    ],
+    "mindre kungsfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206252"
+    ],
+    "mindre laxtobis": [
+      "urn:lsid:dyntaxa.se:Taxon:232200"
+    ],
+    "misgurnus nikolskyi": [
+      "urn:lsid:dyntaxa.se:Taxon:6330588"
+    ],
+    "mola mola": [
+      "urn:lsid:dyntaxa.se:Taxon:206184"
+    ],
+    "molva dypterygia": [
+      "urn:lsid:dyntaxa.se:Taxon:206179"
+    ],
+    "molva molva": [
+      "urn:lsid:dyntaxa.se:Taxon:206180"
+    ],
+    "motella septentrionalis": [
+      "urn:lsid:dyntaxa.se:Taxon:232201"
+    ],
+    "mugil auratus": [
+      "urn:lsid:dyntaxa.se:Taxon:206187"
+    ],
+    "mugil labrosus": [
+      "urn:lsid:dyntaxa.se:Taxon:206186"
+    ],
+    "mugil ramada": [
+      "urn:lsid:dyntaxa.se:Taxon:206188"
+    ],
+    "mulle": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "mullus surmuletus": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "muraena anguilla": [
+      "urn:lsid:dyntaxa.se:Taxon:206063"
+    ],
+    "muraena conger": [
+      "urn:lsid:dyntaxa.se:Taxon:206093"
+    ],
+    "mustela vulgaris": [
+      "urn:lsid:dyntaxa.se:Taxon:102141"
+    ],
+    "mustelus asterias": [
+      "urn:lsid:dyntaxa.se:Taxon:206282"
+    ],
+    "myliobatis aquila": [
+      "urn:lsid:dyntaxa.se:Taxon:206191"
+    ],
+    "myoxocephalus quadricornis": [
+      "urn:lsid:dyntaxa.se:Taxon:100140"
+    ],
+    "myoxocephalus scorpius": [
+      "urn:lsid:dyntaxa.se:Taxon:206109"
+    ],
+    "myxine glutinosa": [
+      "urn:lsid:dyntaxa.se:Taxon:206192"
+    ],
+    "mört": [
+      "urn:lsid:dyntaxa.se:Taxon:206135"
+    ],
+    "naucrates ductor": [
+      "urn:lsid:dyntaxa.se:Taxon:206078"
+    ],
+    "nemichthys scolopaceus": [
+      "urn:lsid:dyntaxa.se:Taxon:206193"
+    ],
+    "neogobius melanostomus": [
+      "urn:lsid:dyntaxa.se:Taxon:233631"
+    ],
+    "nerophis lumbriciformis": [
+      "urn:lsid:dyntaxa.se:Taxon:206274"
+    ],
+    "nerophis ophidion": [
+      "urn:lsid:dyntaxa.se:Taxon:206275"
+    ],
+    "nesiarchus nasutus": [
+      "urn:lsid:dyntaxa.se:Taxon:206154"
+    ],
+    "nissöga": [
+      "urn:lsid:dyntaxa.se:Taxon:100036"
+    ],
+    "nordfierasfer": [
+      "urn:lsid:dyntaxa.se:Taxon:262068"
+    ],
+    "nordisk beryx": [
+      "urn:lsid:dyntaxa.se:Taxon:206071"
+    ],
+    "nordlig hundhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206282"
+    ],
+    "nordlig skärlånga": [
+      "urn:lsid:dyntaxa.se:Taxon:232201"
+    ],
+    "nors": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "northern pike": [
+      "urn:lsid:dyntaxa.se:Taxon:206139"
+    ],
+    "notoscopelus elongatus kroyeri": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "notoscopelus kroeyeri": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "notoscopelus kroeyerii": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "notoscopelus kroyeri": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "nursehound": [
+      "urn:lsid:dyntaxa.se:Taxon:206255"
+    ],
+    "näbbgädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206070"
+    ],
+    "näbbrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235071"
+    ],
+    "nätmönstrad sjökock": [
+      "urn:lsid:dyntaxa.se:Taxon:6004616"
+    ],
+    "oblada": [
+      "urn:lsid:dyntaxa.se:Taxon:206261"
+    ],
+    "oblada melanura": [
+      "urn:lsid:dyntaxa.se:Taxon:206261"
+    ],
+    "oblada melanurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206261"
+    ],
+    "oceanic whitetip shark": [
+      "urn:lsid:dyntaxa.se:Taxon:235067"
+    ],
+    "olfers silveryxa": [
+      "urn:lsid:dyntaxa.se:Taxon:206268"
+    ],
+    "oncorhynchus clarki": [
+      "urn:lsid:dyntaxa.se:Taxon:206224"
+    ],
+    "oncorhynchus clarkii": [
+      "urn:lsid:dyntaxa.se:Taxon:206224"
+    ],
+    "oncorhynchus gorbuscha": [
+      "urn:lsid:dyntaxa.se:Taxon:206225"
+    ],
+    "oncorhynchus kisutch": [
+      "urn:lsid:dyntaxa.se:Taxon:206226"
+    ],
+    "oncorhynchus mykiss": [
+      "urn:lsid:dyntaxa.se:Taxon:206227"
+    ],
+    "oncorhynchus nerka": [
+      "urn:lsid:dyntaxa.se:Taxon:206228"
+    ],
+    "orcynopsis unicolor": [
+      "urn:lsid:dyntaxa.se:Taxon:206241"
+    ],
+    "osmerus eperlanomarinus": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "osmerus eperlanus": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "ostrimmig pelamid": [
+      "urn:lsid:dyntaxa.se:Taxon:206241"
+    ],
+    "oxsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:206110"
+    ],
+    "oxögonfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206260"
+    ],
+    "paddfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206069"
+    ],
+    "paddtorsk": [
+      "urn:lsid:dyntaxa.se:Taxon:206221"
+    ],
+    "pagell": [
+      "urn:lsid:dyntaxa.se:Taxon:206262"
+    ],
+    "pagellus acarne": [
+      "urn:lsid:dyntaxa.se:Taxon:206262"
+    ],
+    "pagellus bogaraveo": [
+      "urn:lsid:dyntaxa.se:Taxon:206263"
+    ],
+    "pagrus acarne": [
+      "urn:lsid:dyntaxa.se:Taxon:206262"
+    ],
+    "paralepis atlanticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206196"
+    ],
+    "paralepis risso": [
+      "urn:lsid:dyntaxa.se:Taxon:232200"
+    ],
+    "parfläckig rocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "pelecus cultratus": [
+      "urn:lsid:dyntaxa.se:Taxon:102138"
+    ],
+    "peledsik": [
+      "urn:lsid:dyntaxa.se:Taxon:6000184"
+    ],
+    "perca cernua": [
+      "urn:lsid:dyntaxa.se:Taxon:206197"
+    ],
+    "perca fluviatilis": [
+      "urn:lsid:dyntaxa.se:Taxon:206198"
+    ],
+    "perca gibbosa": [
+      "urn:lsid:dyntaxa.se:Taxon:261434"
+    ],
+    "perca labrax": [
+      "urn:lsid:dyntaxa.se:Taxon:206185"
+    ],
+    "perca lucioperca": [
+      "urn:lsid:dyntaxa.se:Taxon:206199"
+    ],
+    "perca nigra": [
+      "urn:lsid:dyntaxa.se:Taxon:206084"
+    ],
+    "perca norvegica": [
+      "urn:lsid:dyntaxa.se:Taxon:206251"
+    ],
+    "perca regia": [
+      "urn:lsid:dyntaxa.se:Taxon:206236"
+    ],
+    "petromyzon marinus": [
+      "urn:lsid:dyntaxa.se:Taxon:100101"
+    ],
+    "petromyzon planeri": [
+      "urn:lsid:dyntaxa.se:Taxon:102128"
+    ],
+    "pholis gunnellus": [
+      "urn:lsid:dyntaxa.se:Taxon:206203"
+    ],
+    "phoxinus phoxinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206133"
+    ],
+    "phrynorhombus norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:206246"
+    ],
+    "phycis blennoides": [
+      "urn:lsid:dyntaxa.se:Taxon:206204"
+    ],
+    "pigghaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206266"
+    ],
+    "piggvar": [
+      "urn:lsid:dyntaxa.se:Taxon:206247"
+    ],
+    "pirål": [
+      "urn:lsid:dyntaxa.se:Taxon:206192"
+    ],
+    "platichthys flesus": [
+      "urn:lsid:dyntaxa.se:Taxon:6039902"
+    ],
+    "platichthys flesus s.str.": [
+      "urn:lsid:dyntaxa.se:Taxon:6039902"
+    ],
+    "platichthys solemdali": [
+      "urn:lsid:dyntaxa.se:Taxon:6039901"
+    ],
+    "pleuronectes cynoglossus": [
+      "urn:lsid:dyntaxa.se:Taxon:206205"
+    ],
+    "pleuronectes flesus": [
+      "urn:lsid:dyntaxa.se:Taxon:6039902"
+    ],
+    "pleuronectes glacialis": [
+      "urn:lsid:dyntaxa.se:Taxon:267072"
+    ],
+    "pleuronectes hippoglossus": [
+      "urn:lsid:dyntaxa.se:Taxon:102145"
+    ],
+    "pleuronectes kitt": [
+      "urn:lsid:dyntaxa.se:Taxon:206208"
+    ],
+    "pleuronectes laterna": [
+      "urn:lsid:dyntaxa.se:Taxon:206072"
+    ],
+    "pleuronectes limanda": [
+      "urn:lsid:dyntaxa.se:Taxon:206210"
+    ],
+    "pleuronectes luteus": [
+      "urn:lsid:dyntaxa.se:Taxon:206257"
+    ],
+    "pleuronectes maximus": [
+      "urn:lsid:dyntaxa.se:Taxon:206247"
+    ],
+    "pleuronectes platessa": [
+      "urn:lsid:dyntaxa.se:Taxon:206211"
+    ],
+    "pleuronectes platessoides": [
+      "urn:lsid:dyntaxa.se:Taxon:206206"
+    ],
+    "pleuronectes punctatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206249"
+    ],
+    "pleuronectes rhombus": [
+      "urn:lsid:dyntaxa.se:Taxon:206248"
+    ],
+    "pleuronectes solea": [
+      "urn:lsid:dyntaxa.se:Taxon:206258"
+    ],
+    "pleuronectes whiffiagonis": [
+      "urn:lsid:dyntaxa.se:Taxon:206245"
+    ],
+    "plogjärnsrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235070"
+    ],
+    "pollachius pollachius": [
+      "urn:lsid:dyntaxa.se:Taxon:206146"
+    ],
+    "pollachius virens": [
+      "urn:lsid:dyntaxa.se:Taxon:206147"
+    ],
+    "polyprion americanus": [
+      "urn:lsid:dyntaxa.se:Taxon:206212"
+    ],
+    "pomatoschistus flavescens": [
+      "urn:lsid:dyntaxa.se:Taxon:206159"
+    ],
+    "pomatoschistus microps": [
+      "urn:lsid:dyntaxa.se:Taxon:206162"
+    ],
+    "pomatoschistus minutus": [
+      "urn:lsid:dyntaxa.se:Taxon:206163"
+    ],
+    "pomatoschistus norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:232197"
+    ],
+    "pomatoschistus pictus": [
+      "urn:lsid:dyntaxa.se:Taxon:206164"
+    ],
+    "pompano": [
+      "urn:lsid:dyntaxa.se:Taxon:206079"
+    ],
+    "porbeagle": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "prionace glauca": [
+      "urn:lsid:dyntaxa.se:Taxon:206081"
+    ],
+    "prästfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:262069"
+    ],
+    "psetta maxima": [
+      "urn:lsid:dyntaxa.se:Taxon:206247"
+    ],
+    "pterycombus brama": [
+      "urn:lsid:dyntaxa.se:Taxon:206074"
+    ],
+    "puckellax": [
+      "urn:lsid:dyntaxa.se:Taxon:206225"
+    ],
+    "pungitius pungitius": [
+      "urn:lsid:dyntaxa.se:Taxon:206152"
+    ],
+    "pärlemorfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206268"
+    ],
+    "rabbitfish": [
+      "urn:lsid:dyntaxa.se:Taxon:206086"
+    ],
+    "radkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "raia intermedia": [
+      "urn:lsid:dyntaxa.se:Taxon:6046610"
+    ],
+    "rainbow trout": [
+      "urn:lsid:dyntaxa.se:Taxon:206227"
+    ],
+    "raja aquila": [
+      "urn:lsid:dyntaxa.se:Taxon:206191"
+    ],
+    "raja batis": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "raja clavata": [
+      "urn:lsid:dyntaxa.se:Taxon:102133"
+    ],
+    "raja fullonica": [
+      "urn:lsid:dyntaxa.se:Taxon:235071"
+    ],
+    "raja lintea": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "raja montagui": [
+      "urn:lsid:dyntaxa.se:Taxon:232198"
+    ],
+    "raja naevus": [
+      "urn:lsid:dyntaxa.se:Taxon:235072"
+    ],
+    "raja oxyrinchus": [
+      "urn:lsid:dyntaxa.se:Taxon:235070"
+    ],
+    "raja pastinaca": [
+      "urn:lsid:dyntaxa.se:Taxon:206137"
+    ],
+    "raja radiata": [
+      "urn:lsid:dyntaxa.se:Taxon:206220"
+    ],
+    "rajella fyllae": [
+      "urn:lsid:dyntaxa.se:Taxon:256762"
+    ],
+    "rajella lintea": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "randig sjökock": [
+      "urn:lsid:dyntaxa.se:Taxon:206075"
+    ],
+    "raniceps raninus": [
+      "urn:lsid:dyntaxa.se:Taxon:206221"
+    ],
+    "regalecus glesne": [
+      "urn:lsid:dyntaxa.se:Taxon:206222"
+    ],
+    "regnbåge": [
+      "urn:lsid:dyntaxa.se:Taxon:206227"
+    ],
+    "rhombus norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:206246"
+    ],
+    "ringbuk": [
+      "urn:lsid:dyntaxa.se:Taxon:206114"
+    ],
+    "roach": [
+      "urn:lsid:dyntaxa.se:Taxon:206135"
+    ],
+    "round ray": [
+      "urn:lsid:dyntaxa.se:Taxon:256762"
+    ],
+    "ruda": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "rundrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:256762"
+    ],
+    "rutilus erythrophthalmus": [
+      "urn:lsid:dyntaxa.se:Taxon:206134"
+    ],
+    "rutilus rutilus": [
+      "urn:lsid:dyntaxa.se:Taxon:206135"
+    ],
+    "ryggstrimmig pelamid": [
+      "urn:lsid:dyntaxa.se:Taxon:206242"
+    ],
+    "rysk simpa": [
+      "urn:lsid:dyntaxa.se:Taxon:100042"
+    ],
+    "rysk stör": [
+      "urn:lsid:dyntaxa.se:Taxon:206049"
+    ],
+    "rävhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206054"
+    ],
+    "röding": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "rödknot": [
+      "urn:lsid:dyntaxa.se:Taxon:206284"
+    ],
+    "rödlax": [
+      "urn:lsid:dyntaxa.se:Taxon:206228"
+    ],
+    "rödmulle": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "rödnäbba": [
+      "urn:lsid:dyntaxa.se:Taxon:206170"
+    ],
+    "rödspotta": [
+      "urn:lsid:dyntaxa.se:Taxon:206211"
+    ],
+    "rödspätta": [
+      "urn:lsid:dyntaxa.se:Taxon:206211"
+    ],
+    "rödtunga": [
+      "urn:lsid:dyntaxa.se:Taxon:206205"
+    ],
+    "rötsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:206109"
+    ],
+    "sailray": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "salmo albula": [
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "salmo albus": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo alpinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "salmo clarkii": [
+      "urn:lsid:dyntaxa.se:Taxon:206224"
+    ],
+    "salmo eperlanomarinus": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "salmo eperlanus": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "salmo eriox": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo fario": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo fontinalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206232"
+    ],
+    "salmo gorbuscha": [
+      "urn:lsid:dyntaxa.se:Taxon:206225"
+    ],
+    "salmo hucho": [
+      "urn:lsid:dyntaxa.se:Taxon:206223"
+    ],
+    "salmo kisutch": [
+      "urn:lsid:dyntaxa.se:Taxon:206226"
+    ],
+    "salmo lacustris": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo levenensis": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo maraena": [
+      "urn:lsid:dyntaxa.se:Taxon:234372"
+    ],
+    "salmo muelleri": [
+      "urn:lsid:dyntaxa.se:Taxon:206269"
+    ],
+    "salmo mykiss": [
+      "urn:lsid:dyntaxa.se:Taxon:206227"
+    ],
+    "salmo namaycush": [
+      "urn:lsid:dyntaxa.se:Taxon:206233"
+    ],
+    "salmo nerka": [
+      "urn:lsid:dyntaxa.se:Taxon:206228"
+    ],
+    "salmo peled": [
+      "urn:lsid:dyntaxa.se:Taxon:6000184"
+    ],
+    "salmo salar": [
+      "urn:lsid:dyntaxa.se:Taxon:100126"
+    ],
+    "salmo silus": [
+      "urn:lsid:dyntaxa.se:Taxon:206064"
+    ],
+    "salmo sylvaticus": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo thymallus": [
+      "urn:lsid:dyntaxa.se:Taxon:100139"
+    ],
+    "salmo trutta": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo trutta aralensis": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo trutta fario": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo trutta lacustris": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo trutta trutta": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salmo truttula": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "salpa": [
+      "urn:lsid:dyntaxa.se:Taxon:232206"
+    ],
+    "salvelinus alpinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "salvelinus alpinus stagnalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "salvelinus fontinalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206232"
+    ],
+    "salvelinus namaycush": [
+      "urn:lsid:dyntaxa.se:Taxon:206233"
+    ],
+    "salvelinus stagnalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "salvelinus umbla": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "sander lucioperca": [
+      "urn:lsid:dyntaxa.se:Taxon:206199"
+    ],
+    "sandkrypare": [
+      "urn:lsid:dyntaxa.se:Taxon:100064"
+    ],
+    "sandskädda": [
+      "urn:lsid:dyntaxa.se:Taxon:206210"
+    ],
+    "sandstubb": [
+      "urn:lsid:dyntaxa.se:Taxon:206163"
+    ],
+    "sankt pers fisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206290"
+    ],
+    "sanktpersfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206290"
+    ],
+    "sarda sarda": [
+      "urn:lsid:dyntaxa.se:Taxon:206242"
+    ],
+    "sardin": [
+      "urn:lsid:dyntaxa.se:Taxon:206090"
+    ],
+    "sardina pilchardus": [
+      "urn:lsid:dyntaxa.se:Taxon:206090"
+    ],
+    "sarpa salpa": [
+      "urn:lsid:dyntaxa.se:Taxon:232206"
+    ],
+    "sarv": [
+      "urn:lsid:dyntaxa.se:Taxon:206134"
+    ],
+    "scardinius erythrophthalmus": [
+      "urn:lsid:dyntaxa.se:Taxon:206134"
+    ],
+    "schedophilus medusophagus": [
+      "urn:lsid:dyntaxa.se:Taxon:206085"
+    ],
+    "scomber alletteratus": [
+      "urn:lsid:dyntaxa.se:Taxon:206239"
+    ],
+    "scomber pelamis": [
+      "urn:lsid:dyntaxa.se:Taxon:206240"
+    ],
+    "scomber rochei": [
+      "urn:lsid:dyntaxa.se:Taxon:206238"
+    ],
+    "scomber sarda": [
+      "urn:lsid:dyntaxa.se:Taxon:206242"
+    ],
+    "scomber scombrus": [
+      "urn:lsid:dyntaxa.se:Taxon:206243"
+    ],
+    "scomber thynnus": [
+      "urn:lsid:dyntaxa.se:Taxon:206244"
+    ],
+    "scomber trachurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206080"
+    ],
+    "scomber unicolor": [
+      "urn:lsid:dyntaxa.se:Taxon:206241"
+    ],
+    "scomberesox saurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206237"
+    ],
+    "scomberesox saurus saurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206237"
+    ],
+    "scopelus kröyeri": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "scophthalmus maximus": [
+      "urn:lsid:dyntaxa.se:Taxon:206247"
+    ],
+    "scophthalmus rhombus": [
+      "urn:lsid:dyntaxa.se:Taxon:206248"
+    ],
+    "scorpaena dactyloptera": [
+      "urn:lsid:dyntaxa.se:Taxon:206250"
+    ],
+    "scyliorhinus canicula": [
+      "urn:lsid:dyntaxa.se:Taxon:102131"
+    ],
+    "scyliorhinus stellaris": [
+      "urn:lsid:dyntaxa.se:Taxon:206255"
+    ],
+    "sebastes norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:206251"
+    ],
+    "sebastes viviparus": [
+      "urn:lsid:dyntaxa.se:Taxon:206252"
+    ],
+    "sexbågig kamtandhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:250268"
+    ],
+    "shanny": [
+      "urn:lsid:dyntaxa.se:Taxon:6332832"
+    ],
+    "short-snouted seahorse": [
+      "urn:lsid:dyntaxa.se:Taxon:267071"
+    ],
+    "sibirisk stör": [
+      "urn:lsid:dyntaxa.se:Taxon:206048"
+    ],
+    "sik": [
+      "urn:lsid:dyntaxa.se:Taxon:234372"
+    ],
+    "siklöja": [
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "sill": [
+      "urn:lsid:dyntaxa.se:Taxon:206089"
+    ],
+    "sillhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "sillhaj (håbrand)": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "sillkung": [
+      "urn:lsid:dyntaxa.se:Taxon:206222"
+    ],
+    "siluris glanis": [
+      "urn:lsid:dyntaxa.se:Taxon:100131"
+    ],
+    "silurus glanis": [
+      "urn:lsid:dyntaxa.se:Taxon:100131"
+    ],
+    "silurus melas": [
+      "urn:lsid:dyntaxa.se:Taxon:6004834"
+    ],
+    "silverfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206065"
+    ],
+    "silverkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206126"
+    ],
+    "silverlax": [
+      "urn:lsid:dyntaxa.se:Taxon:206226"
+    ],
+    "silverpagell": [
+      "urn:lsid:dyntaxa.se:Taxon:206262"
+    ],
+    "silverruda": [
+      "urn:lsid:dyntaxa.se:Taxon:261433"
+    ],
+    "silvertorsk": [
+      "urn:lsid:dyntaxa.se:Taxon:206141"
+    ],
+    "simpknot": [
+      "urn:lsid:dyntaxa.se:Taxon:206111"
+    ],
+    "simpstubb": [
+      "urn:lsid:dyntaxa.se:Taxon:206160"
+    ],
+    "sjurygg": [
+      "urn:lsid:dyntaxa.se:Taxon:206113"
+    ],
+    "sjustrålig smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:206159"
+    ],
+    "sjöruda": [
+      "urn:lsid:dyntaxa.se:Taxon:102608"
+    ],
+    "skarpsill": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "skoläst": [
+      "urn:lsid:dyntaxa.se:Taxon:206181"
+    ],
+    "skrubbskädda": [
+      "urn:lsid:dyntaxa.se:Taxon:6039901",
+      "urn:lsid:dyntaxa.se:Taxon:6039902"
+    ],
+    "skyggfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:6332832"
+    ],
+    "skäggsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:206053"
+    ],
+    "skäggtorsk": [
+      "urn:lsid:dyntaxa.se:Taxon:206149"
+    ],
+    "skärkniv": [
+      "urn:lsid:dyntaxa.se:Taxon:102138"
+    ],
+    "skärsnultra": [
+      "urn:lsid:dyntaxa.se:Taxon:206171"
+    ],
+    "slank ålbrosme": [
+      "urn:lsid:dyntaxa.se:Taxon:206291"
+    ],
+    "slom": [
+      "urn:lsid:dyntaxa.se:Taxon:262067"
+    ],
+    "slätrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:102132"
+    ],
+    "slätvar": [
+      "urn:lsid:dyntaxa.se:Taxon:206248"
+    ],
+    "small-spotted catshark": [
+      "urn:lsid:dyntaxa.se:Taxon:102131"
+    ],
+    "småfjällig skoläst": [
+      "urn:lsid:dyntaxa.se:Taxon:206182"
+    ],
+    "småfläckig rödhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:102131"
+    ],
+    "småspigg": [
+      "urn:lsid:dyntaxa.se:Taxon:206152"
+    ],
+    "småtunga": [
+      "urn:lsid:dyntaxa.se:Taxon:206257"
+    ],
+    "småvar": [
+      "urn:lsid:dyntaxa.se:Taxon:206246"
+    ],
+    "snäppfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:232202"
+    ],
+    "solabborre": [
+      "urn:lsid:dyntaxa.se:Taxon:261434"
+    ],
+    "solea solea": [
+      "urn:lsid:dyntaxa.se:Taxon:206258"
+    ],
+    "somniosus microcephalus": [
+      "urn:lsid:dyntaxa.se:Taxon:206259"
+    ],
+    "sparus aurata": [
+      "urn:lsid:dyntaxa.se:Taxon:232207"
+    ],
+    "sparus bogaraveo": [
+      "urn:lsid:dyntaxa.se:Taxon:206263"
+    ],
+    "sparus boops": [
+      "urn:lsid:dyntaxa.se:Taxon:206260"
+    ],
+    "sparus brama": [
+      "urn:lsid:dyntaxa.se:Taxon:206073"
+    ],
+    "sparus cantharus": [
+      "urn:lsid:dyntaxa.se:Taxon:206265"
+    ],
+    "sparus melanurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206261"
+    ],
+    "sparus salpa": [
+      "urn:lsid:dyntaxa.se:Taxon:232206"
+    ],
+    "sparus sargus": [
+      "urn:lsid:dyntaxa.se:Taxon:262070"
+    ],
+    "spegelkarp": [
+      "urn:lsid:dyntaxa.se:Taxon:206124"
+    ],
+    "spetslångebarn": [
+      "urn:lsid:dyntaxa.se:Taxon:206272"
+    ],
+    "spetsstjärtad smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:100073"
+    ],
+    "spetsstjärtat långebarn": [
+      "urn:lsid:dyntaxa.se:Taxon:206272"
+    ],
+    "spinachia spinachia": [
+      "urn:lsid:dyntaxa.se:Taxon:206153"
+    ],
+    "spjutrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:206137"
+    ],
+    "spondyliosoma cantharus": [
+      "urn:lsid:dyntaxa.se:Taxon:206265"
+    ],
+    "sprattus sprattus": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "sprattus sprattus balticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "spurdog": [
+      "urn:lsid:dyntaxa.se:Taxon:206266"
+    ],
+    "spätta": [
+      "urn:lsid:dyntaxa.se:Taxon:206211"
+    ],
+    "squalius cephalus": [
+      "urn:lsid:dyntaxa.se:Taxon:102136"
+    ],
+    "squalius delineatus": [
+      "urn:lsid:dyntaxa.se:Taxon:100074"
+    ],
+    "squalus acanthias": [
+      "urn:lsid:dyntaxa.se:Taxon:206266"
+    ],
+    "squalus canicula": [
+      "urn:lsid:dyntaxa.se:Taxon:102131"
+    ],
+    "squalus galeus": [
+      "urn:lsid:dyntaxa.se:Taxon:206281"
+    ],
+    "squalus glaucus": [
+      "urn:lsid:dyntaxa.se:Taxon:206081"
+    ],
+    "squalus griseus": [
+      "urn:lsid:dyntaxa.se:Taxon:250268"
+    ],
+    "squalus longimanus": [
+      "urn:lsid:dyntaxa.se:Taxon:235067"
+    ],
+    "squalus maximus": [
+      "urn:lsid:dyntaxa.se:Taxon:102129"
+    ],
+    "squalus microcephalus": [
+      "urn:lsid:dyntaxa.se:Taxon:206259"
+    ],
+    "squalus nasus": [
+      "urn:lsid:dyntaxa.se:Taxon:102130"
+    ],
+    "squalus spinax": [
+      "urn:lsid:dyntaxa.se:Taxon:206140"
+    ],
+    "squalus squatina": [
+      "urn:lsid:dyntaxa.se:Taxon:206267"
+    ],
+    "squalus stellaris": [
+      "urn:lsid:dyntaxa.se:Taxon:206255"
+    ],
+    "squalus vulpinus": [
+      "urn:lsid:dyntaxa.se:Taxon:206054"
+    ],
+    "squatina squatina": [
+      "urn:lsid:dyntaxa.se:Taxon:206267"
+    ],
+    "staksill": [
+      "urn:lsid:dyntaxa.se:Taxon:102135"
+    ],
+    "starry ray": [
+      "urn:lsid:dyntaxa.se:Taxon:206220"
+    ],
+    "starry smooth-hound": [
+      "urn:lsid:dyntaxa.se:Taxon:206282"
+    ],
+    "starry sturgeon": [
+      "urn:lsid:dyntaxa.se:Taxon:267040"
+    ],
+    "stensimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:102609"
+    ],
+    "stensnultra": [
+      "urn:lsid:dyntaxa.se:Taxon:206168"
+    ],
+    "sterlett": [
+      "urn:lsid:dyntaxa.se:Taxon:206050"
+    ],
+    "sternoptyx olfersii": [
+      "urn:lsid:dyntaxa.se:Taxon:206268"
+    ],
+    "stingrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:206137"
+    ],
+    "stjärnstör": [
+      "urn:lsid:dyntaxa.se:Taxon:267040"
+    ],
+    "storfjällig skoläst": [
+      "urn:lsid:dyntaxa.se:Taxon:206181"
+    ],
+    "storfläckig rödhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:206255"
+    ],
+    "storhuvad karp": [
+      "urn:lsid:dyntaxa.se:Taxon:206127"
+    ],
+    "storrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:6046610"
+    ],
+    "storröding": [
+      "urn:lsid:dyntaxa.se:Taxon:206231"
+    ],
+    "storspigg": [
+      "urn:lsid:dyntaxa.se:Taxon:206151"
+    ],
+    "strimmig pelamid": [
+      "urn:lsid:dyntaxa.se:Taxon:206242"
+    ],
+    "strimmig röd mullus": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "strumpebandsfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206283"
+    ],
+    "strupsnittsöring": [
+      "urn:lsid:dyntaxa.se:Taxon:206224"
+    ],
+    "strömming": [
+      "urn:lsid:dyntaxa.se:Taxon:206089"
+    ],
+    "stäm": [
+      "urn:lsid:dyntaxa.se:Taxon:206131"
+    ],
+    "stör": [
+      "urn:lsid:dyntaxa.se:Taxon:100002"
+    ],
+    "större havsnål": [
+      "urn:lsid:dyntaxa.se:Taxon:206273"
+    ],
+    "större kantnål": [
+      "urn:lsid:dyntaxa.se:Taxon:206276"
+    ],
+    "större kungsfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206251"
+    ],
+    "större laxtobis": [
+      "urn:lsid:dyntaxa.se:Taxon:206196"
+    ],
+    "större prickfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206190"
+    ],
+    "större ringbuk": [
+      "urn:lsid:dyntaxa.se:Taxon:206114"
+    ],
+    "surmulet": [
+      "urn:lsid:dyntaxa.se:Taxon:206189"
+    ],
+    "sutare": [
+      "urn:lsid:dyntaxa.se:Taxon:206136"
+    ],
+    "svart dvärgmal": [
+      "urn:lsid:dyntaxa.se:Taxon:6004834"
+    ],
+    "svart smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:206158"
+    ],
+    "svartabborre": [
+      "urn:lsid:dyntaxa.se:Taxon:206082"
+    ],
+    "svartfening": [
+      "urn:lsid:dyntaxa.se:Taxon:232205"
+    ],
+    "svartfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206084"
+    ],
+    "svartmunnad smörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:233631"
+    ],
+    "svärdfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206289"
+    ],
+    "sydlig ålbrosme": [
+      "urn:lsid:dyntaxa.se:Taxon:206291"
+    ],
+    "symphodus melops": [
+      "urn:lsid:dyntaxa.se:Taxon:206171"
+    ],
+    "syngnathus acus": [
+      "urn:lsid:dyntaxa.se:Taxon:206276"
+    ],
+    "syngnathus aequoreus": [
+      "urn:lsid:dyntaxa.se:Taxon:206273"
+    ],
+    "syngnathus hippocampus": [
+      "urn:lsid:dyntaxa.se:Taxon:267071"
+    ],
+    "syngnathus lumbriciformis": [
+      "urn:lsid:dyntaxa.se:Taxon:206274"
+    ],
+    "syngnathus ophidion": [
+      "urn:lsid:dyntaxa.se:Taxon:206275"
+    ],
+    "syngnathus rostellatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206277"
+    ],
+    "syngnathus typhle": [
+      "urn:lsid:dyntaxa.se:Taxon:206278"
+    ],
+    "taggmakrill": [
+      "urn:lsid:dyntaxa.se:Taxon:206080"
+    ],
+    "taggsimpa": [
+      "urn:lsid:dyntaxa.se:Taxon:102143"
+    ],
+    "taggsmörbult": [
+      "urn:lsid:dyntaxa.se:Taxon:232204"
+    ],
+    "tandfierasfer": [
+      "urn:lsid:dyntaxa.se:Taxon:262068"
+    ],
+    "taurulus bubalis": [
+      "urn:lsid:dyntaxa.se:Taxon:206110"
+    ],
+    "tejstefisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206203"
+    ],
+    "tetraodon mola": [
+      "urn:lsid:dyntaxa.se:Taxon:206184"
+    ],
+    "tetronarce nobiliana": [
+      "urn:lsid:dyntaxa.se:Taxon:256761"
+    ],
+    "thornback ray": [
+      "urn:lsid:dyntaxa.se:Taxon:102133"
+    ],
+    "thorogobius ephippiatus": [
+      "urn:lsid:dyntaxa.se:Taxon:102144"
+    ],
+    "thunnus thynnus": [
+      "urn:lsid:dyntaxa.se:Taxon:206244"
+    ],
+    "thymallus thymallus": [
+      "urn:lsid:dyntaxa.se:Taxon:100139"
+    ],
+    "tinca tinca": [
+      "urn:lsid:dyntaxa.se:Taxon:206136"
+    ],
+    "tjockläppad multe": [
+      "urn:lsid:dyntaxa.se:Taxon:206186"
+    ],
+    "tobiskung": [
+      "urn:lsid:dyntaxa.se:Taxon:206059"
+    ],
+    "tonfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206244"
+    ],
+    "tope": [
+      "urn:lsid:dyntaxa.se:Taxon:206281"
+    ],
+    "torpedo nobiliana": [
+      "urn:lsid:dyntaxa.se:Taxon:256761"
+    ],
+    "torsk": [
+      "urn:lsid:dyntaxa.se:Taxon:206142"
+    ],
+    "torsk [fisken]": [
+      "urn:lsid:dyntaxa.se:Taxon:206142"
+    ],
+    "trachinotus ovatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206079"
+    ],
+    "trachinus draco": [
+      "urn:lsid:dyntaxa.se:Taxon:206279"
+    ],
+    "trachipterus arcticus": [
+      "urn:lsid:dyntaxa.se:Taxon:206280"
+    ],
+    "trachurus trachurus": [
+      "urn:lsid:dyntaxa.se:Taxon:206080"
+    ],
+    "tretömmad skärlånga": [
+      "urn:lsid:dyntaxa.se:Taxon:102141"
+    ],
+    "trichiurus caudatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206283"
+    ],
+    "trigla cuculus": [
+      "urn:lsid:dyntaxa.se:Taxon:206284"
+    ],
+    "trigla gurnardus": [
+      "urn:lsid:dyntaxa.se:Taxon:206285"
+    ],
+    "trigla lastoviza": [
+      "urn:lsid:dyntaxa.se:Taxon:206286"
+    ],
+    "trigla lucerna": [
+      "urn:lsid:dyntaxa.se:Taxon:206287"
+    ],
+    "trigla lyra": [
+      "urn:lsid:dyntaxa.se:Taxon:206288"
+    ],
+    "trigloporus lastoviza": [
+      "urn:lsid:dyntaxa.se:Taxon:206286"
+    ],
+    "triglops murrayi": [
+      "urn:lsid:dyntaxa.se:Taxon:206111"
+    ],
+    "triglopsis quadricornis": [
+      "urn:lsid:dyntaxa.se:Taxon:100140"
+    ],
+    "trisopterus esmarkii": [
+      "urn:lsid:dyntaxa.se:Taxon:206148"
+    ],
+    "trisopterus luscus": [
+      "urn:lsid:dyntaxa.se:Taxon:206149"
+    ],
+    "trisopterus minutus": [
+      "urn:lsid:dyntaxa.se:Taxon:206150"
+    ],
+    "trubblångebarn": [
+      "urn:lsid:dyntaxa.se:Taxon:206271"
+    ],
+    "trubbstjärtat långebarn": [
+      "urn:lsid:dyntaxa.se:Taxon:206271"
+    ],
+    "trutta fario": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "trutta fario lacustris": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "trutta trutta": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "trutta variabilis": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "trynfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206077"
+    ],
+    "trådål": [
+      "urn:lsid:dyntaxa.se:Taxon:206193"
+    ],
+    "tuna": [
+      "urn:lsid:dyntaxa.se:Taxon:206244"
+    ],
+    "tunga": [
+      "urn:lsid:dyntaxa.se:Taxon:206258"
+    ],
+    "tungevar": [
+      "urn:lsid:dyntaxa.se:Taxon:206072"
+    ],
+    "tunnina": [
+      "urn:lsid:dyntaxa.se:Taxon:206239"
+    ],
+    "tunnläppad multe": [
+      "urn:lsid:dyntaxa.se:Taxon:206188"
+    ],
+    "tvärbandad knot": [
+      "urn:lsid:dyntaxa.se:Taxon:206286"
+    ],
+    "tvåfläckig dubbelsugare": [
+      "urn:lsid:dyntaxa.se:Taxon:206155"
+    ],
+    "tånglake": [
+      "urn:lsid:dyntaxa.se:Taxon:206293"
+    ],
+    "tångringbuk": [
+      "urn:lsid:dyntaxa.se:Taxon:206115"
+    ],
+    "tångsnälla": [
+      "urn:lsid:dyntaxa.se:Taxon:206278"
+    ],
+    "tångsnärta": [
+      "urn:lsid:dyntaxa.se:Taxon:100029"
+    ],
+    "tångspigg": [
+      "urn:lsid:dyntaxa.se:Taxon:206153"
+    ],
+    "uer": [
+      "urn:lsid:dyntaxa.se:Taxon:206251"
+    ],
+    "vassbuk": [
+      "urn:lsid:dyntaxa.se:Taxon:206091"
+    ],
+    "velvet belly": [
+      "urn:lsid:dyntaxa.se:Taxon:206140"
+    ],
+    "vimba vimba": [
+      "urn:lsid:dyntaxa.se:Taxon:206119"
+    ],
+    "vimma": [
+      "urn:lsid:dyntaxa.se:Taxon:206119",
+      "urn:lsid:dyntaxa.se:Taxon:6000083"
+    ],
+    "vitblecka": [
+      "urn:lsid:dyntaxa.se:Taxon:262070"
+    ],
+    "vitling": [
+      "urn:lsid:dyntaxa.se:Taxon:206144"
+    ],
+    "vitlinglyra": [
+      "urn:lsid:dyntaxa.se:Taxon:206148"
+    ],
+    "vitrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:235068"
+    ],
+    "vrakfisk": [
+      "urn:lsid:dyntaxa.se:Taxon:206212"
+    ],
+    "vågmär": [
+      "urn:lsid:dyntaxa.se:Taxon:206280"
+    ],
+    "xiphias gladius": [
+      "urn:lsid:dyntaxa.se:Taxon:206289"
+    ],
+    "zander": [
+      "urn:lsid:dyntaxa.se:Taxon:206199"
+    ],
+    "zeugopterus norvegicus": [
+      "urn:lsid:dyntaxa.se:Taxon:206246"
+    ],
+    "zeugopterus punctatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206249"
+    ],
+    "zeus aper": [
+      "urn:lsid:dyntaxa.se:Taxon:206077"
+    ],
+    "zeus faber": [
+      "urn:lsid:dyntaxa.se:Taxon:206290"
+    ],
+    "zeus guttatus": [
+      "urn:lsid:dyntaxa.se:Taxon:206172"
+    ],
+    "zoarces viviparus": [
+      "urn:lsid:dyntaxa.se:Taxon:206293"
+    ],
+    "ål": [
+      "urn:lsid:dyntaxa.se:Taxon:206063"
+    ],
+    "ålbrosme": [
+      "urn:lsid:dyntaxa.se:Taxon:249107"
+    ],
+    "ålkusa": [
+      "urn:lsid:dyntaxa.se:Taxon:206293"
+    ],
+    "årfenhaj": [
+      "urn:lsid:dyntaxa.se:Taxon:235067"
+    ],
+    "öring": [
+      "urn:lsid:dyntaxa.se:Taxon:100127"
+    ],
+    "örnrocka": [
+      "urn:lsid:dyntaxa.se:Taxon:206191"
+    ],
+    "östersjöskrubbskädda": [
+      "urn:lsid:dyntaxa.se:Taxon:6039901"
+    ]
+  },
+  "species": {
+    "urn:lsid:dyntaxa.se:Taxon:100000": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Ballerus ballerus",
+      "sv": [
+        {
+          "name": "faren",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Abramis ballerus",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus ballerus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100002": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser oxyrinchus",
+      "sv": [
+        {
+          "name": "amerikansk stör",
+          "preferred": false
+        },
+        {
+          "name": "stör",
+          "preferred": false
+        },
+        {
+          "name": "atlantisk stör",
+          "preferred": false
+        },
+        {
+          "name": "atlantstör",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100013": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Leuciscus aspius",
+      "sv": [
+        {
+          "name": "asp",
+          "preferred": true
+        },
+        {
+          "name": "asp [fisken]",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Aspius aspius",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus aspius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100016": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Barbatula barbatula",
+      "sv": [
+        {
+          "name": "grönling",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cobitis barbatula",
+          "status": "synonym"
+        },
+        {
+          "name": "Barbatula barbatulus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100026": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Centrolabrus exoletus",
+      "sv": [
+        {
+          "name": "grässnultra",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Labrus exoletus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100029": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Chirolophis ascanii",
+      "sv": [
+        {
+          "name": "tångsnärta",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius gattorugine ascanii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100036": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Cobitis taenia",
+      "sv": [
+        {
+          "name": "nissöga",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100042": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Cottus koshewnikowi",
+      "sv": [
+        {
+          "name": "rysk simpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100064": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gobio gobio",
+      "sv": [
+        {
+          "name": "sandkrypare",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus gobio",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100073": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lesueurigobius friesii",
+      "sv": [
+        {
+          "name": "spetsstjärtad smörbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius friesii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100074": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Leucaspius delineatus",
+      "sv": [
+        {
+          "name": "groplöja",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalius delineatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100101": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Petromyzon marinus",
+      "sv": [
+        {
+          "name": "havsnejonöga",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100126": {
+      "en": [
+        {
+          "item": "Q188879",
+          "name": "Atlantic salmon",
+          "preferred": false,
+          "revision": 2583363019
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Salmo salar",
+      "sv": [
+        {
+          "name": "lax",
+          "preferred": true
+        },
+        {
+          "name": "lax (vilda populationer)",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100127": {
+      "en": [
+        {
+          "item": "Q2857311",
+          "name": "brown trout",
+          "preferred": false,
+          "revision": 2583363028
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Salmo trutta",
+      "sv": [
+        {
+          "name": "öring",
+          "preferred": true
+        },
+        {
+          "name": "havsöring",
+          "preferred": false
+        },
+        {
+          "name": "bäcköring",
+          "preferred": false
+        },
+        {
+          "name": "insjööring",
+          "preferred": false
+        },
+        {
+          "name": "laxöring",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo trutta trutta",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Salmo fario",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo trutta fario",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Trutta trutta",
+          "status": "synonym"
+        },
+        {
+          "name": "Trutta fario",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo lacustris",
+          "status": "synonym"
+        },
+        {
+          "name": "Trutta fario lacustris",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo trutta lacustris",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo eriox",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo albus",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo sylvaticus",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo truttula",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo levenensis",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Trutta variabilis",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Salmo trutta aralensis",
+          "status": "heterotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100131": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Silurus glanis",
+      "sv": [
+        {
+          "name": "mal",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Siluris glanis",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100139": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Thymallus thymallus",
+      "sv": [
+        {
+          "name": "harr",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo thymallus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:100140": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Myoxocephalus quadricornis",
+      "sv": [
+        {
+          "name": "hornsimpa",
+          "preferred": true
+        },
+        {
+          "name": "hornsimpa (insjöbestånd)",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Triglopsis quadricornis",
+          "status": "synonym"
+        },
+        {
+          "name": "Cottus quadricornis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102127": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lampetra fluviatilis",
+      "sv": [
+        {
+          "name": "flodnejonöga",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102128": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lampetra planeri",
+      "sv": [
+        {
+          "name": "bäcknejonöga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Lampetra planeri",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Petromyzon planeri",
+          "status": "heterotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102129": {
+      "en": [
+        {
+          "name": "Basking Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Cetorhinus maximus",
+      "sv": [
+        {
+          "name": "brugd",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cetorhinus maximus",
+          "status": "synonym"
+        },
+        {
+          "name": "Squalus maximus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102130": {
+      "en": [
+        {
+          "name": "Porbeagle",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lamna nasus",
+      "sv": [
+        {
+          "name": "håbrand",
+          "preferred": true
+        },
+        {
+          "name": "sillhaj",
+          "preferred": false
+        },
+        {
+          "name": "sillhaj (håbrand)",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus nasus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102131": {
+      "en": [
+        {
+          "name": "Small-spotted Catshark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Scyliorhinus canicula",
+      "sv": [
+        {
+          "name": "småfläckig rödhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus canicula",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102132": {
+      "en": [
+        {
+          "name": "Common Skate",
+          "preferred": false
+        },
+        {
+          "name": "Blue Skate",
+          "preferred": true
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Dipturus batis",
+      "sv": [
+        {
+          "name": "slätrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja batis",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Dipturus flossada",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Dipturus sp. cf. flossada",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102133": {
+      "en": [
+        {
+          "name": "Thornback Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Raja clavata",
+      "sv": [
+        {
+          "name": "knaggrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102134": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Alosa alosa",
+      "sv": [
+        {
+          "name": "majfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea alosa",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102135": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Alosa fallax",
+      "sv": [
+        {
+          "name": "staksill",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea fallax",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102136": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Squalius cephalus",
+      "sv": [
+        {
+          "name": "färna",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Leuciscus cephalus",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus cephalus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102137": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Leuciscus idus",
+      "sv": [
+        {
+          "name": "id",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus idus",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus idbarus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102138": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Pelecus cultratus",
+      "sv": [
+        {
+          "name": "skärkniv",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus cultratus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102140": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Ciliata mustela",
+      "sv": [
+        {
+          "name": "femtömmad skärlånga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus mustela",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102141": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Gaidropsarus vulgaris",
+      "sv": [
+        {
+          "name": "tretömmad skärlånga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Mustela vulgaris",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102142": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Icelus bicornis",
+      "sv": [
+        {
+          "name": "klykskrabb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cottus bicornis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102143": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Micrenophrys lilljeborgii",
+      "sv": [
+        {
+          "name": "taggsimpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cottus lilljeborgii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102144": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Thorogobius ephippiatus",
+      "sv": [
+        {
+          "name": "leopardbult",
+          "preferred": true
+        },
+        {
+          "name": "leopardfläckig smörbult",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius ephippiatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102145": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Hippoglossus hippoglossus",
+      "sv": [
+        {
+          "name": "hälleflundra",
+          "preferred": true
+        },
+        {
+          "name": "helgeflundra",
+          "preferred": false
+        },
+        {
+          "name": "helgeflundra (hälleflundra)",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes hippoglossus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102608": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Carassius carassius",
+      "sv": [
+        {
+          "name": "ruda",
+          "preferred": true
+        },
+        {
+          "name": "karussa",
+          "preferred": false
+        },
+        {
+          "name": "sjöruda",
+          "preferred": false
+        },
+        {
+          "name": "dammruda",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus carassius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:102609": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Cottus gobio",
+      "sv": [
+        {
+          "name": "stensimpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206048": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser baeri",
+      "sv": [
+        {
+          "name": "sibirisk stör",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Acipenser baerii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206049": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser gueldenstaedtii",
+      "sv": [
+        {
+          "name": "rysk stör",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Acipenser gueldenstaedti",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206050": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser ruthenus",
+      "sv": [
+        {
+          "name": "sterlett",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206052": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Huso huso",
+      "sv": [
+        {
+          "name": "hus",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Acipenser huso",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206053": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Agonus cataphractus",
+      "sv": [
+        {
+          "name": "skäggsimpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cottus cataphractus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206054": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Alopias vulpinus",
+      "sv": [
+        {
+          "name": "rävhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus vulpinus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206057": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Ammodytes marinus",
+      "sv": [
+        {
+          "name": "havstobis",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206058": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Ammodytes tobianus",
+      "sv": [
+        {
+          "name": "kusttobis",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206059": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Hyperoplus lanceolatus",
+      "sv": [
+        {
+          "name": "tobiskung",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Ammodytes lanceolatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206060": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Anarhichas denticulatus",
+      "sv": [
+        {
+          "name": "blå havskatt",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206061": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Anarhichas lupus",
+      "sv": [
+        {
+          "name": "havskatt",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206062": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Anarhichas minor",
+      "sv": [
+        {
+          "name": "fläckig havskatt",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206063": {
+      "en": [
+        {
+          "item": "Q26387",
+          "name": "European eel",
+          "preferred": false,
+          "revision": 2583366141
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Anguilla anguilla",
+      "sv": [
+        {
+          "name": "ål",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Muraena anguilla",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206064": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Argentina silus",
+      "sv": [
+        {
+          "name": "guldlax",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo silus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206065": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Argentina sphyraena",
+      "sv": [
+        {
+          "name": "silverfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206066": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Balistes capriscus",
+      "sv": [
+        {
+          "name": "grå tryckarfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Balistes carolinensis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206067": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Canthidermis maculata",
+      "sv": [
+        {
+          "name": "fläckig filfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Balistes maculatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206069": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Halobatrachus didactylus",
+      "sv": [
+        {
+          "name": "paddfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Batrachus didactylus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206070": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Belone belone",
+      "sv": [
+        {
+          "name": "näbbgädda",
+          "preferred": true
+        },
+        {
+          "name": "horngädda",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Esox belone",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206071": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Beryx decadactylus",
+      "sv": [
+        {
+          "name": "nordisk beryx",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206072": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Arnoglossus laterna",
+      "sv": [
+        {
+          "name": "tungevar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes laterna",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206073": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Brama brama",
+      "sv": [
+        {
+          "name": "havsbraxen",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus brama",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206074": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Pterycombus brama",
+      "sv": [
+        {
+          "name": "fengömmare",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206075": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Callionymus lyra",
+      "sv": [
+        {
+          "name": "randig sjökock",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206076": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Callionymus maculatus",
+      "sv": [
+        {
+          "name": "fläckig sjökock",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206077": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Capros aper",
+      "sv": [
+        {
+          "name": "trynfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Zeus aper",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206078": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Naucrates ductor",
+      "sv": [
+        {
+          "name": "lotsfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gasterosteus ductor",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206079": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Trachinotus ovatus",
+      "sv": [
+        {
+          "name": "blå gaffelmakrill",
+          "preferred": false
+        },
+        {
+          "name": "pompano",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gasterosteus ovatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206080": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Trachurus trachurus",
+      "sv": [
+        {
+          "name": "taggmakrill",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scomber trachurus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206081": {
+      "en": [
+        {
+          "name": "Blue Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Prionace glauca",
+      "sv": [
+        {
+          "name": "blåhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus glaucus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206082": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Micropterus dolomieu",
+      "sv": [
+        {
+          "name": "svartabborre",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206084": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Centrolophus niger",
+      "sv": [
+        {
+          "name": "svartfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca nigra",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206085": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Schedophilus medusophagus",
+      "sv": [
+        {
+          "name": "engelsk svartfisk",
+          "preferred": false
+        },
+        {
+          "name": "medusafisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Centrolophus medusophagus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206086": {
+      "en": [
+        {
+          "name": "Rabbitfish",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Chimaera monstrosa",
+      "sv": [
+        {
+          "name": "havsmus",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206089": {
+      "en": [
+        {
+          "item": "Q2396858",
+          "name": "Atlantic herring",
+          "preferred": false,
+          "revision": 2583365873
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Clupea harengus",
+      "sv": [
+        {
+          "name": "sill",
+          "preferred": true
+        },
+        {
+          "name": "strömming",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206090": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Sardina pilchardus",
+      "sv": [
+        {
+          "name": "sardin",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea harengus pilchardus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206091": {
+      "en": [
+        {
+          "item": "Q506823",
+          "name": "European sprat",
+          "preferred": false,
+          "revision": 2583365863
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Sprattus sprattus",
+      "sv": [
+        {
+          "name": "skarpsill",
+          "preferred": true
+        },
+        {
+          "name": "vassbuk",
+          "preferred": false
+        },
+        {
+          "name": "brisling",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea sprattus",
+          "status": "synonym"
+        },
+        {
+          "name": "Clupea sprattus balticus",
+          "status": "synonym"
+        },
+        {
+          "name": "Sprattus sprattus balticus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206093": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Conger conger",
+      "sv": [
+        {
+          "name": "havsål",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Muraena conger",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206103": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Artediellus atlanticus",
+      "sv": [
+        {
+          "name": "halvulk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206106": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Cottus poecilopus",
+      "sv": [
+        {
+          "name": "bergsimpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206109": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Myoxocephalus scorpius",
+      "sv": [
+        {
+          "name": "rötsimpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cottus scorpius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206110": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Taurulus bubalis",
+      "sv": [
+        {
+          "name": "oxsimpa",
+          "preferred": true
+        },
+        {
+          "name": "dvärgsimpa",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cottus bubalis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206111": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Triglops murrayi",
+      "sv": [
+        {
+          "name": "simpknot",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206113": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Cyclopterus lumpus",
+      "sv": [
+        {
+          "name": "sjurygg",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206114": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Liparis liparis",
+      "sv": [
+        {
+          "name": "ringbuk",
+          "preferred": false
+        },
+        {
+          "name": "större ringbuk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyclopterus liparis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206115": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Liparis montagui",
+      "sv": [
+        {
+          "name": "tångringbuk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyclopterus montagui",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206117": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Blicca bjoerkna",
+      "sv": [
+        {
+          "name": "björkna",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Abramis bjoerkna",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus bjoerkna",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206118": {
+      "en": [
+        {
+          "item": "Q144534",
+          "name": "common bream",
+          "preferred": false,
+          "revision": 2583365741
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Abramis brama",
+      "sv": [
+        {
+          "name": "braxen",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus brama",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206119": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Vimba vimba",
+      "sv": [
+        {
+          "name": "vimma",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Abramis vimba",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus vimba",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206120": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Alburnus alburnus",
+      "sv": [
+        {
+          "name": "löja",
+          "preferred": true
+        },
+        {
+          "name": "benlöja",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus alburnus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206123": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Ctenopharyngodon idella",
+      "sv": [
+        {
+          "name": "gräskarp",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Ctenopharyngodon idellus",
+          "status": "synonym"
+        },
+        {
+          "name": "Leuciscus idella",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206124": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Cyprinus carpio",
+      "sv": [
+        {
+          "name": "karp",
+          "preferred": true
+        },
+        {
+          "name": "spegelkarp",
+          "preferred": false
+        },
+        {
+          "name": "läderkarp",
+          "preferred": false
+        },
+        {
+          "name": "koi",
+          "preferred": false
+        },
+        {
+          "name": "fjällkarp",
+          "preferred": false
+        },
+        {
+          "name": "radkarp",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206126": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hypophthalmichthys molitrix",
+      "sv": [
+        {
+          "name": "silverkarp",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Leuciscus molitrix",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206127": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hypophthalmichthys nobilis",
+      "sv": [
+        {
+          "name": "marmorkarp",
+          "preferred": true
+        },
+        {
+          "name": "storhuvad karp",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Leuciscus nobilis",
+          "status": "synonym"
+        },
+        {
+          "name": "Aristichthys nobilis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206131": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Leuciscus leuciscus",
+      "sv": [
+        {
+          "name": "stäm",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus leuciscus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206133": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Phoxinus phoxinus",
+      "sv": [
+        {
+          "name": "elritsa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus phoxinus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206134": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Scardinius erythrophthalmus",
+      "sv": [
+        {
+          "name": "sarv",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Rutilus erythrophthalmus",
+          "status": "synonym"
+        },
+        {
+          "name": "Cyprinus erythrophthalmus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206135": {
+      "en": [
+        {
+          "item": "Q182976",
+          "name": "Roach",
+          "preferred": false,
+          "revision": 2583365629
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Rutilus rutilus",
+      "sv": [
+        {
+          "name": "mört",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus rutilus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206136": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Tinca tinca",
+      "sv": [
+        {
+          "name": "sutare",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus tinca",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206137": {
+      "en": [
+        {
+          "name": "Common Stingray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Dasyatis pastinaca",
+      "sv": [
+        {
+          "name": "spjutrocka",
+          "preferred": true
+        },
+        {
+          "name": "stingrocka",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja pastinaca",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206138": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Engraulis encrasicolus",
+      "sv": [
+        {
+          "name": "ansjovis",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea encrasicolus",
+          "status": "synonym"
+        },
+        {
+          "name": "Engraulis encrasicholus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206139": {
+      "en": [
+        {
+          "item": "Q165278",
+          "name": "Northern pike",
+          "preferred": false,
+          "revision": 2583693683
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Esox lucius",
+      "sv": [
+        {
+          "name": "gädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206140": {
+      "en": [
+        {
+          "name": "Velvet Belly",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Etmopterus spinax",
+      "sv": [
+        {
+          "name": "blåkäxa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus spinax",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206141": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gadiculus argenteus",
+      "sv": [
+        {
+          "name": "silvertorsk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadiculus thori",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206142": {
+      "en": [
+        {
+          "item": "Q199788",
+          "name": "Atlantic cod",
+          "preferred": false,
+          "revision": 2583365210
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gadus morhua",
+      "sv": [
+        {
+          "name": "torsk [fisken]",
+          "preferred": false
+        },
+        {
+          "name": "torsk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206143": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Melanogrammus aeglefinus",
+      "sv": [
+        {
+          "name": "kolja",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus aeglefinus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206144": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Merlangius merlangus",
+      "sv": [
+        {
+          "name": "vitling",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Merlangus merlangus",
+          "status": "synonym"
+        },
+        {
+          "name": "Gadus merlangus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206145": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Micromesistius poutassou",
+      "sv": [
+        {
+          "name": "kolmule",
+          "preferred": true
+        },
+        {
+          "name": "blåvitling",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Merlangus poutassou",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206146": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pollachius pollachius",
+      "sv": [
+        {
+          "name": "lyrtorsk",
+          "preferred": true
+        },
+        {
+          "name": "bleka",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus pollachius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206147": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pollachius virens",
+      "sv": [
+        {
+          "name": "gråsej",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus virens",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206148": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Trisopterus esmarkii",
+      "sv": [
+        {
+          "name": "vitlinglyra",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus esmarkii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206149": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Trisopterus luscus",
+      "sv": [
+        {
+          "name": "skäggtorsk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus luscus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206150": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Trisopterus minutus",
+      "sv": [
+        {
+          "name": "glyskolja",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus minutus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206151": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gasterosteus aculeatus",
+      "sv": [
+        {
+          "name": "storspigg",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gasterosteus aculeatus aculeatus",
+          "status": "synonym"
+        },
+        {
+          "name": "Gasterosteus gymnurus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206152": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pungitius pungitius",
+      "sv": [
+        {
+          "name": "småspigg",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gasterosteus pungitius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206153": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Spinachia spinachia",
+      "sv": [
+        {
+          "name": "tångspigg",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gasterosteus spinachia",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206154": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Nesiarchus nasutus",
+      "sv": [
+        {
+          "name": "havsgädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206155": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Diplecogaster bimaculata",
+      "sv": [
+        {
+          "name": "tvåfläckig dubbelsugare",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyclopterus bimaculatus",
+          "status": "synonym"
+        },
+        {
+          "name": "Diplecogaster bimaculata bimaculata",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206156": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Aphia minuta",
+      "sv": [
+        {
+          "name": "klarbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Atherina minuta",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206157": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Crystallogobius linearis",
+      "sv": [
+        {
+          "name": "glasbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius linearis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206158": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gobius niger",
+      "sv": [
+        {
+          "name": "svart smörbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206159": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pomatoschistus flavescens",
+      "sv": [
+        {
+          "name": "sjustrålig smörbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobiusculus flavescens",
+          "status": "synonym"
+        },
+        {
+          "name": "Gobius flavescens",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206160": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lebetus scorpioides",
+      "sv": [
+        {
+          "name": "simpstubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius scorpioides",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206162": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pomatoschistus microps",
+      "sv": [
+        {
+          "name": "lerstubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius microps",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206163": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pomatoschistus minutus",
+      "sv": [
+        {
+          "name": "sandstubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius minutus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206164": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pomatoschistus pictus",
+      "sv": [
+        {
+          "name": "bergstubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius pictus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206166": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acantholabrus palloni",
+      "sv": [
+        {
+          "name": "brunsnultra",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Lutjanus palloni",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206168": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Ctenolabrus rupestris",
+      "sv": [
+        {
+          "name": "stensnultra",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Labrus rupestris",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206169": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Labrus bergylta",
+      "sv": [
+        {
+          "name": "berggylta",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206170": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Labrus mixtus",
+      "sv": [
+        {
+          "name": "blågylta",
+          "preferred": true
+        },
+        {
+          "name": "blåstråle",
+          "preferred": false
+        },
+        {
+          "name": "rödnäbba",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206171": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Symphodus melops",
+      "sv": [
+        {
+          "name": "skärsnultra",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Labrus melops",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206172": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Lampris guttatus",
+      "sv": [
+        {
+          "name": "glansfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Zeus guttatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206173": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lophius piscatorius",
+      "sv": [
+        {
+          "name": "marulk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206174": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Brosme brosme",
+      "sv": [
+        {
+          "name": "lubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus brosme",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206176": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Enchelyopus cimbrius",
+      "sv": [
+        {
+          "name": "fyrtömmad skärlånga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus cimbrius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206178": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lota lota",
+      "sv": [
+        {
+          "name": "lake",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus lota",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206179": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Molva dypterygia",
+      "sv": [
+        {
+          "name": "birkelånga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus dypterygius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206180": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Molva molva",
+      "sv": [
+        {
+          "name": "långa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus molva",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206181": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Coryphaenoides rupestris",
+      "sv": [
+        {
+          "name": "skoläst",
+          "preferred": false
+        },
+        {
+          "name": "storfjällig skoläst",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206182": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Malacocephalus laevis",
+      "sv": [
+        {
+          "name": "småfjällig skoläst",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Macrourus laevis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206183": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Merluccius merluccius",
+      "sv": [
+        {
+          "name": "kummel",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus merluccius",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206184": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Mola mola",
+      "sv": [
+        {
+          "name": "klumpfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Tetraodon mola",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206185": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Dicentrarchus labrax",
+      "sv": [
+        {
+          "name": "havsabborre",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca labrax",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206186": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelon labrosus",
+      "sv": [
+        {
+          "name": "tjockläppad multe",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Mugil labrosus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206187": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelon auratus",
+      "sv": [
+        {
+          "name": "guldmulte",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Liza aurata",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Mugil auratus",
+          "status": "heterotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206188": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelon ramada",
+      "sv": [
+        {
+          "name": "tunnläppad multe",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Liza ramada",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Mugil ramada",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206189": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Mullus surmuletus",
+      "sv": [
+        {
+          "name": "mulle",
+          "preferred": true
+        },
+        {
+          "name": "gulstrimmig mullus",
+          "preferred": false
+        },
+        {
+          "name": "gulstrimmig mulle",
+          "preferred": false
+        },
+        {
+          "name": "gulstrimmig barb",
+          "preferred": false
+        },
+        {
+          "name": "rödmulle",
+          "preferred": false
+        },
+        {
+          "name": "surmulet",
+          "preferred": false
+        },
+        {
+          "name": "strimmig röd mullus",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206190": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Notoscopelus kroyeri",
+      "sv": [
+        {
+          "name": "större prickfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Notoscopelus kroeyerii",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Scopelus kröyeri",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Notoscopelus kroeyeri",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Notoscopelus elongatus kroyeri",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206191": {
+      "en": [
+        {
+          "name": "Eagle Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Myliobatis aquila",
+      "sv": [
+        {
+          "name": "örnrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja aquila",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206192": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Myxine glutinosa",
+      "sv": [
+        {
+          "name": "pirål",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206193": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Nemichthys scolopaceus",
+      "sv": [
+        {
+          "name": "trådål",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206196": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Magnisudis atlantica",
+      "sv": [
+        {
+          "name": "laxtobis",
+          "preferred": false
+        },
+        {
+          "name": "större laxtobis",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Paralepis atlanticus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206197": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Gymnocephalus cernuus",
+      "sv": [
+        {
+          "name": "gärs",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca cernua",
+          "status": "synonym"
+        },
+        {
+          "name": "Gymnocephalus cernua",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206198": {
+      "en": [
+        {
+          "item": "Q166812",
+          "name": "European perch",
+          "preferred": false,
+          "revision": 2583364580
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Perca fluviatilis",
+      "sv": [
+        {
+          "name": "abborre",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206199": {
+      "en": [
+        {
+          "item": "Q146641",
+          "name": "zander",
+          "preferred": false,
+          "revision": 2572559284
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Sander lucioperca",
+      "sv": [
+        {
+          "name": "gös",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca lucioperca",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206203": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pholis gunnellus",
+      "sv": [
+        {
+          "name": "tejstefisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius gunnellus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206204": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Phycis blennoides",
+      "sv": [
+        {
+          "name": "fjällbrosme",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gadus blennoides",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206205": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Glyptocephalus cynoglossus",
+      "sv": [
+        {
+          "name": "rödtunga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes cynoglossus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206206": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Hippoglossoides platessoides",
+      "sv": [
+        {
+          "name": "lerskädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes platessoides",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206208": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Microstomus kitt",
+      "sv": [
+        {
+          "name": "bergskädda",
+          "preferred": true
+        },
+        {
+          "name": "bergtunga",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes kitt",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206210": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Limanda limanda",
+      "sv": [
+        {
+          "name": "sandskädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Liopsetta limanda",
+          "status": "synonym"
+        },
+        {
+          "name": "Pleuronectes limanda",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206211": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pleuronectes platessa",
+      "sv": [
+        {
+          "name": "rödspätta",
+          "preferred": true
+        },
+        {
+          "name": "rödspotta",
+          "preferred": false
+        },
+        {
+          "name": "spätta",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206212": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Polyprion americanus",
+      "sv": [
+        {
+          "name": "vrakfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Amphiprion americanus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206220": {
+      "en": [
+        {
+          "name": "Starry Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Amblyraja radiata",
+      "sv": [
+        {
+          "name": "klorocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja radiata",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206221": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Raniceps raninus",
+      "sv": [
+        {
+          "name": "paddtorsk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius raninus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206222": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Regalecus glesne",
+      "sv": [
+        {
+          "name": "sillkung",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206223": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hucho hucho",
+      "sv": [
+        {
+          "name": "donaulax",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo hucho",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206224": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Oncorhynchus clarkii",
+      "sv": [
+        {
+          "name": "strupsnittsöring",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Oncorhynchus clarki",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo clarkii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206225": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Oncorhynchus gorbuscha",
+      "sv": [
+        {
+          "name": "puckellax",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo gorbuscha",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206226": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Oncorhynchus kisutch",
+      "sv": [
+        {
+          "name": "silverlax",
+          "preferred": true
+        },
+        {
+          "name": "coho-lax",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo kisutch",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206227": {
+      "en": [
+        {
+          "item": "Q187986",
+          "name": "rainbow trout",
+          "preferred": false,
+          "revision": 2583362933
+        }
+      ],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Oncorhynchus mykiss",
+      "sv": [
+        {
+          "name": "regnbåge",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo mykiss",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206228": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Oncorhynchus nerka",
+      "sv": [
+        {
+          "name": "indianlax",
+          "preferred": false
+        },
+        {
+          "name": "rödlax",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo nerka",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206231": {
+      "en": [
+        {
+          "item": "Q421047",
+          "name": "Arctic char",
+          "preferred": false,
+          "revision": 2583362993
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Salvelinus alpinus",
+      "sv": [
+        {
+          "name": "fjällröding",
+          "preferred": false
+        },
+        {
+          "name": "röding",
+          "preferred": true
+        },
+        {
+          "name": "storröding",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salvelinus stagnalis",
+          "status": "synonym"
+        },
+        {
+          "name": "Salvelinus alpinus stagnalis",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo alpinus",
+          "status": "synonym"
+        },
+        {
+          "name": "Salvelinus umbla",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206232": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Salvelinus fontinalis",
+      "sv": [
+        {
+          "name": "bäckröding",
+          "preferred": true
+        },
+        {
+          "name": "amerikansk bäckröding",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo fontinalis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206233": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Salvelinus namaycush",
+      "sv": [
+        {
+          "name": "kanadaröding",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo namaycush",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206236": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Argyrosomus regius",
+      "sv": [
+        {
+          "name": "havsgös",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca regia",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206237": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Scomberesox saurus",
+      "sv": [
+        {
+          "name": "makrillgädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Esox saurus",
+          "status": "synonym"
+        },
+        {
+          "name": "Scomberesox saurus saurus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206238": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Auxis rochei",
+      "sv": [
+        {
+          "name": "auxid",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scomber rochei",
+          "status": "synonym"
+        },
+        {
+          "name": "Auxis rochei rochei",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206239": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Euthynnus alletteratus",
+      "sv": [
+        {
+          "name": "tunnina",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scomber alletteratus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206240": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Katsuwonus pelamis",
+      "sv": [
+        {
+          "name": "bonit",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Katsuwonus pelamis",
+          "status": "synonym"
+        },
+        {
+          "name": "Scomber pelamis",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206241": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Orcynopsis unicolor",
+      "sv": [
+        {
+          "name": "ostrimmig pelamid",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Orcynopsis unicolor",
+          "status": "synonym"
+        },
+        {
+          "name": "Scomber unicolor",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206242": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Sarda sarda",
+      "sv": [
+        {
+          "name": "ryggstrimmig pelamid",
+          "preferred": true
+        },
+        {
+          "name": "strimmig pelamid",
+          "preferred": false
+        },
+        {
+          "name": "bonito",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scomber sarda",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206243": {
+      "en": [
+        {
+          "item": "Q30153",
+          "name": "Atlantic mackerel",
+          "preferred": false,
+          "revision": 2583363874
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Scomber scombrus",
+      "sv": [
+        {
+          "name": "makrill",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206244": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Thunnus thynnus",
+      "sv": [
+        {
+          "name": "tuna",
+          "preferred": false
+        },
+        {
+          "name": "tonfisk",
+          "preferred": false
+        },
+        {
+          "name": "blåfenad tonfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scomber thynnus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206245": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Lepidorhombus whiffiagonis",
+      "sv": [
+        {
+          "name": "glasvar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes whiffiagonis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206246": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Phrynorhombus norvegicus",
+      "sv": [
+        {
+          "name": "småvar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Rhombus norvegicus",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Zeugopterus norvegicus",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206247": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Scophthalmus maximus",
+      "sv": [
+        {
+          "name": "piggvar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Psetta maxima",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Pleuronectes maximus",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206248": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Scophthalmus rhombus",
+      "sv": [
+        {
+          "name": "slätvar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes rhombus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206249": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Zeugopterus punctatus",
+      "sv": [
+        {
+          "name": "bergvar",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes punctatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206250": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Helicolenus dactylopterus",
+      "sv": [
+        {
+          "name": "blåkäft",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Scorpaena dactyloptera",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206251": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Sebastes norvegicus",
+      "sv": [
+        {
+          "name": "större kungsfisk",
+          "preferred": true
+        },
+        {
+          "name": "uer",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca norvegica",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206252": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Sebastes viviparus",
+      "sv": [
+        {
+          "name": "mindre kungsfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206253": {
+      "en": [
+        {
+          "name": "Blackmouth Catshark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Galeus melastomus",
+      "sv": [
+        {
+          "name": "hågäl",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206255": {
+      "en": [
+        {
+          "name": "Nursehound",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Scyliorhinus stellaris",
+      "sv": [
+        {
+          "name": "storfläckig rödhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus stellaris",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206257": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Buglossidium luteum",
+      "sv": [
+        {
+          "name": "småtunga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes luteus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206258": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Solea solea",
+      "sv": [
+        {
+          "name": "tunga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pleuronectes solea",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206259": {
+      "en": [
+        {
+          "name": "Greenland Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Somniosus microcephalus",
+      "sv": [
+        {
+          "name": "håkäring",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Somniosus microcephalus",
+          "status": "synonym"
+        },
+        {
+          "name": "Squalus microcephalus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206260": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Boops boops",
+      "sv": [
+        {
+          "name": "oxögonfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus boops",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206261": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Oblada melanura",
+      "sv": [
+        {
+          "name": "oblada",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus melanurus",
+          "status": "synonym"
+        },
+        {
+          "name": "Oblada melanurus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206262": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Pagellus acarne",
+      "sv": [
+        {
+          "name": "pagell",
+          "preferred": false
+        },
+        {
+          "name": "silverpagell",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Pagrus acarne",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206263": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Pagellus bogaraveo",
+      "sv": [
+        {
+          "name": "fläckpagell",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus bogaraveo",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206265": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Spondyliosoma cantharus",
+      "sv": [
+        {
+          "name": "havsruda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus cantharus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206266": {
+      "en": [
+        {
+          "name": "Spurdog",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Squalus acanthias",
+      "sv": [
+        {
+          "name": "pigghaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206267": {
+      "en": [
+        {
+          "name": "Angel Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Squatina squatina",
+      "sv": [
+        {
+          "name": "havsängel",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus squatina",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206268": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Argyropelecus olfersii",
+      "sv": [
+        {
+          "name": "pärlemorfisk",
+          "preferred": true
+        },
+        {
+          "name": "Olfers silveryxa",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Argyropelecus olfersi",
+          "status": "synonym"
+        },
+        {
+          "name": "Sternoptyx olfersii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206269": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Maurolicus muelleri",
+      "sv": [
+        {
+          "name": "laxsill",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo muelleri",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206271": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Leptoclinus maculatus",
+      "sv": [
+        {
+          "name": "trubbstjärtat långebarn",
+          "preferred": false
+        },
+        {
+          "name": "trubblångebarn",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clinus maculatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206272": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lumpenus lampretaeformis",
+      "sv": [
+        {
+          "name": "spetsstjärtat långebarn",
+          "preferred": false
+        },
+        {
+          "name": "spetslångebarn",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius lampretaeformis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206273": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Entelurus aequoreus",
+      "sv": [
+        {
+          "name": "större havsnål",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Entelurus aequoraeus",
+          "status": "synonym"
+        },
+        {
+          "name": "Syngnathus aequoreus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206274": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Nerophis lumbriciformis",
+      "sv": [
+        {
+          "name": "krumnosig havsnål",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Syngnathus lumbriciformis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206275": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Nerophis ophidion",
+      "sv": [
+        {
+          "name": "mindre havsnål",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Syngnathus ophidion",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206276": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Syngnathus acus",
+      "sv": [
+        {
+          "name": "större kantnål",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206277": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Syngnathus rostellatus",
+      "sv": [
+        {
+          "name": "mindre kantnål",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206278": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Syngnathus typhle",
+      "sv": [
+        {
+          "name": "tångsnälla",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206279": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Trachinus draco",
+      "sv": [
+        {
+          "name": "fjärsing",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206280": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Trachipterus arcticus",
+      "sv": [
+        {
+          "name": "vågmär",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gymnogaster arcticus",
+          "status": "synonym"
+        },
+        {
+          "name": "Trachipterus arcticus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206281": {
+      "en": [
+        {
+          "name": "Tope",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Galeorhinus galeus",
+      "sv": [
+        {
+          "name": "gråhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus galeus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206282": {
+      "en": [
+        {
+          "name": "Starry Smooth-hound",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Mustelus asterias",
+      "sv": [
+        {
+          "name": "nordlig hundhaj",
+          "preferred": true
+        },
+        {
+          "name": "glatthaj",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206283": {
+      "en": [],
+      "establishmentMeans": "uncertain",
+      "occurrenceStatus": "irregular",
+      "scientific": "Lepidopus caudatus",
+      "sv": [
+        {
+          "name": "strumpebandsfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Trichiurus caudatus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206284": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelidonichthys cuculus",
+      "sv": [
+        {
+          "name": "rödknot",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Trigla cuculus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206285": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Eutrigla gurnardus",
+      "sv": [
+        {
+          "name": "knot",
+          "preferred": true
+        },
+        {
+          "name": "knorrhane",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Chelidonichthys gurnardus",
+          "status": "synonym"
+        },
+        {
+          "name": "Eutrigla gurnardus",
+          "status": "synonym"
+        },
+        {
+          "name": "Trigla gurnardus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206286": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelidonichthys lastoviza",
+      "sv": [
+        {
+          "name": "tvärbandad knot",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Trigla lastoviza",
+          "status": "heterotypicSynonym"
+        },
+        {
+          "name": "Trigloporus lastoviza",
+          "status": "heterotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206287": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Chelidonichthys lucerna",
+      "sv": [
+        {
+          "name": "fenknot",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Chelidonichthys lucernus",
+          "status": "synonym"
+        },
+        {
+          "name": "Trigla lucerna",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206288": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Trigla lyra",
+      "sv": [
+        {
+          "name": "lyrknot",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206289": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Xiphias gladius",
+      "sv": [
+        {
+          "name": "svärdfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206290": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Zeus faber",
+      "sv": [
+        {
+          "name": "sanktpersfisk",
+          "preferred": true
+        },
+        {
+          "name": "Sankt Pers fisk",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206291": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lycenchelys sarsii",
+      "sv": [
+        {
+          "name": "sydlig ålbrosme",
+          "preferred": false
+        },
+        {
+          "name": "slank ålbrosme",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Lycodes sarsii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:206293": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Zoarces viviparus",
+      "sv": [
+        {
+          "name": "tånglake",
+          "preferred": true
+        },
+        {
+          "name": "ålkusa",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius viviparus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232197": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Pomatoschistus norvegicus",
+      "sv": [
+        {
+          "name": "dystubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius minutus norvegicus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232198": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Raja montagui",
+      "sv": [
+        {
+          "name": "fläckrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232199": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Mallotus villosus",
+      "sv": [
+        {
+          "name": "lodda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Clupea villosa",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232200": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Arctozenus risso",
+      "sv": [
+        {
+          "name": "mindre laxtobis",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Paralepis risso",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232201": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Ciliata septentrionalis",
+      "sv": [
+        {
+          "name": "nordlig skärlånga",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Motella septentrionalis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232202": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Macroramphosus scolopax",
+      "sv": [
+        {
+          "name": "snäppfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Balistes scolopax",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232204": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Buenia jeffreysi",
+      "sv": [
+        {
+          "name": "taggsmörbult",
+          "preferred": true
+        },
+        {
+          "name": "Jeffreys smörbult",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Buenia jeffreysii",
+          "status": "synonym"
+        },
+        {
+          "name": "Gobius jeffreysii",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232205": {
+      "en": [],
+      "establishmentMeans": "uncertain",
+      "occurrenceStatus": "present",
+      "scientific": "Hyperoglyphe perciformis",
+      "sv": [
+        {
+          "name": "svartfening",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Coryphaena perciformis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232206": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Sarpa salpa",
+      "sv": [
+        {
+          "name": "salpa",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus salpa",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:232207": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Sparus aurata",
+      "sv": [
+        {
+          "name": "guldsparid",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:233631": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Neogobius melanostomus",
+      "sv": [
+        {
+          "name": "svartmunnad smörbult",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius melanostomus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:234372": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Coregonus maraena",
+      "sv": [
+        {
+          "name": "sik",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo maraena",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:235067": {
+      "en": [
+        {
+          "name": "Oceanic Whitetip Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Carcharhinus longimanus",
+      "sv": [
+        {
+          "name": "årfenhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus longimanus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:235068": {
+      "en": [
+        {
+          "name": "Sailray",
+          "preferred": true
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Rajella lintea",
+      "sv": [
+        {
+          "name": "vitrocka",
+          "preferred": true
+        },
+        {
+          "name": "blaggarnsrocka",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Dipturus linteus",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Raja lintea",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Rajella lintea",
+          "status": "synonym"
+        },
+        {
+          "name": "Raja lintea",
+          "status": "homotypicSynonym"
+        },
+        {
+          "name": "Dipturus linteus",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:235070": {
+      "en": [
+        {
+          "name": "Long-nosed Skate",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Dipturus oxyrinchus",
+      "sv": [
+        {
+          "name": "plogjärnsrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja oxyrinchus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:235071": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Leucoraja fullonica",
+      "sv": [
+        {
+          "name": "näbbrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja fullonica",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:235072": {
+      "en": [
+        {
+          "name": "Cuckoo Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Leucoraja naevus",
+      "sv": [
+        {
+          "name": "blomrocka",
+          "preferred": true
+        },
+        {
+          "name": "parfläckig rocka",
+          "preferred": false
+        },
+        {
+          "name": "fläckrocka",
+          "preferred": false
+        },
+        {
+          "name": "gökrocka",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raja naevus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:249107": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lycodes gracilis",
+      "sv": [
+        {
+          "name": "ålbrosme",
+          "preferred": false
+        },
+        {
+          "name": "ålbrosme",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:249905": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser sturio",
+      "sv": [
+        {
+          "name": "europeisk stör",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:250268": {
+      "en": [
+        {
+          "name": "Bluntnose Sixgill Shark",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hexanchus griseus",
+      "sv": [
+        {
+          "name": "sexbågig kamtandhaj",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Squalus griseus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:256761": {
+      "en": [
+        {
+          "name": "Electric Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Tetronarce nobiliana",
+      "sv": [
+        {
+          "name": "darrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Torpedo nobiliana",
+          "status": "heterotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:256762": {
+      "en": [
+        {
+          "name": "Round Ray",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Rajella fyllae",
+      "sv": [
+        {
+          "name": "rundrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:261433": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "present",
+      "scientific": "Carassius gibelio",
+      "sv": [
+        {
+          "name": "silverruda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus gibelio",
+          "status": "synonym"
+        },
+        {
+          "name": "Carassius auratus gibelio",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:261434": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Lepomis gibbosus",
+      "sv": [
+        {
+          "name": "solabborre",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Perca gibbosa",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:262067": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Osmerus eperlanus",
+      "sv": [
+        {
+          "name": "bracknors",
+          "preferred": false
+        },
+        {
+          "name": "nors",
+          "preferred": true
+        },
+        {
+          "name": "slom",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Osmerus eperlanomarinus",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo eperlanomarinus",
+          "status": "synonym"
+        },
+        {
+          "name": "Salmo eperlanus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:262068": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Echiodon drummondii",
+      "sv": [
+        {
+          "name": "nordfierasfer",
+          "preferred": true
+        },
+        {
+          "name": "tandfierasfer",
+          "preferred": false
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:262069": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Atherina presbyter",
+      "sv": [
+        {
+          "name": "prästfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:262070": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Diplodus sargus",
+      "sv": [
+        {
+          "name": "vitblecka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Sparus sargus",
+          "status": "synonym"
+        },
+        {
+          "name": "Diplodus sargus sargus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:262071": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Lebetus guilleti",
+      "sv": [
+        {
+          "name": "dvärgstubb",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Gobius scorpioides guilleti",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:267040": {
+      "en": [
+        {
+          "name": "Starry sturgeon",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Acipenser stellatus",
+      "sv": [
+        {
+          "name": "stjärnstör",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:267071": {
+      "en": [
+        {
+          "name": "Short-snouted seahorse",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hippocampus hippocampus",
+      "sv": [
+        {
+          "name": "kortnosad sjöhäst",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Syngnathus hippocampus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:267072": {
+      "en": [
+        {
+          "name": "Arctic flounder",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Liopsetta glacialis",
+      "sv": [],
+      "synonyms": [
+        {
+          "name": "Pleuronectes glacialis",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6000083": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Coregonus albula",
+      "sv": [
+        {
+          "name": "siklöja",
+          "preferred": true
+        },
+        {
+          "name": "löja",
+          "preferred": false
+        },
+        {
+          "name": "vimma",
+          "preferred": false
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo albula",
+          "status": "synonym"
+        },
+        {
+          "name": "Coregonus albula s.lat.",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6000184": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Coregonus peled",
+      "sv": [
+        {
+          "name": "peledsik",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Salmo peled",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6004146": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Carassius auratus",
+      "sv": [
+        {
+          "name": "guldfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Cyprinus auratus",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6004616": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Callionymus reticulatus",
+      "sv": [
+        {
+          "name": "nätmönstrad sjökock",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6004834": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Ameiurus melas",
+      "sv": [
+        {
+          "name": "svart dvärgmal",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Silurus melas",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6039901": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Platichthys solemdali",
+      "sv": [
+        {
+          "name": "skrubbskädda",
+          "preferred": false
+        },
+        {
+          "name": "östersjöskrubbskädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Platichthys solemdali",
+          "status": "synonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6039902": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Platichthys flesus",
+      "sv": [
+        {
+          "name": "skrubbskädda",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Platichthys flesus s.str.",
+          "status": "synonym"
+        },
+        {
+          "name": "Pleuronectes flesus",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6046610": {
+      "en": [
+        {
+          "name": "Flapper Skate",
+          "preferred": true
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Dipturus intermedius",
+      "sv": [
+        {
+          "name": "storrocka",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Raia intermedia",
+          "status": "homotypicSynonym"
+        }
+      ]
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6052560": {
+      "en": [],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Hippocampus guttulatus",
+      "sv": [
+        {
+          "name": "långnosad sjöhäst",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6330588": {
+      "en": [],
+      "establishmentMeans": "introduced",
+      "occurrenceStatus": "irregular",
+      "scientific": "Misgurnus nikolskyi",
+      "sv": [],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6332608": {
+      "en": [
+        {
+          "name": "mahi-mahi",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "irregular",
+      "scientific": "Coryphaena hippurus",
+      "sv": [
+        {
+          "name": "guldmakrill",
+          "preferred": true
+        }
+      ],
+      "synonyms": []
+    },
+    "urn:lsid:dyntaxa.se:Taxon:6332832": {
+      "en": [
+        {
+          "name": "shanny",
+          "preferred": false
+        }
+      ],
+      "establishmentMeans": "native",
+      "occurrenceStatus": "present",
+      "scientific": "Lipophrys pholis",
+      "sv": [
+        {
+          "name": "skyggfisk",
+          "preferred": true
+        }
+      ],
+      "synonyms": [
+        {
+          "name": "Blennius pholis",
+          "status": "homotypicSynonym"
+        }
+      ]
+    }
+  },
+  "supplementSha256": "895e797b83497422643469e1fcea71fd9c2a4405bf10e5ff94895723c4c8cedd",
+  "version": "fish-se-v1"
+}
