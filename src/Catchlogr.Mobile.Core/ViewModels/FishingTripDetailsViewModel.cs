@@ -266,22 +266,30 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private static Task WaitForTapsAsync(AccountActivation? owner, int trip, CancellationToken ct) =>
         owner?.Taps.Pending(trip).WaitAsync(ct) ?? Task.CompletedTask;
 
+    private async Task<FishingTripLocalEntity?> ReadForResolutionAsync(int id, AccountActivation? owner, CancellationToken ct)
+    {
+        await WaitForTapsAsync(owner, id, ct);
+        if (id != _tripLocalId || _refresh?.IsCurrent(owner) == false) return null;
+        return await _tripRepo.GetByIdAsync(id, ct);
+    }
+
     private async Task ResolveAsync(bool active, DateTime? end, CancellationToken ct)
     {
         if (IsBusy) return;
+        var id = _tripLocalId;
+        var owner = _refresh?.Owner;
+        var closing = active ? null : owner?.Taps;
+        if (closing?.TryStopInput(id) == false) return;
         IsBusy = true;
         try
         {
-            var id = _tripLocalId;
-            var owner = _refresh?.Owner;
-            await WaitForTapsAsync(owner, id, ct);
-            if (id != _tripLocalId || _refresh?.IsCurrent(owner) == false) return;
-            var trip = await _tripRepo.GetByIdAsync(id, ct);
+            var trip = await ReadForResolutionAsync(id, owner, ct);
             if (trip is not { NeedsResolution: true }) return;
             var wasActive = trip.IsActive == true;
             trip.EndTime = end;
             trip.IsActive = active;
             await _tripRepo.UpdateAsync(trip, ct);
+            closing = null; // A later reload or navigation failure must not reopen input.
             await LoadAsync(ct);
             if (wasActive && !active)
                 await ReturnToTripsAsync();
@@ -292,6 +300,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
         finally
         {
+            closing?.ResumeInput(id);
             IsBusy = false;
         }
     }

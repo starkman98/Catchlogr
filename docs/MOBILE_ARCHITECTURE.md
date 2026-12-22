@@ -191,7 +191,9 @@ scrollable list shows the total for each prepared species, including zero.
 last remaining quick addition for that species. The Quick count excludes
 detailed catches. Minus becomes available as soon as an addition is queued
 for that species. Each account activation keeps a per-trip queue across page
-changes. History, reopening and ending a trip wait for pending writes. Leaving
+changes. History, reopening and ending a trip wait for pending writes. Both
+end actions pause new tally input immediately. If the end is cancelled or
+rejected before saving, the active trip accepts input again. Leaving
 a page cancels its count refresh. Closing the account cancels outstanding
 writes. Only committed changes survive process death. When a tap is saved but
 the counts fail to load, **Refresh** repeats only the read.

@@ -157,6 +157,68 @@ public sealed class DashboardTests : IAsyncDisposable
         (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(2);
     }
 
+    /// <summary>End fences new input immediately while preserving the previous tap through cancellation or commit.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Tally_EndBlocksNewInputWhileDraining(bool cancel)
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        var row = panel.Rows.Single();
+        var accepted = panel.PlusCommand.ExecuteAsync(row);
+        var end = cancel ? details.EndTripCommand : details.EndUnknownCommand;
+        var closing = end.ExecuteAsync(null);
+        var editing = panel.CanEdit;
+        var latePlus = panel.PlusCommand.ExecuteAsync(row);
+        var lateMinus = panel.MinusCommand.ExecuteAsync(row);
+        var ignored = latePlus.IsCompletedSuccessfully && lateMinus.IsCompletedSuccessfully;
+        if (cancel)
+        {
+            end.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => closing);
+        }
+        release.SetResult();
+        await Task.WhenAll(accepted, latePlus, lateMinus);
+        if (!cancel) await closing;
+        editing.Should().BeFalse();
+        ignored.Should().BeTrue();
+        panel.CanEdit.Should().Be(cancel);
+        if (cancel)
+        {
+            await panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
+            await end.ExecuteAsync(null);
+        }
+        panel.CanEdit.Should().BeFalse();
+        var saved = (await new TallyStore(_db).PendingAsync(_ct)).Single();
+        QuickTap.Read(saved.TapHistory).Should().HaveCount(cancel ? 2 : 1).And.OnlyContain(t => t.CaughtAt != null);
+        await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "");
+    }
+
+    /// <summary>A rejected known end restores counting and allows retry with an unknown end.</summary>
+    [Fact]
+    public async Task Tally_EndValidationFailureRestoresInput()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        await _fish.AddAsync(new() { FishingTripLocalId = trip, Species = "Pike", CaughtAt = DateTime.UtcNow.AddHours(1) }, _ct);
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        var first = panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
+        var closing = details.EndTripCommand.ExecuteAsync(null);
+        release.SetResult();
+        await Task.WhenAll(first, closing);
+        await _ui.Received().DisplayAlertAsync("Trip", "Trip times must include all catches.", "OK");
+        panel.CanEdit.Should().BeTrue();
+        details.CatchesCount.Should().Be(2);
+        await panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
+        await details.EndUnknownCommand.ExecuteAsync(null);
+        panel.CanEdit.Should().BeFalse();
+        details.CatchesCount.Should().Be(3);
+    }
+
     /// <summary>System back, History and another details instance share the activation's writes.</summary>
     [Fact]
     public async Task Tally_ReopenWaitsForOriginalBurstBeforeEnding()
@@ -238,17 +300,19 @@ public sealed class DashboardTests : IAsyncDisposable
         release.SetResult();
         var details = Details(trip, store: store);
         await details.OnPageAppearingAsync(_ct);
-        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        store.ListAsync(trip, Arg.Any<CancellationToken>()).Returns(async call =>
+        var reading = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = new TaskCompletionSource<List<TallyLocalEntity>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.ListAsync(trip, Arg.Any<CancellationToken>()).Returns(call =>
         {
-            reading.SetResult();
-            await Task.Delay(TimeSpan.FromSeconds(2), call.Arg<CancellationToken>());
-            throw new IOException("Refresh was not cancelled.");
+            reading.SetResult(call.Arg<CancellationToken>());
+            return result.Task;
         });
         var panel = details.Tallies!;
         var tap = panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
-        await reading.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        var refresh = await reading.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         details.OnPageDisappearing();
+        refresh.IsCancellationRequested.Should().BeTrue();
+        result.SetCanceled(refresh);
         await tap;
         (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(1);
         await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "", "");

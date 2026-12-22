@@ -63,10 +63,9 @@ public sealed partial class TallyPanel : BaseViewModel
         if (!Current(trip.Id, _choices.Scope) || trip.IsActive != true) Clear();
         _trip = trip.Id;
         _scope = _choices.Scope;
-        _queue = queue;
+        ObserveInput(queue, trip.IsActive == true);
         _view ??= new();
         _reload = reload;
-        CanEdit = trip.IsActive == true;
         if (!Rows.Select(Identity).SequenceEqual(rows.Select(Identity)))
         {
             Rows = rows;
@@ -78,6 +77,21 @@ public sealed partial class TallyPanel : BaseViewModel
             if (_queue?.Pending(_trip).IsCompleted == true) current.AdditionPending = false;
             current.Total = next.Total;
         }
+    }
+
+    private void ObserveInput(TapQueue? queue, bool active)
+    {
+        CanEdit = active && queue?.AcceptsInput(_trip) != false;
+        if (!active) queue = null;
+        if (_queue == queue) return;
+        if (_queue is not null) _queue.InputChanged -= UpdateInput;
+        _queue = queue;
+        if (_queue is not null) _queue.InputChanged += UpdateInput;
+    }
+
+    private void UpdateInput(int trip)
+    {
+        if (trip == _trip) CanEdit = _queue?.AcceptsInput(trip) == true;
     }
 
     private static (string?, Guid?, string) Identity(TallyRow row) => (row.SpeciesId, row.CustomSpeciesId, row.Label);
@@ -120,7 +134,7 @@ public sealed partial class TallyPanel : BaseViewModel
 
     private async Task RefreshCountsAsync(bool saved)
     {
-        if (!Editable) return;
+        if (_scope != _choices.Scope) return;
         if (_view is null || _reload is null) return;
         var ct = _view.Token;
         var read = _reload;
@@ -162,11 +176,11 @@ public sealed partial class TallyPanel : BaseViewModel
         _view?.Cancel();
         _view?.Dispose();
         _view = null;
-        _queue = null;
+        ObserveInput(null, false);
         _scope = null;
         _reload = null;
         Rows = [];
-        CanEdit = Picking = false;
+        Picking = false;
         Picker.Load(null);
     }
 
