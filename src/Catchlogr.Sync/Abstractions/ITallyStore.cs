@@ -12,6 +12,9 @@ public interface ITallyStore
     /// <summary>Change membership only in the originating activation.</summary>
     Task SetAsync(object scope, TallyKey key, bool present, CancellationToken ct);
 
+    /// <summary>Record one tap. A null instant requests undo at the head of the queue.</summary>
+    Task TapAsync(object scope, TallyKey key, PendingTap command, CancellationToken ct);
+
     /// <summary>Read pending revisions including removals.</summary>
     Task<List<TallyLocalEntity>> PendingAsync(CancellationToken ct);
 

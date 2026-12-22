@@ -134,7 +134,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     public bool IsConditionsCardAvailable => IsWeatherAvailable || IsMoonPhaseAvailable;
 
     /// <summary>Number of catches connected to the selected trip.</summary>
-    public int CatchesCount => Catches.Count;
+    public int CatchesCount => Catches.Count + (Tallies?.Rows.Sum(row => row.Quick) ?? 0);
 
     /// <summary>
     /// Set by Shell navigation when opening the trip details page.
@@ -261,13 +261,22 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     [RelayCommand]
     private Task KeepActiveAsync() => ResolveAsync(true, null);
 
+    private async Task<bool> FinishTapsAsync(int trip)
+    {
+        var owner = _refresh?.Owner;
+        if (Tallies is not null) await Tallies.PendingTaps;
+        return trip == _tripLocalId && _refresh?.IsCurrent(owner) != false;
+    }
+
     private async Task ResolveAsync(bool active, DateTime? end)
     {
         if (IsBusy) return;
         IsBusy = true;
         try
         {
-            var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
+            var id = _tripLocalId;
+            if (!await FinishTapsAsync(id)) return;
+            var trip = await _tripRepo.GetByIdAsync(id);
             if (trip is not { NeedsResolution: true }) return;
             var wasActive = trip.IsActive == true;
             trip.EndTime = end;

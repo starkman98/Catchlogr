@@ -1,4 +1,5 @@
 using Catchlogr.Domain.Entities;
+using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Infrastructure.Persistence;
 using Catchlogr.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +69,7 @@ public sealed class SpeciesSyncTests
             .AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
         await store.SetAsync(db.Connection, new(trip, Pike, null), true, _ct);
         var key = (await store.PendingAsync(_ct)).Single().ClientCreateId;
+        var taps = await CountAndUndoAsync(store, db, trip);
         await sync.SyncAsync(_ct);
         _dropped.Should().BeTrue();
         (await store.PendingAsync(_ct)).Should().ContainSingle();
@@ -76,16 +78,49 @@ public sealed class SpeciesSyncTests
         _offline = false;
         await sync.SyncAsync(_ct);
         (await store.PendingAsync(_ct)).Should().BeEmpty();
-        (await api.ListAsync(_ct)).Single().Id.Should().Be(key!.Value);
+        var remote = (await api.ListAsync(_ct)).Single();
+        remote.Id.Should().Be(key!.Value);
+        remote.Taps.Should().Equal(taps);
+        await VerifyFreshDownloadAsync(factory, taps);
+        for (var i = 0; i < 9; i++)
+            await store.TapAsync(db.Connection, new(trip, Pike, null), new(Guid.NewGuid(), null), _ct);
         await store.SetAsync(db.Connection, new(trip, Pike, null), false, _ct);
         await sync.SyncAsync(_ct);
         (await api.ListAsync(_ct)).Single().Removed.Should().BeTrue();
         await RecreateAfterPartialDownloadAsync(factory);
         var saved = (await api.ListAsync(_ct)).Single();
         saved.Id.Should().Be(key.Value);
-        saved.Revision.Should().Be(3);
+        saved.Revision.Should().Be(23);
+        saved.Taps.Should().HaveCount(20);
         saved.Removed.Should().BeFalse();
         (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().BeEmpty();
+    }
+
+    private async Task<QuickTap[]> CountAndUndoAsync(ITallyStore store, ILocalDatabase db, int trip)
+    {
+        var key = new Sync.Entities.TallyKey(trip, Pike, null);
+        var now = DateTime.UtcNow;
+        var taps = Enumerable.Range(0, 10).Select(i => new QuickTap(Guid.NewGuid(), now.AddTicks(-i))).ToList();
+        foreach (var tap in taps)
+            await store.TapAsync(db.Connection, key, new(tap.Id, tap.CaughtAt), _ct);
+        var undo = new QuickTap(Guid.NewGuid(), null, taps[^1].Id);
+        await store.TapAsync(db.Connection, key, new(undo.Id, null), _ct);
+        await store.TapAsync(db.Connection, key, new(undo.Id, null), _ct);
+        await store.TapAsync(db.Connection, key, new(taps[^1].Id, taps[^1].CaughtAt), _ct);
+        await Assert.ThrowsAsync<TripValidationException>(() => store.SetAsync(db.Connection, key, false, _ct));
+        return [.. taps, undo];
+    }
+
+    private async Task VerifyFreshDownloadAsync(CatchlogrApiFactory factory, QuickTap[] taps)
+    {
+        await using var fresh = CreateSession(factory, new());
+        var services = fresh.Services;
+        await LoginAsync(services);
+        await services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        var trip = (await services.GetRequiredService<IFishingTripLocalRepository>().GetAllAsync(_ct)).Single();
+        trip.CatchCount.Should().Be(9);
+        var store = services.GetRequiredService<ITallyStore>();
+        QuickTap.Read((await store.ListAsync(trip.Id, _ct)).Single().TapHistory).Should().Equal(taps);
     }
 
     private async Task RecreateAfterPartialDownloadAsync(CatchlogrApiFactory factory)

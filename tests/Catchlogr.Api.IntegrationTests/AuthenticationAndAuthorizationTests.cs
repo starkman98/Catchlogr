@@ -50,6 +50,14 @@ public sealed class AuthenticationAndAuthorizationTests
         using var list = await SendAuthorizedAsync(client, HttpMethod.Get, path, owner.AccessToken);
         var rows = await list.Content.ReadFromJsonAsync<System.Text.Json.JsonElement[]>(ct);
         rows.Should().ContainSingle().Which.GetProperty("removed").GetBoolean().Should().BeTrue();
+        var tap = new { id = Guid.NewGuid(), caughtAt = DateTime.UtcNow };
+        var counted = new { id, tripId = trip.Id, customSpeciesId = custom.Id, revision = 4, removed = false, taps = new[] { tap } };
+        (await Put(other.AccessToken, counted)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Put(owner.AccessToken, counted)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Put(owner.AccessToken, counted)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Put(owner.AccessToken, counted with { revision = 5, removed = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Put(owner.AccessToken, create with { revision = 5, removed = true })).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Put(owner.AccessToken, counted with { revision = 5, taps = [tap, tap] })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var denied = await SendAuthorizedAsync(client, HttpMethod.Get, path, other.AccessToken);
         (await denied.Content.ReadAsStringAsync(ct)).Should().Be("[]");
     }

@@ -185,7 +185,12 @@ Clearing a known end keeps the outing closed.
 On an active trip, **Add tally** beside **Add Catch** opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.
-**Remove** hides that membership. Preparing the same species again restores
+**+** records one quick fish at the instant of the tap. **−** undoes the
+last remaining quick addition for that species. The Quick count excludes
+detailed catches. The panel queues writes in tap order and refreshes totals
+from SQLite after the burst. Only committed changes survive process death.
+At zero quick fish the tally stays visible and **Remove** becomes available.
+It hides the membership. Preparing the same species again restores
 its current count. Ended trips show the saved tallies read-only. See
 [species tallies](SYNC_STRATEGY.md#species-tallies) for identity and counting.
 

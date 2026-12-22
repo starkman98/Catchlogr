@@ -35,7 +35,7 @@ flowchart TD
     Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Private["Replay pending private names and merge the account list"]
     Private -.-> Pending
-    Private --> Tallies["Upload eligible tally revisions and merge the account snapshot"]
+    Private --> Tallies["Upload tally revisions with taps and merge the account snapshot"]
     Tallies -.-> Pending
     Tallies --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
@@ -169,16 +169,28 @@ and count toward logout preparation.
 Upgrade the API and PostgreSQL before Mobile. Both databases add an empty
 membership table. No catch creates a membership implicitly. Each trip can
 have one row per accepted catalogue ID or account-owned private GUID. Aliases
-resolve in the picker. Each displayed total counts live details with that exact
-identity. Trip totals include every live detail once, including untallied and
-unresolved fish. There are no quick fish yet. Removal and recreation change
-only the membership. Downgrading the server drops memberships and retains
-the independent catches and photos.
+resolve in the picker. Each species total counts remaining quick fish plus
+live details with that exact identity. Trip totals include every remaining
+quick fish and every live detail once, including untallied and unresolved fish.
+Removal requires zero quick fish. It leaves detailed catches and photos intact.
 
-SQLite persists the tally GUID and a positive revision before upload. A change
-of presence increments the revision. PUT sends the GUID, parent trip GUID,
-one species identity, revision and `removed` flag. The API checks ownership and
-accepts a delayed upload after the trip ends. Inserting a membership returns
+SQLite persists the tally GUID and a positive revision before upload. A
+membership change or successful tap advances the revision. PUT sends the GUID,
+parent trip GUID, one species identity, revision, `removed` flag and ordered
+`taps` array. Each operation has a GUID unique within the tally. An addition
+carries an exact UTC `caughtAt` captured before queuing. A correction carries
+`undoOf` pointing to the newest remaining addition by array position, even
+when times match or run backwards. The API validates the entire sequence and
+requires the saved history as an unchanged prefix. A single upload can include
+several offline operations. The snapshot grows with the number of taps.
+
+Both stores keep the history as nullable JSON text to preserve device ticks.
+Existing memberships start with no operations. An omitted or null array means
+empty and cannot overwrite saved taps. Downgrading drops quick history.
+SQLite remembers surplus minus IDs locally so replay cannot consume a later
+fish. These commands produce no revision or upload.
+
+The API checks ownership and accepts a delayed upload after the trip ends. Inserting a membership returns
 201 with its location. Exact replays and newer revisions return 200 with the
 saved representation. Conflicting or older revisions return 409. Both stores
 retain the removed row, so a delayed
@@ -189,7 +201,9 @@ private dependency. GET returns all the account's rows including removals,
 without a cursor. An acknowledgement or matching download clears only the
 matching dirty revision. If a trip arrived without its memberships and the
 angler prepared the same species, SQLite adopts the existing GUID. A different
-desired state stays pending above both revisions. A missing parent resets the
+desired state stays pending above both revisions. Pending local taps follow
+the downloaded operations in that case. Any remaining quick fish keep the
+membership visible. A missing parent resets the
 trip cursor for replay. An incomplete tally refresh schedules recovery and
 keeps a warning visible until the dependent refresh completes. Pending tally
 edits also participate in logout preparation.
@@ -220,7 +234,8 @@ neither value retains the previous activity flag. Clearing a known end keeps
 the trip inactive. Known ends must follow the start at PostgreSQL microsecond
 precision. The API and local store allow at most two minutes of clock skew
 ahead of the current UTC time for actual ends. Changed bounds must include
-existing catches. Both boundary microseconds are inclusive in SQLite, sync and
+existing detailed catches. The chronology checks do not constrain tally tap
+instants. Both boundary microseconds are inclusive in SQLite, sync and
 the API. A downloaded trip or catch timestamp matching the stored instant
 truncated to microseconds retains its original device ticks. Changes to a
 different microsecond replace the local value. SQLite rechecks the live parent and catch time in the

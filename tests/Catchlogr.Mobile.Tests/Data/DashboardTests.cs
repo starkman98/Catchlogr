@@ -6,6 +6,8 @@ using Catchlogr.Mobile.Core.Services.Navigation;
 using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Mobile.Core.ViewModels;
 using Catchlogr.Sync.Abstractions;
+using Catchlogr.Sync.Entities;
+using Catchlogr.Contracts.CatchDTOs;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -34,10 +36,11 @@ public sealed class DashboardTests : IAsyncDisposable
         _fish = new(_db);
     }
 
-    private FishingTripDetailsViewModel Details(int trip)
+    private FishingTripDetailsViewModel Details(int trip, TimeProvider? clock = null)
     {
         var choices = new CustomSpeciesStore(_db);
-        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>());
+        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>())
+            { Clock = clock ?? TimeProvider.System };
         return new(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
     }
@@ -72,6 +75,132 @@ public sealed class DashboardTests : IAsyncDisposable
         warning[0].Should().Be(LogLevel.Warning);
         warning[2]!.ToString().Should().Be($"Tally {operation} failed (IOException).");
         warning[3].Should().BeNull();
+    }
+
+    /// <summary>A redundant minus cannot consume a later fish when the same command is retried.</summary>
+    [Fact]
+    public async Task Tally_EmptyUndoStaysEmptyOnReplay()
+    {
+        var account = Guid.NewGuid();
+        await _db.ActivateAsync(account, _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206199", null);
+        var store = new TallyStore(_db);
+        await store.SetAsync(_db.Connection, key, true, _ct);
+        var undo = new PendingTap(Guid.NewGuid(), null);
+        await store.TapAsync(_db.Connection, key, undo, _ct);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        await store.TapAsync(_db.Connection, key, new(Guid.NewGuid(), DateTime.UtcNow), _ct);
+        await store.TapAsync(_db.Connection, key, undo, _ct);
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(1);
+    }
+
+    /// <summary>A delayed save cannot shift capture time or let trip closure overtake a burst.</summary>
+    [Fact]
+    public async Task Tally_CloseWaitsForQueuedWrites()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        var choices = new CustomSpeciesStore(_db);
+        var real = new TallyStore(_db);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206199", null);
+        await real.SetAsync(_db.Connection, key, true, _ct);
+        var store = Substitute.For<ITallyStore>();
+        store.ListAsync(trip, Arg.Any<CancellationToken>()).Returns(_ => real.ListAsync(trip, _ct));
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.TapAsync(_db.Connection, key, Arg.Any<PendingTap>(), Arg.Any<CancellationToken>()).Returns(async call =>
+        {
+            await release.Task;
+            await real.TapAsync(_db.Connection, key, call.Arg<PendingTap>(), _ct);
+        });
+        var clock = Substitute.For<TimeProvider>();
+        var now = DateTimeOffset.UtcNow;
+        clock.GetUtcNow().Returns(now);
+        var panel = new TallyPanel(store, choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>()) { Clock = clock };
+        var details = new FishingTripDetailsViewModel(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
+            Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
+        await details.OnPageAppearingAsync(_ct);
+        var row = panel.Rows.Single();
+        var taps = Task.WhenAll(panel.PlusCommand.ExecuteAsync(row), panel.PlusCommand.ExecuteAsync(row));
+        clock.GetUtcNow().Returns(now.AddHours(1));
+        var end = details.EndUnknownCommand.ExecuteAsync(null);
+        end.IsCompleted.Should().BeFalse();
+        release.SetResult();
+        await Task.WhenAll(taps, end);
+        var saved = (await real.PendingAsync(_ct)).Single();
+        QuickTap.Read(saved.TapHistory).Select(t => t.CaughtAt).Should().Equal(now.UtcDateTime, now.UtcDateTime);
+        panel.CanEdit.Should().BeFalse();
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(2);
+    }
+
+    /// <summary>A delayed membership snapshot contributes its own fish exactly once before local taps.</summary>
+    [Fact]
+    public async Task Tally_AdoptRemoteWithoutLosingLocalTaps()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        var parent = Guid.NewGuid();
+        await _db.Connection.ExecuteAsync("UPDATE FishingTripLocalEntity SET ServerId = ?", parent.ToString());
+        var store = new TallyStore(_db);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206199", null);
+        await store.SetAsync(_db.Connection, key, true, _ct);
+        var local = new PendingTap(Guid.NewGuid(), DateTime.UtcNow);
+        await store.TapAsync(_db.Connection, key, local, _ct);
+        var earlier = new QuickTap(Guid.NewGuid(), DateTime.UtcNow);
+        var remote = new TallyDto(Guid.NewGuid(), parent, key.SpeciesId, null, 2, false, [earlier]);
+        await store.MergeAsync([remote], _ct);
+        await store.MergeAsync([remote], _ct);
+        var merged = (await store.PendingAsync(_ct)).Single().ToRequest(parent);
+        merged.Id.Should().Be(remote.Id);
+        merged.Revision.Should().Be(3);
+        merged.Taps!.Select(t => t.Id).Should().Equal(earlier.Id, local.Id);
+    }
+
+    /// <summary>Queued taps retain their own instants, independent of clock order and existing details.</summary>
+    [Fact]
+    public async Task Tally_BurstSurvivesUpgradeUndoAndOfflineRestart()
+    {
+        var account = Guid.NewGuid();
+        await _db.ActivateAsync(account, _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        var photo = await SeedDetailsAsync(trip);
+        var clock = Substitute.For<TimeProvider>();
+        var details = Details(trip, clock);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        await PrepareAsync(panel, "gös");
+        await PrepareAsync(panel, "gös", true);
+        await _db.Connection.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN TapHistory");
+        await _db.Connection.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN EmptyUndoIds");
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        await details.OnPageAppearingAsync(_ct);
+        var fish = panel.Rows.Single(r => r.SpeciesId != null);
+        var other = panel.Rows.Single(r => r.CustomSpeciesId != null);
+        var now = DateTimeOffset.UtcNow;
+        clock.GetUtcNow().Returns(now, now, now, now.AddMinutes(-1));
+        await Task.WhenAll(panel.PlusCommand.ExecuteAsync(fish), panel.PlusCommand.ExecuteAsync(other),
+            panel.PlusCommand.ExecuteAsync(fish), panel.PlusCommand.ExecuteAsync(fish), panel.MinusCommand.ExecuteAsync(fish));
+        fish.Total.Should().Be(4);
+        other.Total.Should().Be(1);
+        details.CatchesCount.Should().Be(7);
+        await panel.RemoveCommand.ExecuteAsync(fish);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        var store = new TallyStore(_db);
+        var row = (await store.PendingAsync(_ct)).Single(t => t.SpeciesId != null);
+        var taps = row.ToRequest(Guid.NewGuid()).Taps!;
+        taps.Select(t => t.CaughtAt).Should().Equal(now.UtcDateTime, now.UtcDateTime, now.AddMinutes(-1).UtcDateTime, null);
+        taps[3].UndoOf.Should().Be(taps[2].Id);
+        taps.Select(t => t.Id).Should().OnlyHaveUniqueItems();
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(7);
+        await details.OnPageAppearingAsync(_ct);
+        fish = panel.Rows.Single(r => r.SpeciesId != null);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => panel.MinusCommand.ExecuteAsync(fish)));
+        fish.Total.Should().Be(2);
+        details.CatchesCount.Should().Be(5);
+        (await _fish.GetByIdAsync(photo.Id, _ct)).Should().BeEquivalentTo(photo);
     }
 
     /// <summary>Upgrade without inferring membership, then count exact identities across restart and recreation.</summary>

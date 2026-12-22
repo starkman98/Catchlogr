@@ -41,7 +41,20 @@ public sealed class TallyLocalEntity : ILocalSyncRow
     [Indexed("UX_TallyPrivate", 2, Unique = true)]
     public Guid? CustomSpeciesId { get; set; }
 
+    /// <summary>Ordered quick operations, retained across removal and recreation.</summary>
+    public string? TapHistory { get; set; }
+
+    /// <summary>Local receipts for surplus minus commands that never changed the server state.</summary>
+    public string? EmptyUndoIds { get; set; }
+
+    /// <summary>Compare round-tripped operations by value, including their order.</summary>
+    public bool Matches(TallyDto remote)
+    {
+        var local = ToRequest(remote.TripId);
+        return local with { Taps = remote.Taps } == remote && local.Taps.AsSpan().SequenceEqual(remote.Taps);
+    }
+
     /// <summary>The persisted GUID doubles as the remote primary key.</summary>
     public TallyDto ToRequest(Guid parent) =>
-        new(ClientCreateId!.Value, parent, SpeciesId, CustomSpeciesId, LocalRevision!.Value, IsDeleted);
+        new(ClientCreateId!.Value, parent, SpeciesId, CustomSpeciesId, LocalRevision!.Value, IsDeleted, QuickTap.Read(TapHistory));
 }

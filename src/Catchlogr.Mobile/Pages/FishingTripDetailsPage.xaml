@@ -71,14 +71,25 @@
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tallies.Rows}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TallyRow">
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="4">
                                         <Label Text="{Binding Label}" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Text="{Binding Total, StringFormat='Total {0}'}"
                                                FontAttributes="Bold" VerticalOptions="Center" />
-                                        <Button Grid.Column="2" Text="Remove"
-                                                IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}"
-                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
-                                                CommandParameter="{Binding .}" />
+                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8"
+                                              IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
+                                            <Button Text="Remove" IsEnabled="{Binding CanRemove}"
+                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Label Grid.Column="1" Text="{Binding Quick, StringFormat='Quick {0}'}" VerticalOptions="Center" />
+                                            <Button Grid.Column="2" Text="−" FontSize="24" WidthRequest="56" HeightRequest="52"
+                                                    IsEnabled="{Binding CanUndo}" SemanticProperties.Hint="Undo latest quick fish"
+                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.MinusCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                            <Button Grid.Column="3" Text="+" FontSize="24" WidthRequest="56" HeightRequest="52"
+                                                    SemanticProperties.Hint="Count one quick fish"
+                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.PlusCommand}"
+                                                    CommandParameter="{Binding .}" />
+                                        </Grid>
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>

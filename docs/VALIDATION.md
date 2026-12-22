@@ -164,7 +164,10 @@ dual identities and tests private create replay with two dependent catches
 and a tally. The tally upgrade leaves old trips without memberships, enforces
 one row per trip and identity, and preserves photos through removal. The
 authenticated tests cover a lost PUT reply and recreation when a fresh
-installation received the trip before its memberships.
+installation received the trip before its memberships. The next migration
+preserves existing removed memberships with empty history. Authenticated tests
+replay ten exact additions and one undo after a lost response, check a fresh
+download including device ticks and remove only after undoing the rest.
 It exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
@@ -612,6 +615,15 @@ Reconnect and check both memberships, authenticated photo bytes and History.
 Check the catalogue gös row for one and its private namesake for zero on the
 live screen before restarting again. The journey saves captures after
 removal, offline restart, reconnect and return to History.
+
+Run `python3 tests/e2e/run.py --scenario tally-taps` on an isolated emulator
+with its clock within two seconds of the host. Resume an empty active trip,
+stop the API, prepare gös, tap **+** ten times and **−** once. Expect Quick,
+Total and Catches to agree at each step. Restart offline with nine, reconnect
+and verify the ten UTC timestamps against the tap windows, the undo target,
+no detailed catches and nine in History. Capture ten, restart, reconnect
+and History. Portable tests separately inject delayed writes and equal or
+reversed clocks, including two species, existing details and a pending photo.
 
 Run each dashboard journey separately on the isolated emulator.
 

@@ -1,3 +1,5 @@
+using Catchlogr.Application.Services;
+using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using SQLite;
@@ -37,6 +39,9 @@ public class FishingTripLocalRepository : ICatchTripRepository
         var counts = await connection.QueryAsync<TripTotal>(
             "SELECT FishingTripLocalId AS Id, COUNT(*) AS Total FROM CatchLocalEntity WHERE IsDeleted = 0 GROUP BY FishingTripLocalId");
         var byTrip = counts.ToDictionary(x => x.Id, x => x.Total);
+        var tallies = await connection.Table<TallyLocalEntity>().Where(t => !t.IsDeleted).ToListAsync();
+        foreach (var tally in tallies)
+            byTrip[tally.TripId] = byTrip.GetValueOrDefault(tally.TripId) + QuickFish.Remaining(QuickTap.Read(tally.TapHistory)).Count;
         foreach (var row in rows)
         {
             Remember(row);

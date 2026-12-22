@@ -4,11 +4,12 @@ set -euo pipefail
 export ConnectionStrings__DefaultConnection='Host=localhost;Database=unused'
 ef=(dotnet ef migrations script --project src/Catchlogr.Infrastructure --startup-project src/Catchlogr.Api)
 base=20261222001429_AddClientCreateIds
+tallies=20261222051508_SpeciesTallies
 tmp=$(mktemp -d)
 container=
 cleanup() {
   if [[ -n "$container" ]]; then docker stop "$container" >/dev/null || true; fi
-  rm -f "$tmp/base.sql" "$tmp/upgrade.sql"
+  rm -f "$tmp/taps.sql" "$tmp/base.sql" "$tmp/upgrade.sql"
   rmdir "$tmp/socket" "$tmp"
 }
 trap cleanup EXIT
@@ -16,7 +17,8 @@ mkdir "$tmp/socket"
 container=$(docker run --rm -d --network none --mount "type=bind,src=$tmp/socket,dst=/var/run/postgresql" \
   -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
 "${ef[@]}" 0 "$base" -o "$tmp/base.sql"
-"${ef[@]}" "$base" --no-build -o "$tmp/upgrade.sql"
+"${ef[@]}" "$tallies" --no-build -o "$tmp/taps.sql"
+"${ef[@]}" "$base" "$tallies" --no-build -o "$tmp/upgrade.sql"
 query() { docker exec -i "$container" psql -q -U postgres -v ON_ERROR_STOP=1; }
 # Wait for the final server, not the temporary initialization postmaster.
 for attempt in {1..60}; do
@@ -101,9 +103,11 @@ BEGIN
  VALUES (gen_random_uuid(),gen_random_uuid(),'Other owner',now(),now(),now(),true);
 END $$;
 SQL
+query < "$tmp/taps.sql"
 query <<'SQL'
 DO $$
 BEGIN
+ ASSERT (SELECT count(*) FROM "Tallies" WHERE "TapHistory" IS NULL AND "Revision"=2 AND "Removed") = 3;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive") = 2;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE NOT "IsActive" AND "EndTime" IS NULL) = 1;
  ASSERT (SELECT count(*) FROM "CatchPhotos" p JOIN "Catches" c ON p."CatchId"=c."Id"

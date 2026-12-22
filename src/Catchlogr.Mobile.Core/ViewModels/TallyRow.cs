@@ -1,19 +1,53 @@
 using Catchlogr.Application.Services;
 using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Sync.Entities;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
 
-/// <summary>A prepared membership counts only live details with the exact selected identity.</summary>
-public sealed record TallyRow(string? SpeciesId, Guid? CustomSpeciesId, string Label, int Total)
+/// <summary>Keep the same button targets while the counts change under rapid taps.</summary>
+public sealed partial class TallyRow : ObservableObject
 {
+    /// <summary>Catalogue identity when selected.</summary>
+    public string? SpeciesId { get; init; }
+
+    /// <summary>Private identity when selected.</summary>
+    public Guid? CustomSpeciesId { get; init; }
+
+    /// <summary>Display name including identification context.</summary>
+    public required string Label { get; init; }
+
+    /// <summary>All remaining quick fish and matching live details.</summary>
+    [ObservableProperty] public partial int Total { get; internal set; }
+
+    /// <summary>Only these fish can be undone.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemove))]
+    [NotifyPropertyChangedFor(nameof(CanUndo))]
+    public partial int Quick { get; internal set; }
+
+    /// <summary>Details never block membership removal.</summary>
+    public bool CanRemove => Quick == 0;
+
+    /// <summary>Do not offer minus when only detailed fish remain.</summary>
+    public bool CanUndo => Quick > 0;
+
     internal static TallyRow[] Project(List<TallyLocalEntity> rows, List<CustomSpeciesDto> choices,
         List<CatchLocalEntity> catches)
     {
         var counts = catches.Where(c => !c.IsDeleted).CountBy(c => (c.SpeciesId, c.CustomSpeciesId)).ToDictionary();
         var names = choices.ToDictionary(c => c.Id, c => new PrivateChoice(c).Description);
-        return rows.Select(row => new TallyRow(row.SpeciesId, row.CustomSpeciesId,
-            row.CustomSpeciesId is Guid custom ? names[custom] : FishCatalogue.Find(row.SpeciesId!)?.Description ?? row.SpeciesId!,
-            counts.GetValueOrDefault((row.SpeciesId, row.CustomSpeciesId)))).ToArray();
+        return rows.Select(row =>
+        {
+            var quick = QuickFish.Remaining(QuickTap.Read(row.TapHistory)).Count;
+            return new TallyRow
+            {
+                SpeciesId = row.SpeciesId,
+                CustomSpeciesId = row.CustomSpeciesId,
+                Label = row.CustomSpeciesId is Guid custom ? names[custom] : FishCatalogue.Find(row.SpeciesId!)?.Description ?? row.SpeciesId!,
+                Quick = quick,
+                Total = quick + counts.GetValueOrDefault((row.SpeciesId, row.CustomSpeciesId))
+            };
+        }).ToArray();
     }
 }

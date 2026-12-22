@@ -48,6 +48,6 @@ public sealed class TallySync(ITallyStore store, ITallyApi api, IFishingTripLoca
         if (!Guid.TryParse(trip?.ServerId, out var parent)) return;
         var request = row.ToRequest(parent);
         var saved = await api.SaveAsync(request, ct);
-        if (saved == request) await store.MergeAsync([saved], ct);
+        if (request.TripId == saved.TripId && row.Matches(saved)) await store.MergeAsync([saved], ct);
     }
 }

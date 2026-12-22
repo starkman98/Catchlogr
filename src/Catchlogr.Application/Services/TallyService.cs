@@ -13,7 +13,7 @@ public sealed class TallyService(ITallyRepository tallies, IFishingTripRepositor
     /// <summary>List the caller's memberships including removed rows.</summary>
     public async Task<IEnumerable<TallyDto>> ListAsync(CancellationToken ct) =>
         (await tallies.ListAsync(user.UserId, ct)).Select(t =>
-            new TallyDto(t.Id, t.TripId, t.SpeciesId, t.CustomSpeciesId, t.Revision, t.Removed));
+            new TallyDto(t.Id, t.TripId, t.SpeciesId, t.CustomSpeciesId, t.Revision, t.Removed, QuickTap.Read(t.TapHistory)));
 
     /// <summary>Accept exact retries and newer desired states for the same immutable identity.</summary>
     public async Task<(TallyDto Tally, bool Created)> SaveAsync(Guid id, TallyDto request, CancellationToken ct)
@@ -25,11 +25,12 @@ public sealed class TallyService(ITallyRepository tallies, IFishingTripRepositor
             throw new NotFoundException("Trip not found.");
         await ValidateSpeciesAsync(request, ct);
         var change = new SpeciesTally(id, request.TripId, request.SpeciesId, request.CustomSpeciesId,
-            request.Revision, request.Removed);
+            request.Revision, request.Removed, QuickTap.Write(request.Taps));
         var current = await tallies.FindAsync(user.UserId, change, ct);
         if (current == change) return (request, false);
         if (current is not null && Conflicts(current, change))
             throw new ResourceConflictException("The tally has changed. Refresh the trip.");
+        QuickFish.Validate(request, current?.TapHistory);
         await tallies.SaveAsync(change, current, ct);
         return (request, current is null);
     }
