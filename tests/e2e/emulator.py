@@ -31,7 +31,8 @@ def start_hosts(processes, log, adb, avd):
         start_process(processes, log, [
             "emulator", "-avd", avd, "-port", "5554",
             "-no-window", "-no-audio", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
-            "-memory", "3072", "-cores", "4", "-no-snapshot", "-no-metrics", "-read-only",
+            # Without -lowram the API 36 image raises a 1536 MiB request to 2560 MiB.
+            "-lowram", "-memory", "1536", "-cores", "2", "-no-snapshot", "-no-metrics", "-read-only",
         ])
         deadline = time.monotonic() + 180
         while not emulator_ready(adb):
