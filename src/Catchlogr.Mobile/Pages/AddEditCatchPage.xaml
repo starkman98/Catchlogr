@@ -75,8 +75,8 @@
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Grid.Column="1" Spacing="8">
-                    <Label Style="{StaticResource Field}" Text="Weight (g)" />
-                    <Entry Keyboard="Numeric" AutomationId="CatchWeightEntry" Placeholder="Weight in grams" Text="{Binding Weight}" />
+                    <Label Style="{StaticResource Field}" Text="Catch weight (g)" />
+                    <Entry Keyboard="Numeric" AutomationId="CatchWeightEntry" Placeholder="Catch weight in grams" Text="{Binding Weight}" />
                 </VerticalStackLayout>
             </Grid>
 
@@ -114,8 +114,8 @@
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="{StaticResource SectionInset}">
                 <VerticalStackLayout Grid.Column="0" Spacing="8">
-                    <Label Style="{StaticResource Field}" Text="Bait Weight (g)" />
-                    <Entry Keyboard="Numeric" Placeholder="Weight in grams" Text="{Binding BaitWeightGrams}" />
+                    <Label Style="{StaticResource Field}" Text="Bait weight (g)" />
+                    <Entry Keyboard="Numeric" Placeholder="Bait weight in grams" Text="{Binding BaitWeightGrams}" />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Grid.Column="1" Spacing="8">

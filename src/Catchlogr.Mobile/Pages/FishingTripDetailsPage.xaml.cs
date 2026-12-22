@@ -25,8 +25,7 @@ public partial class FishingTripDetailsPage : ContentPage, IQueryAttributable
         if (_viewModel.Tallies is not { Picking: true } panel)
             return base.OnBackButtonPressed();
 
-        if (panel.IsNotBusy)
-            panel.CancelCommand.Execute(null);
+        panel.CancelCommand.Execute(null);
         return true;
     }
 

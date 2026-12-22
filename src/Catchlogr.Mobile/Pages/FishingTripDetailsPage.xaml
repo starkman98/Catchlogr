@@ -85,14 +85,15 @@
                                                 <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="8"
                                                     IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
                                                     <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
-                                                        <Button Grid.Column="1" Text="Add several" AutomationId="OpenBatch" Command="{Binding Editor.OpenCommand}"
-                                                                SemanticProperties.Hint="{Binding Label}" />
                                                         <Button Style="{StaticResource DangerAction}" Text="Remove" IsEnabled="{Binding CanRemove}"
                                                                 SemanticProperties.Hint="{Binding Label, StringFormat='Remove the {0} tally only. Keeps detailed fish.'}"
                                                                 Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
                                                                 CommandParameter="{Binding .}" />
+                                                        <Button Grid.Column="1" Text="Add several" AutomationId="OpenBatch" Command="{Binding Editor.OpenCommand}"
+                                                                SemanticProperties.Hint="{Binding Label}" />
                                                     </Grid>
                                                     <VerticalStackLayout IsVisible="{Binding Editor.IsOpen}" Spacing="8">
+                                                        <Label Style="{StaticResource Field}" Text="Number of fish" />
                                                         <Entry AutomationId="BatchQuantity" Keyboard="Numeric" Placeholder="Number of fish"
                                                                Text="{Binding Editor.Quantity}" />
                                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -104,10 +105,10 @@
                                                               RowDefinitions="Auto,Auto,Auto,Auto">
                                                             <Label Grid.ColumnSpan="2" Text="From" VerticalOptions="Center" />
                                                             <DatePicker Grid.Row="1" SemanticProperties.Hint="From date" Date="{Binding Editor.FromDate}" />
-                                                            <Entry Grid.Row="1" Grid.Column="1" AutomationId="BatchFrom" Placeholder="HH:mm" Text="{Binding Editor.FromTime}" />
+                                                            <Entry Grid.Row="1" Grid.Column="1" AutomationId="BatchFrom" Placeholder="Start HH:mm" Text="{Binding Editor.FromTime}" />
                                                             <Label Grid.Row="2" Grid.ColumnSpan="2" Text="To" VerticalOptions="Center" />
                                                             <DatePicker Grid.Row="3" SemanticProperties.Hint="To date" Date="{Binding Editor.ToDate}" />
-                                                            <Entry Grid.Row="3" Grid.Column="1" AutomationId="BatchTo" Placeholder="HH:mm" Text="{Binding Editor.ToTime}" />
+                                                            <Entry Grid.Row="3" Grid.Column="1" AutomationId="BatchTo" Placeholder="End HH:mm" Text="{Binding Editor.ToTime}" />
                                                         </Grid>
                                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                                                             <Button Style="{StaticResource QuietAction}" Text="Cancel" Command="{Binding Editor.CancelCommand}" />
@@ -275,13 +276,23 @@
             </RefreshView>
         </Grid>
         <Grid Padding="{StaticResource PageInset}" RowDefinitions="Auto,*" RowSpacing="8"
-              IsVisible="{Binding Tallies.Picking}" IsEnabled="{Binding Tallies.IsNotBusy}">
+              IsVisible="{Binding Tallies.Picking}">
+            <Grid.Triggers>
+                <DataTrigger TargetType="Grid" Binding="{Binding Tallies.IsBusy}" Value="True">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+                <DataTrigger TargetType="Grid" Binding="{Binding Tallies.Picker.CreatePrivateCommand.IsRunning}" Value="True">
+                    <Setter Property="IsEnabled" Value="False" />
+                </DataTrigger>
+            </Grid.Triggers>
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                 <Button Style="{StaticResource QuietAction}" Text="Cancel" Command="{Binding Tallies.CancelCommand}" />
                 <Button Style="{StaticResource PrimaryAction}" Grid.Column="1" Text="Add tally" AutomationId="SaveTally" Command="{Binding Tallies.AddCommand}" />
             </Grid>
             <ScrollView Grid.Row="1">
                 <VerticalStackLayout Spacing="8">
+                    <Label Style="{StaticResource Supporting}" Text="Saving private species…"
+                           IsVisible="{Binding Tallies.Picker.CreatePrivateCommand.IsRunning}" />
                     <pages:SpeciesPicker BindingContext="{Binding Tallies.Picker}" />
                     <Button Style="{StaticResource QuietAction}" Text="Catalogue sources" Command="{Binding Tallies.CreditCommand}" />
                 </VerticalStackLayout>

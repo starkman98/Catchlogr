@@ -54,6 +54,52 @@ public sealed class DashboardTests : IAsyncDisposable
         await panel.AddCommand.ExecuteAsync(null);
     }
 
+    private async Task<(TallyPanel Panel, TaskCompletionSource Write, Task Creation)> PendingPrivateNameAsync()
+    {
+        var choices = Substitute.For<ICustomSpeciesStore>();
+        choices.Scope.Returns(new object());
+        choices.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        var write = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        choices.AddAsync(Arg.Any<CustomSpeciesDto>(), Arg.Any<CancellationToken>()).Returns(write.Task);
+        var panel = new TallyPanel(Substitute.For<ITallyStore>(), choices, new(choices, _ui), _ui,
+            Substitute.For<ILogger<TallyPanel>>());
+        panel.Display(new() { Id = 1, IsActive = true }, [], _ => Task.CompletedTask);
+        await panel.OpenCommand.ExecuteAsync(null);
+        panel.Picker.Query = "Lake fish";
+        return (panel, write, panel.Picker.CreatePrivateCommand.ExecuteAsync(null));
+    }
+
+    /// <summary>Back and Cancel must leave a newly saved private name selected for confirmation.</summary>
+    [Fact]
+    public async Task Tally_CancelDuringPrivateSaveKeepsSelectionVisible()
+    {
+        var (panel, write, creation) = await PendingPrivateNameAsync();
+        panel.CancelCommand.Execute(null);
+        panel.Picking.Should().BeTrue();
+        write.SetResult();
+        await creation;
+        panel.Picking.Should().BeTrue();
+        panel.Picker.Selection.Should().StartWith("Lake fish");
+        panel.CancelCommand.Execute(null);
+        panel.Picking.Should().BeFalse();
+    }
+
+    /// <summary>A delayed failure leaves the name and error available for retry or cancellation.</summary>
+    [Fact]
+    public async Task Tally_CancelDuringPrivateSaveKeepsFailureVisible()
+    {
+        var (panel, write, creation) = await PendingPrivateNameAsync();
+        panel.CancelCommand.Execute(null);
+        panel.Picking.Should().BeTrue();
+        write.SetException(new IOException());
+        await creation;
+        panel.Picking.Should().BeTrue();
+        panel.Picker.Query.Should().Be("Lake fish");
+        panel.Picker.PrivateError.Should().Contain("Try again");
+        panel.CancelCommand.Execute(null);
+        panel.Picking.Should().BeFalse();
+    }
+
     /// <summary>Neither the rendered warning nor its exception field may disclose private storage details.</summary>
     [Theory]
     [InlineData("save")]

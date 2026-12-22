@@ -234,9 +234,12 @@ deletion alongside the existing tap and swipe gestures. Weather and moon
 information follow the detailed catches.
 
 System Back collapses the History species search before closing Filters.
-Closing Filters keeps the current criteria. Back from the tally picker cancels
-selection when idle and stays on the picker during a pending save. These panels
-hide the underlying controls and Shell bar while open.
+Closing Filters keeps the current criteria. These panels hide the underlying
+controls and Shell bar while open. In the tally picker, Back and Cancel dismiss
+an idle selection. Neither dismisses the picker during a tally save or private
+species creation.
+After private creation the picker stays open with the new species selected
+or the original search and a retry message. Confirm **Add tally** separately.
 
 On an active trip, **Add tally** beside the trip count opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The

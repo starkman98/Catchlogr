@@ -803,14 +803,22 @@ rotate with the keyboard open. Restore settings afterwards.
 2. Save a first catch, resume offline and verify direct active details. Open
    Add tally, search and press Back with the keyboard hidden. Expect unchanged
    counts and the same trip. Prepare two species including a long private name.
-   Check visible Total and Quick, disabled minus at zero and stable tap positions
-   during a burst. On an empty trip repeat 10 taps, undo, attach, then add a
-   new detail. Expect 10, 9, 9, 10. Cancel deletion and confirm 10 remains.
+   Check visible Total and Quick and disabled minus at zero. Tap at unchanged
+   screen coordinates across 9 to 10 with a long name and check that plus and
+   minus stay put. Scroll to Add several and Log detailed catch. On an empty
+   trip repeat 10 taps, undo, attach, then add a new detail. Expect 10, 9, 9,
+   10. Cancel deletion and confirm 10 remains.
 3. Use TalkBack by swipe and touch. Check heading order, editable fields,
    switch state, species names on plus and minus, favourite action, dates,
-   timing choices and updated counts. Check that overlays exclude background
-   controls. In History open Filters and Choose species. Back should close
+   timing choices and updated counts. Confirm Remove precedes Add several and
+   Number of fish stays visible after typing. With values entered, listen for
+   distinct names for start and end times and for catch and bait weights.
+   Check that overlays exclude background controls. In History open Filters
+   and Choose species. Back should close
    search, then Filters. Check the retained criteria, empty results and Reset.
+   In Add tally, delay a private species write and try Back and Cancel. Expect
+   the picker to remain open. Check selection after success and retained input
+   with a retry message after failure. Confirm Cancel works again in both cases.
 4. With sync interrupted, find the full problem and recovery action. Check
    disabled, pressed, selected and error states without relying on colour.
    Use Accessibility Scanner and manual inspection for 48 dp targets,
@@ -820,6 +828,10 @@ rotate with the keyboard open. Restore settings afterwards.
    picker, batch, detail, trip editor, History and retry. Review private
    screenshots before sharing. Record missing evidence and separate human
    feedback on palette, density, thumb reach and clarity from test results.
+
+Inspect runtime binding diagnostics while exercising the trip and catch row
+actions, tally controls, location results and species results. The headless
+build leaves explicit-source bindings for runtime evaluation (XC0025).
 
 **Field outing script**
 

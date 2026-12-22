@@ -223,8 +223,13 @@ public sealed partial class TallyPanel : BaseViewModel
         await Picker.RefreshCommand.ExecuteAsync(null);
     }
 
+    private bool PickerSaving => IsBusy || Picker.CreatePrivateCommand.IsRunning;
+
     [RelayCommand]
-    private void Cancel() => Picking = false;
+    private void Cancel()
+    {
+        if (!PickerSaving) Picking = false;
+    }
 
     [RelayCommand]
     private Task CreditAsync() => _ui.DisplayAlertAsync("Fish catalogue", FishCatalogue.Credit, "OK");
@@ -232,7 +237,7 @@ public sealed partial class TallyPanel : BaseViewModel
     [RelayCommand]
     private Task AddAsync(CancellationToken ct)
     {
-        if (!Picking) return Task.CompletedTask;
+        if (!Picking || PickerSaving) return Task.CompletedTask;
         if (Picker.IsUnidentified || !string.IsNullOrWhiteSpace(Picker.Query))
             return _ui.DisplayAlertAsync("Tally", "Select a species from the results.", "OK");
         return ChangeAsync(new(_trip, Picker.SpeciesId, Picker.CustomSpeciesId), true, ct);
