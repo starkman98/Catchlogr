@@ -64,13 +64,27 @@ public class CatchLocalRepository : ICatchLocalRepository
         localCatch.LocalRevision = 1;
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.WriteAsync(db => db.Insert(localCatch), ct);
+        await _localDatabase.WriteAsync(db =>
+        {
+            ValidateParent(db, localCatch);
+            db.Insert(localCatch);
+        }, ct);
         return localCatch.Id;
     }
 
     /// <inheritdoc/>
     public Task UpdateAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, localCatch), ct);
+        => _localDatabase.WriteAsync(db =>
+        {
+            ValidateParent(db, localCatch);
+            LocalWrites.Edit(db, localCatch);
+        }, ct);
+
+    private static void ValidateParent(SQLiteConnection db, CatchLocalEntity fish)
+    {
+        var parent = db.Find<FishingTripLocalEntity>(fish.FishingTripLocalId);
+        fish.FishingTripServerId = CatchParent.Require(parent, fish.CaughtAt).ServerId;
+    }
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)

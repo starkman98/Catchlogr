@@ -165,7 +165,15 @@ public partial class FishingTripsViewModel : BaseViewModel
     /// <summary>Navigates to the add trip page.</summary>
     [RelayCommand]
     private async Task AddTripAsync()
-        => await _navigator.GoToAsync("AddEditFishingTripPage");
+    {
+        var open = (await _tripRepo.GetAllAsync()).Where(t => t.NeedsResolution).ToList();
+        if (open.Count == 0)
+            await _navigator.GoToAsync("AddEditFishingTripPage");
+        else if (await _interaction.DisplayAlertAsync("Resolve previous trips",
+            $"End open trips before starting another. Review {open[0].Name}? " +
+            "To keep one active, end the others first. Then tap + again.", "Review", "Cancel"))
+            await SelectTripAsync(open[0]);
+    }
 
     /// <summary>Synchronizes pending changes when possible and signs out locally.</summary>
     [RelayCommand]

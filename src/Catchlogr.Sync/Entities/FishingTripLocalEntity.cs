@@ -67,7 +67,27 @@ public class FishingTripLocalEntity : ILocalSyncRow
     /// <summary>When the trip started (UTC).</summary>
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
 
-    /// <summary>When the trip ended (UTC). Null if still ongoing.</summary>
+    /// <summary>True while active, false once ended, null for unresolved legacy trips.</summary>
+    public bool? IsActive { get; set; }
+
+    /// <summary>True for rows that need a decision before starting another trip.</summary>
+    [Ignore] public bool NeedsResolution => !EndTime.HasValue && IsActive != false;
+
+    /// <summary>Number of live detailed catches in history.</summary>
+    [Ignore] public int CatchCount { get; set; }
+
+    /// <summary>Trip state displayed in history and details.</summary>
+    [Ignore] public string Status => EndTime.HasValue ? "Ended" : IsActive switch
+    {
+        true => "Active",
+        false => "Ended · time unknown",
+        null => "Needs review"
+    };
+
+    /// <summary>Local start shown in history.</summary>
+    [Ignore] public DateTime LocalStart => StartTime.ToLocalTime();
+
+    /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
 
     /// <summary>Free-text notes about the trip.</summary>

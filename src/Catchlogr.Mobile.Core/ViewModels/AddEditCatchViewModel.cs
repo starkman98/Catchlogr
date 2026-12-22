@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -147,11 +148,19 @@ public partial class AddEditCatchViewModel : BaseViewModel
         }
 
         var caughtAtUtc = ToUtc(CaughtDate, CaughtTimeOfDay);
-
-        if (IsEditMode)
-            await UpdateExistingCatchAsync(caughtAtUtc);
-        else
-            await AddNewCatchAsync(caughtAtUtc);
+        try
+        {
+            CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
+            if (IsEditMode)
+                await UpdateExistingCatchAsync(caughtAtUtc);
+            else
+                await AddNewCatchAsync(caughtAtUtc);
+        }
+        catch (TripValidationException ex)
+        {
+            await _interaction.DisplayAlertAsync("Validation", ex.Message, "OK");
+            return;
+        }
 
         await _photoCaptureService.DeleteAsync(_localPhotoPathPendingDeletion);
         _localPhotoPathPendingDeletion = null;
@@ -262,12 +271,9 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private async Task AddNewCatchAsync(DateTime caughtAtUtc)
     {
-        var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
-
         var localCatch = new CatchLocalEntity
         {
             FishingTripLocalId = _tripLocalId,
-            FishingTripServerId = trip?.ServerId,
             Species = Species.Trim(),
             Length = Length,
             Weight = Weight,
@@ -296,10 +302,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         if (localCatch is null)
             return;
 
-        var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
-
         localCatch.FishingTripLocalId = _tripLocalId;
-        localCatch.FishingTripServerId = trip?.ServerId;
         localCatch.Species = Species.Trim();
         localCatch.Length = Length;
         localCatch.Weight = Weight;

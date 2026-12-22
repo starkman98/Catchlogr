@@ -1,3 +1,4 @@
+using Catchlogr.Application.Exceptions;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -32,6 +33,20 @@ public sealed class CatchlogrDbContext
         DbContextOptions<CatchlogrDbContext> options)
         : base(options)
     {
+    }
+
+    /// <inheritdoc/>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+            { ConstraintName: "CK_Trip_CatchBounds" })
+        {
+            throw new ResourceConflictException("Trip or catch times changed. Refresh and check the trip bounds.");
+        }
     }
 
     internal async Task<T> InsertOrRecoverAsync<T>(

@@ -18,6 +18,14 @@ public sealed class FishingTripConfiguration
             .IsUnique()
             .HasDatabaseName("UX_FishingTrip_Create");
 
+        builder.HasIndex(t => t.UserId)
+            .HasDatabaseName("UX_FishingTrip_Active")
+            .IsUnique()
+            .HasFilter("\"IsActive\" IS TRUE");
+        builder.Property(t => t.IsActive).IsConcurrencyToken();
+        builder.ToTable(table => table.HasCheckConstraint("CK_FishingTrip_End",
+            "\"EndTime\" IS NULL OR (\"IsActive\" IS FALSE AND \"EndTime\" > \"StartTime\")"));
+
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.UserId)

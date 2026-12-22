@@ -13,7 +13,8 @@ internal sealed class PendingSaves
     internal void Reject(ILocalSyncRow row) => _rejected[(row.GetType(), row.Id)] = row.LocalRevision;
 
     internal bool IsRejected(ILocalSyncRow row)
-        => _rejected.TryGetValue((row.GetType(), row.Id), out var revision) && revision == row.LocalRevision;
+        => row is FishingTripLocalEntity { IsDeleted: false, ServerId: null, IsActive: null, EndTime: null }
+            || _rejected.TryGetValue((row.GetType(), row.Id), out var revision) && revision == row.LocalRevision;
 
     internal void AllowRetry() => _rejected.Clear();
 
@@ -30,6 +31,8 @@ internal sealed class PendingSaves
         if (NeedsLogin)
             return "Sign out from Fishing Trips and sign back in to sync. Local saves are kept.";
         var rejected = rows.FirstOrDefault(IsRejected);
+        if (rejected is FishingTripLocalEntity { IsActive: null, EndTime: null } pending)
+            return $"Review “{pending.Name}” to keep it active or end it.";
         if (rejected is FishingTripLocalEntity trip)
             return $"Couldn’t save trip “{trip.Name}”. Check the details and retry.";
         if (rejected is CatchLocalEntity fish)

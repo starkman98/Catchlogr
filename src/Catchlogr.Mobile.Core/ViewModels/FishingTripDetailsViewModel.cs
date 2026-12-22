@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -31,6 +32,15 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private int _tripLocalId;
+
+    /// <summary>Current lifecycle state.</summary>
+    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
+
+    /// <summary>Shows end actions on active or unreviewed outings.</summary>
+    [ObservableProperty] public partial bool CanEnd { get; set; }
+
+    /// <summary>Shows the explicit legacy resolution option.</summary>
+    [ObservableProperty] public partial bool CanKeepActive { get; set; }
 
     /// <summary>Catches connected to the selected fishing trip.</summary>
     [ObservableProperty]
@@ -165,6 +175,9 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         if (trip is null)
             return;
 
+        Status = trip.Status;
+        CanEnd = trip.NeedsResolution;
+        CanKeepActive = CanEnd && trip.IsActive is null;
         Name = trip.Name;
         LocationName = trip.LocationName;
         Note = trip.Note;
@@ -187,6 +200,38 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
 
         var catches = await _catchRepo.GetByTripIdAsync(_tripLocalId);
         Catches = new ObservableCollection<CatchLocalEntity>(catches);
+    }
+
+    [RelayCommand]
+    private Task EndTripAsync() => ResolveAsync(false, DateTime.UtcNow);
+
+    [RelayCommand]
+    private Task EndUnknownAsync() => ResolveAsync(false, null);
+
+    [RelayCommand]
+    private Task KeepActiveAsync() => ResolveAsync(true, null);
+
+    private async Task ResolveAsync(bool active, DateTime? end)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
+            if (trip is not { NeedsResolution: true }) return;
+            trip.EndTime = end;
+            trip.IsActive = active;
+            await _tripRepo.UpdateAsync(trip);
+            await LoadAsync();
+        }
+        catch (TripValidationException ex)
+        {
+            await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private void PopulateWeather(FishingTripLocalEntity trip)

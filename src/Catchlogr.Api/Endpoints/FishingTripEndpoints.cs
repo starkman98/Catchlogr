@@ -30,11 +30,13 @@ public static class FishingTripEndpoints
 
         group.MapPost("/", CreateTrip)
             .Produces<FishingTripResponse>(StatusCodes.Status201Created)
+            .Produces(StatusCodes.Status409Conflict)
             .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
             .WithSummary("Create a new fishing trip");
 
         group.MapPut("/{id:guid}", UpdateTrip)
             .Produces<FishingTripResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status409Conflict)
             .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound)
             .WithSummary("Update an existing fishing trip");

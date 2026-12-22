@@ -19,10 +19,18 @@ export async function seedFixture(state) {
   }
   if (state === 'empty') return;
 
+  const headers = await fixtureHeaders();
+  await seedTrip(headers);
+}
+
+export async function fixtureHeaders() {
   const signedIn = await login(EMAIL, PASSWORD);
   assert.equal(signedIn.status, 200, 'Fixture account must be confirmed');
   const { accessToken } = await signedIn.json();
-  const headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  return { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+}
+
+async function seedTrip(headers) {
   const trip = await jsonRequest(`${API}/api/fishing-trips`, {
     method: 'POST', headers,
     body: JSON.stringify({

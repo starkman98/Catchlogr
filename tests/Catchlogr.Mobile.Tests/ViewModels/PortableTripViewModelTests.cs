@@ -40,6 +40,7 @@ public sealed class PortableTripViewModelTests
         var navigator = Substitute.For<IAppNavigator>();
         var interaction = Substitute.For<IAppInteraction>();
         var sut = Create(repository, navigator, interaction);
+        sut.Name = "";
 
         await sut.SaveCommand.ExecuteAsync(null);
 
@@ -65,6 +66,41 @@ public sealed class PortableTripViewModelTests
         sut.Latitude.Should().Be(60);
         sut.Longitude.Should().Be(15);
         sut.IsLocating.Should().BeFalse();
+    }
+
+    /// <summary>A blank outing needs no input or fish.</summary>
+    [Fact]
+    public async Task SaveDefaultsStartsTripOffline()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var sut = Create(repository, Substitute.For<IAppNavigator>());
+        await sut.SaveCommand.ExecuteAsync(null);
+        await repository.Received().AddAsync(Arg.Is<FishingTripLocalEntity>(t =>
+            t.Name.Length > 0 && t.EndTime == null && t.LocationName == null), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Editing an unknown end keeps it closed until a valid correction is supplied.</summary>
+    [Fact]
+    public async Task EditUnknownEnd_RequiresStrictlyLaterCorrection()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var row = new FishingTripLocalEntity { Id = 1, Name = "A", IsActive = false, StartTime = DateTime.UtcNow.AddDays(-2) };
+        repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(row);
+        var sut = Create(repository, Substitute.For<IAppNavigator>());
+        sut.LocalIdQuery = "1";
+        sut.Note = "Quiet";
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.Note.Should().Be("Quiet");
+        row.IsActive.Should().BeFalse();
+        sut.HasEndDate = true;
+        sut.EndDate = sut.StartDate;
+        sut.EndTimeOfDay = sut.StartTimeOfDay;
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.EndTime.Should().BeNull();
+        sut.EndDate = sut.StartDate.AddDays(1);
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.EndTime.Should().Be(row.StartTime.AddDays(1));
+        row.IsActive.Should().BeFalse();
     }
 
     private static AddEditFishingTripViewModel Create(

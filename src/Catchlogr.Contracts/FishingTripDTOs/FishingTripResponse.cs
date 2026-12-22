@@ -25,4 +25,5 @@ public record FishingTripResponse(
     DateTime? WeatherSampleTimeUtc,
     string? WeatherProvider,
     string? MoonPhase,
-    Guid? ClientCreateId = null);
+    Guid? ClientCreateId = null,
+    bool? IsActive = null);

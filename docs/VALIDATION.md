@@ -145,6 +145,17 @@ execution policy or filesystem permissions just to avoid an approval.
 
 ## Commands
 
+After restoring the API, run `bash tests/postgres/trip-lifecycle.sh` from
+the repository root with Docker, Python 3 and dotnet-ef. It generates EF SQL, loads
+legacy trips, catches and photos into an isolated PostgreSQL 16 container,
+applies the upgrade, and checks preserved relationships and constraints.
+Separate PostgreSQL connections race catch inserts and time changes against
+trip closure in both write orders. Each case checks that one conflicting
+write fails and no fish lies outside the committed trip bounds.
+On Linux the script mounts a temporary Unix socket inside the isolated
+container to run the authenticated end-boundary correction tests against
+PostgreSQL and real SQLite, including restart and a lost upload reply.
+
 ```powershell
 ./scripts/validate-docs.ps1
 
@@ -272,10 +283,10 @@ remain separate and were not established by these tests.
 
 - Catchlogr.Tests uses xUnit, FluentAssertions, and NSubstitute. It includes
   application, provider, synchronization, and Web tests; it does not require MAUI.
-- API integration tests host the API through CatchlogrApiFactory. It replaces
+- API integration tests host the API through CatchlogrApiFactory. By default it replaces
   PostgreSQL with EF Core InMemory, email with a capturing sender, and photos
   with temporary private storage. No real database or email credentials are
-  needed. These tests do not verify PostgreSQL SQL, constraints, or migrations.
+  needed. Only the disposable PostgreSQL rehearsal above tests the database constraints.
 - Mobile tests target net10.0 and reference Mobile.Core, without a runtime identifier
   or MAUI workload. Passing them does not validate MAUI UI or device behavior.
 - Documentation validation is offline and does not check external URLs or
@@ -547,7 +558,12 @@ for an owner-requested live or Samsung check.
 
 Use the [isolated E2E prerequisites and environment](#isolated-authentication-and-sync-e2e)
 from the checkout under test. Run `python3 tests/e2e/run.py --scenario saved-trip`
-for the saved trip journey. To explore a ticket before a saved scenario exists,
+for the saved trip journey. Run `python3 tests/e2e/run.py --scenario trip-lifecycle`
+for a fresh account, offline default start and end, zero after restart,
+automatic upload, and interrupted review of two legacy rows with one fish.
+The fixture inserts ambiguous rows into the disposable backend after migration.
+It exercises Android reconciliation separately from physical database upgrades.
+To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 
 ```sh

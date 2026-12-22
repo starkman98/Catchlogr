@@ -157,6 +157,10 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("EndTime")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool?>("IsActive")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("LastModified")
                         .HasColumnType("timestamp with time zone");
 
@@ -217,13 +221,29 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                });
+            ConfigureTripConstraints(modelBuilder);
+        }
+
+        private static void ConfigureTripConstraints(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity("Catchlogr.Domain.Entities.FishingTrip", b =>
+                {
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FishingTrip_Active")
+                        .HasFilter("\"IsActive\" IS TRUE");
+
                     b.HasIndex("LastModified", "UserId");
 
                     b.HasIndex("UserId", "ClientCreateId")
                         .IsUnique()
                         .HasDatabaseName("UX_FishingTrip_Create");
 
-                    b.ToTable("FishingTrips");
+                    b.ToTable("FishingTrips", t =>
+                        {
+                            t.HasCheckConstraint("CK_FishingTrip_End", "\"EndTime\" IS NULL OR (\"IsActive\" IS FALSE AND \"EndTime\" > \"StartTime\")");
+                        });
                 });
         }
 

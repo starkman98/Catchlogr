@@ -63,7 +63,7 @@ def should_start_hosts(args, ci):
 
 
 def run_scenario(args, artifacts, env):
-    script = "saved-trip.mjs" if args.scenario == "saved-trip" else "auth-smoke.mjs"
+    script = f"{args.scenario}.mjs" if args.scenario else "auth-smoke.mjs"
     command = ["node", str(HERE / script)]
     if args.backend_only:
         command.append("--backend-only")
@@ -114,7 +114,7 @@ def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
-    mode.add_argument("--scenario", choices=["saved-trip"], help="Run a saved Android user journey")
+    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle"], help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
     parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
@@ -151,6 +151,7 @@ def new_report(args):
     scenario = requested_scenario(args)
     expected = {
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
+        "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
         "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage and lost create replies, verify Catches (1), and isolate accounts.",

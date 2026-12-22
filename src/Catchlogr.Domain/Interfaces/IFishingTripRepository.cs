@@ -9,6 +9,12 @@ namespace Catchlogr.Domain.Interfaces;
 /// </summary>
 public interface IFishingTripRepository
 {
+    /// <summary>Returns the distinct activity flags of other trips without known ends for this owner.</summary>
+    Task<bool?[]> GetOtherActivityFlagsAsync(Guid userId, Guid exceptId, CancellationToken ct);
+
+    /// <summary>Checks whether changed trip bounds would exclude existing fish.</summary>
+    Task<bool> ExcludesCatchesAsync(FishingTrip trip, CancellationToken ct);
+
     /// <summary>Returns all trips ordered by StartTime descending.</summary>
     Task<List<FishingTrip>> GetAllAsync(Guid userId, CancellationToken ct = default);
 
