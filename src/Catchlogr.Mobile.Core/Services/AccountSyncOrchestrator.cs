@@ -25,10 +25,10 @@ internal sealed class AccountSyncOrchestrator(
     public Task RefreshAsync(CancellationToken ct = default)
         => session.RunAsync(token => RunAsync(session.Active!, null, token), ct);
 
-    internal Task RetryAsync(AccountActivation owner, Func<CancellationToken, Task> onRecovered, CancellationToken ct)
-        => session.RunAsync(token => RunAsync(owner, onRecovered, token), ct);
+    internal Task RetryAsync(AccountActivation owner, Func<CancellationToken, Task> reloadVisibleTrip, CancellationToken ct)
+        => session.RunAsync(token => RunAsync(owner, reloadVisibleTrip, token), ct);
 
-    private async Task<bool> RunAsync(AccountActivation owner, Func<CancellationToken, Task>? onRecovered, CancellationToken ct)
+    private async Task<bool> RunAsync(AccountActivation owner, Func<CancellationToken, Task>? reloadVisibleTrip, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (owner != session.Active) throw new OperationCanceledException();
@@ -37,7 +37,7 @@ internal sealed class AccountSyncOrchestrator(
 
         try
         {
-            await RefreshIfNeededAsync(saves, onRecovered, ct);
+            await RefreshIfNeededAsync(saves, reloadVisibleTrip, ct);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -57,13 +57,13 @@ internal sealed class AccountSyncOrchestrator(
         return retry;
     }
 
-    private async Task RefreshIfNeededAsync(PendingSaves saves, Func<CancellationToken, Task>? onRecovered,
+    private async Task RefreshIfNeededAsync(PendingSaves saves, Func<CancellationToken, Task>? reloadVisibleTrip,
         CancellationToken ct)
     {
-        if (onRecovered is not null && !await HasWorkAsync(saves, ct)) return;
+        if (reloadVisibleTrip is not null && !await HasWorkAsync(saves, ct)) return;
         await sync.SyncAsync(ct);
-        if (saves.NeedsRefresh && sync.CatchRefresh == CatchRefreshResult.Complete)
-            await (onRecovered?.Invoke(ct) ?? Task.CompletedTask);
+        if (sync.CatchRefresh == CatchRefreshResult.Complete && reloadVisibleTrip is not null)
+            await reloadVisibleTrip(ct);
         saves.RecordRefresh(sync.CatchRefresh);
     }
 

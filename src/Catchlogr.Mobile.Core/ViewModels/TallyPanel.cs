@@ -6,12 +6,14 @@ using Catchlogr.Sync.Entities;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using Microsoft.Extensions.Logging;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
 
 /// <summary>Prepare memberships on the active trip and display totals in history.</summary>
 public sealed partial class TallyPanel : BaseViewModel
 {
+    private readonly ILogger<TallyPanel> _logger;
     private readonly ITallyStore _store;
     private readonly ICustomSpeciesStore _choices;
     private readonly IAppInteraction _ui;
@@ -20,8 +22,10 @@ public sealed partial class TallyPanel : BaseViewModel
     private Func<CancellationToken, Task>? _reload;
 
     /// <summary>Keep selection state separate from the detailed catch editor.</summary>
-    public TallyPanel(ITallyStore store, ICustomSpeciesStore choices, SpeciesPickerViewModel picker, IAppInteraction ui)
+    public TallyPanel(ITallyStore store, ICustomSpeciesStore choices, SpeciesPickerViewModel picker, IAppInteraction ui,
+        ILogger<TallyPanel> logger)
     {
+        _logger = logger;
         _store = store;
         _choices = choices;
         Picker = picker;
@@ -114,17 +118,27 @@ public sealed partial class TallyPanel : BaseViewModel
         var scope = _scope;
         if (IsBusy || !Editable) return;
         if (scope is null) return;
+        var operation = "save";
         IsBusy = true;
         try
         {
             await _store.SetAsync(scope, key, present, ct);
+            operation = "reload";
             await ReloadAsync(key, scope, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            if (scope == _choices.Scope)
-                await _ui.DisplayAlertAsync("Tally", ex is TripValidationException ? ex.Message : "Could not update tallies. Reopen the trip and try again.", "OK");
+            await ReportFailureAsync(scope, operation, ex);
         }
         finally { IsBusy = false; }
+    }
+
+    private async Task ReportFailureAsync(object scope, string operation, Exception error)
+    {
+        if (error is not TripValidationException)
+            _logger.LogWarning("Tally {Operation} failed ({ErrorType}).", operation, error.GetType().Name);
+        if (scope != _choices.Scope) return;
+        var message = error is TripValidationException ? error.Message : "Could not update tallies. Reopen the trip and try again.";
+        await _ui.DisplayAlertAsync("Tally", message, "OK");
     }
 }

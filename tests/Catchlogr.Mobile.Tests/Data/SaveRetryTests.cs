@@ -66,6 +66,54 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _trips = _services.GetRequiredService<IFishingTripLocalRepository>();
     }
 
+    /// <summary>Restart after only the trip committed. The first automatic sync must update the open page.</summary>
+    [Fact]
+    public async Task Tally_FirstReconnectAfterPartialDownloadRefreshesVisibleTotals()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var now = DateTime.UtcNow;
+        var parent = Guid.NewGuid();
+        var trip = new FishingTripResponse(parent, "Lake", null, null, null, null, null, now.AddHours(-1), null,
+            null, now, now, null, null, null, null, null, null, null, null, null, true);
+        _api.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([trip]);
+        await _services.GetRequiredService<IFishingTripSyncService>().SyncAsync(_ct);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(_user, _ct);
+        var id = (await _trips.GetAllAsync(_ct)).Single().Id;
+        var local = _services.GetRequiredService<ICatchLocalRepository>();
+        var panel = _services.GetRequiredService<TallyPanel>();
+        var details = new FishingTripDetailsViewModel(_services.GetRequiredService<IAppInteraction>(),
+            Substitute.For<IAppNavigator>(), _trips, local, _services.GetRequiredService<ISyncOrchestrator>(),
+            Substitute.For<IPhotoCaptureService>(), _services.GetRequiredService<TripRefresh>(), panel)
+        {
+            TripLocalIdQuery = id.ToString()
+        };
+        await details.OnPageAppearingAsync(_ct);
+        await panel.OpenCommand.ExecuteAsync(null);
+        panel.Picker.Query = "gös";
+        await panel.Picker.SelectCommand.ExecuteAsync(panel.Picker.Results.First());
+        await panel.AddCommand.ExecuteAsync(null);
+        panel.Rows.Should().ContainSingle().Which.Total.Should().Be(0);
+        details.CatchesCount.Should().Be(0);
+
+        const string zander = "urn:lsid:dyntaxa.se:Taxon:206199";
+        const string pike = "urn:lsid:dyntaxa.se:Taxon:206139";
+        var fish = new CatchResponse(Guid.NewGuid(), parent, "gös", null, null, null, null,
+            now, now, null, null, null, null, SpeciesId: zander);
+        _services.GetRequiredService<ICatchApiClient>().GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([fish]);
+        var api = _services.GetRequiredService<ITallyApi>();
+        api.SaveAsync(Arg.Any<TallyDto>(), Arg.Any<CancellationToken>()).Returns(call => call.Arg<TallyDto>());
+        api.ListAsync(Arg.Any<CancellationToken>()).Returns([new TallyDto(Guid.NewGuid(), parent, pike, null, 1, false)]);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        (await local.GetByTripIdAsync(id, _ct)).Should().ContainSingle().Which.SpeciesId.Should().Be(zander);
+        (await _services.GetRequiredService<ITallyStore>().ListAsync(id, _ct)).Should().HaveCount(2);
+        details.CatchesCount.Should().Be(1);
+        panel.Rows.Single(r => r.SpeciesId == zander).Total.Should().Be(1);
+        panel.Rows.Single(r => r.SpeciesId == pike).Total.Should().Be(0);
+    }
+
     /// <summary>A lone tally retries on reconnect. An older response cannot clear a removal.</summary>
     [Fact]
     public async Task Tally_RetryAfterLateReplyKeepsRemoval()

@@ -16,7 +16,7 @@ public sealed class TallyService(ITallyRepository tallies, IFishingTripRepositor
             new TallyDto(t.Id, t.TripId, t.SpeciesId, t.CustomSpeciesId, t.Revision, t.Removed));
 
     /// <summary>Accept exact retries and newer desired states for the same immutable identity.</summary>
-    public async Task<TallyDto> SaveAsync(Guid id, TallyDto request, CancellationToken ct)
+    public async Task<(TallyDto Tally, bool Created)> SaveAsync(Guid id, TallyDto request, CancellationToken ct)
     {
         if (id == Guid.Empty || request.Id != id)
             throw new BusinessRuleException("A matching tally ID is required.");
@@ -27,11 +27,11 @@ public sealed class TallyService(ITallyRepository tallies, IFishingTripRepositor
         var change = new SpeciesTally(id, request.TripId, request.SpeciesId, request.CustomSpeciesId,
             request.Revision, request.Removed);
         var current = await tallies.FindAsync(user.UserId, change, ct);
-        if (current == change) return request;
+        if (current == change) return (request, false);
         if (current is not null && Conflicts(current, change))
             throw new ResourceConflictException("The tally has changed. Refresh the trip.");
         await tallies.SaveAsync(change, current, ct);
-        return request;
+        return (request, current is null);
     }
 
     private static bool Conflicts(SpeciesTally current, SpeciesTally change) =>

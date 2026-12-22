@@ -37,7 +37,7 @@ public sealed class DashboardTests : IAsyncDisposable
     private FishingTripDetailsViewModel Details(int trip)
     {
         var choices = new CustomSpeciesStore(_db);
-        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui);
+        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>());
         return new(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
     }
@@ -49,6 +49,29 @@ public sealed class DashboardTests : IAsyncDisposable
         if (create) await panel.Picker.CreatePrivateCommand.ExecuteAsync(null);
         else await panel.Picker.SelectCommand.ExecuteAsync(panel.Picker.Results.First(r => r.Fish != null));
         await panel.AddCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Neither the rendered warning nor its exception field may disclose private storage details.</summary>
+    [Theory]
+    [InlineData("save")]
+    [InlineData("reload")]
+    public async Task Tally_LogsOnlyOperationAndExceptionType(string operation)
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var logger = Substitute.For<ILogger<TallyPanel>>();
+        var choices = new CustomSpeciesStore(_db);
+        var store = Substitute.For<ITallyStore>();
+        var failure = new IOException("/secret/private-species.jpg");
+        if (operation == "save")
+            store.SetAsync(Arg.Any<object>(), Arg.Any<Sync.Entities.TallyKey>(), true, Arg.Any<CancellationToken>())
+                .Returns(Task.FromException(failure));
+        var panel = new TallyPanel(store, choices, new(choices, _ui), _ui, logger);
+        panel.Display(new() { Id = 1, IsActive = true }, [], _ => Task.FromException(failure));
+        await PrepareAsync(panel, "gös");
+        var warning = logger.ReceivedCalls().Single().GetArguments();
+        warning[0].Should().Be(LogLevel.Warning);
+        warning[2]!.ToString().Should().Be($"Tally {operation} failed (IOException).");
+        warning[3].Should().BeNull();
     }
 
     /// <summary>Upgrade without inferring membership, then count exact identities across restart and recreation.</summary>

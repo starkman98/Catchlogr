@@ -25,7 +25,7 @@ flowchart TD
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
     ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
-    Visible -->|Read updated outing and catches| Repositories
+    Visible -->|Read updated outing, tallies and catches| Repositories
     Repositories -->|Local writes including atomic first trip and catch| SQLite
     Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
     Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
@@ -38,7 +38,7 @@ flowchart TD
     Reminder -->|Due in foreground| Prompt["TripPrompt"]
     Prompt -->|Check visible outing and activation| Visibility["TripRefresh"]
     Prompt -->|Dialog and navigation if needed| Pages
-    Retry -->|After automatic private history recovery| Visible
+    Retry -->|After a complete automatic refresh| Visible
     Retry --> Gate["Mobile.Core: account sync lock"]
     ViewModels -->|Request synchronization| Gate
     Gate --> Sync

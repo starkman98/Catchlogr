@@ -170,7 +170,10 @@ private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
 account and verify that the visible trip shows both catches before the warning
 clears, including after an interrupted retry or opening details during recovery.
-They check page departure and account switching. Dashboard tests exercise a
+They check page departure and account switching. A partial-download test
+reopens SQLite with only the trip, prepares a tally offline and verifies
+that the first foreground retry displays a downloaded fish and a second
+membership on the same page. Dashboard tests exercise a
 private first catch, rollback for a missing choice and replay after lost replies.
 
 ```powershell
@@ -606,7 +609,9 @@ untallied pike. With the API stopped, photograph a catalogue gös, prepare its
 tally through two names, remove and recreate it, then prepare a private gös.
 Restart offline and expect totals of one and zero with three fish on the trip.
 Reconnect and check both memberships, authenticated photo bytes and History.
-The journey saves captures after removal, offline restart and return to History.
+Check the catalogue gös row for one and its private namesake for zero on the
+live screen before restarting again. The journey saves captures after
+removal, offline restart, reconnect and return to History.
 
 Run each dashboard journey separately on the isolated emulator.
 

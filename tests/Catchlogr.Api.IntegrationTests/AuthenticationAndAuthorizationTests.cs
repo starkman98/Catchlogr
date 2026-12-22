@@ -39,9 +39,13 @@ public sealed class AuthenticationAndAuthorizationTests
         (await Put(other.AccessToken, create with { tripId = second.Id })).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Put(owner.AccessToken, new { id, tripId = trip.Id, speciesId = "gös", revision = 1 }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Put(owner.AccessToken, create)).EnsureSuccessStatusCode();
-        (await Put(owner.AccessToken, create)).EnsureSuccessStatusCode();
-        (await Put(owner.AccessToken, create with { revision = 2, removed = true })).EnsureSuccessStatusCode();
+        using var created = await Put(owner.AccessToken, create);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        created.Headers.Location!.OriginalString.Should().Be($"{path}/{id}");
+        using var replay = await Put(owner.AccessToken, create);
+        replay.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await replay.Content.ReadAsStringAsync(ct)).Should().Be(await created.Content.ReadAsStringAsync(ct));
+        (await Put(owner.AccessToken, create with { revision = 2, removed = true })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await Put(owner.AccessToken, create)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         using var list = await SendAuthorizedAsync(client, HttpMethod.Get, path, owner.AccessToken);
         var rows = await list.Content.ReadFromJsonAsync<System.Text.Json.JsonElement[]>(ct);

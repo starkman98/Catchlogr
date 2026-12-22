@@ -58,20 +58,38 @@ public class CatchSyncServiceTests
         var ct = TestContext.Current.CancellationToken;
         var store = Substitute.For<ITallyStore>();
         var api = Substitute.For<ITallyApi>();
+        var parent = Guid.NewGuid();
+        _tripRepository.GetByIdAsync(43, ct).Returns(new FishingTripLocalEntity { Id = 43, ServerId = parent.ToString() });
+        var choice = new CustomSpeciesDto(Guid.NewGuid(), "Private");
+        var choices = Substitute.For<ICustomSpeciesStore>();
+        choices.ListAsync(ct).Returns([choice]);
+        choices.PendingAsync(ct).Returns([choice]);
+        var privateApi = Substitute.For<ICustomSpeciesApi>();
+        privateApi.ListAsync(ct).Returns([]);
+        var policy = Substitute.For<IUploadPolicy>();
+        var custom = new CustomSpeciesSync(choices, privateApi, policy, NullLogger<CustomSpeciesSync>.Instance);
+        var pending = new TallyLocalEntity
+        {
+            TripId = 43, CustomSpeciesId = choice.Id, ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true
+        };
         store.PendingAsync(ct).Returns([
-            new TallyLocalEntity { TripId = 42, SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206139" },
-            new TallyLocalEntity { TripId = 43, CustomSpeciesId = Guid.NewGuid() }
+            new TallyLocalEntity { TripId = 42, SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206139",
+                ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true },
+            pending
         ]);
         api.ListAsync(ct).ThrowsAsync(new HttpRequestException());
-        var tallies = new TallySync(store, api, _tripRepository, Substitute.For<IUploadPolicy>(), NullLogger<TallySync>.Instance);
+        var tallies = new TallySync(store, api, _tripRepository, policy, NullLogger<TallySync>.Instance);
         var sync = new CatchSyncService(_localRepository, _tripRepository, _syncMetadata,
             new(_apiClient, _photoApiClient, Substitute.For<IFishingTripApiClient>()),
-            NullLogger<CatchSyncService>.Instance, tallies: tallies);
+            NullLogger<CatchSyncService>.Instance, custom: custom, tallies: tallies);
         await sync.SyncAsync(ct);
         await api.DidNotReceiveWithAnyArgs().SaveAsync(null!, ct);
-        await _tripRepository.DidNotReceive().GetByIdAsync(43, ct);
         await _apiClient.Received().GetModifiedSinceAsync(Arg.Any<DateTime>(), ct);
         sync.LastRefresh.Should().Be(CatchRefreshResult.MissingTallies);
+
+        choices.PendingAsync(ct).Returns([]);
+        await sync.SyncAsync(ct);
+        await api.Received(1).SaveAsync(pending.ToRequest(parent), ct);
     }
 
     /// <summary>

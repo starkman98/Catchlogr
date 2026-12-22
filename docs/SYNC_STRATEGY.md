@@ -43,7 +43,7 @@ flowchart TD
     CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
-    CatchDownload -->|Automatic recovery after a complete batch| Reload["Reload matching visible trip from SQLite on the UI thread"]
+    CatchDownload -->|Automatic retry with a complete refresh| Reload["Reload matching visible trip from SQLite on the UI thread"]
     Reload --> Check
     CatchDownload -->|Other outcomes| Check["Check pending edits and incomplete species or tally refresh under lock"]
     Check -->|Species or tally refresh incomplete| Warning["Warn that history may be incomplete"]
@@ -151,10 +151,14 @@ choice defers the entire catch batch and cursor. If the private list fails or
 a private identity is missing, the trip screens warn that catch history may
 be incomplete. The foreground scheduler retries for this activation even with
 no dirty rows. A subsequent failed catch download keeps recovery pending until
-both the private list and catch batch succeed. Before clearing the warning, automatic recovery reloads
-the visible trip from SQLite if its account activation and target still match.
-If no trip was visible when the retry began, it can refresh one opened during
-the fetch. Leaving the page detaches its reload callback.
+the private list, tally snapshot and catch batch all succeed.
+
+Each automatic retry that completes these downloads reloads the visible trip
+from SQLite before clearing any warning. This includes the first retry after
+an offline restart, even if the new activation has never shown a warning.
+The captured account activation and trip must still match. If no trip was
+visible when the retry began, it can refresh one opened during the fetch.
+Leaving the page detaches its reload callback.
 
 Private choices have no cursor,
 rename or deletion operation. They remain pending even if the catch is cancelled
@@ -174,8 +178,10 @@ the independent catches and photos.
 SQLite persists the tally GUID and a positive revision before upload. A change
 of presence increments the revision. PUT sends the GUID, parent trip GUID,
 one species identity, revision and `removed` flag. The API checks ownership and
-accepts a delayed upload after the trip ends. Exact retries succeed. Conflicting
-or older revisions return 409. Both stores retain the removed row, so a delayed
+accepts a delayed upload after the trip ends. Inserting a membership returns
+201 with its location. Exact replays and newer revisions return 200 with the
+saved representation. Conflicting or older revisions return 409. Both stores
+retain the removed row, so a delayed
 create cannot bring it back. Permanent trip deletion also deletes its tallies.
 
 After private species reconciliation, uploads wait for a linked trip and any

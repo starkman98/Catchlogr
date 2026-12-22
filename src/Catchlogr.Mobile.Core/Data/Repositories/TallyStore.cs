@@ -44,8 +44,7 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         row.LocalRevision = checked((row.LocalRevision ?? 0) + 1);
         row.LastModifiedUtc = DateTime.UtcNow;
         row.IsDirty = true;
-        if (row.Id == 0) db.Insert(row);
-        else db.Update(row);
+        Persist(db, row);
     }
 
     private static void RequireSpecies(SQLiteConnection db, TallyKey key)
@@ -127,6 +126,11 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         row.LocalRevision = remote.Revision;
         row.ServerId = remote.Id.ToString();
         row.IsDirty = false;
+        Persist(db, row);
+    }
+
+    private static void Persist(SQLiteConnection db, TallyLocalEntity row)
+    {
         if (row.Id == 0) db.Insert(row);
         else db.Update(row);
     }

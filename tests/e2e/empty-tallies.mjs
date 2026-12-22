@@ -38,12 +38,20 @@ async function prepare(term, personal = false) {
   await android.waitVisibleText('Catches (3)');
 }
 
+async function expectRow(selector, total) {
+  await waitFor(`visible tally ${selector} with total ${total}`, async () => {
+    const matches = await android.command('POST', `${android.prefix}/elements`, {
+      using: 'xpath',
+      value: `//*[${selector} and @displayed="true"]/following-sibling::*[1][@text="Total ${total}" and @displayed="true"]`,
+    });
+    return matches.length === 1;
+  });
+}
+
 async function expectTotals() {
   await android.waitVisibleText('Catches (3)');
-  await android.waitVisibleText(label);
-  await android.waitVisibleText('Total 1');
-  await android.waitText('gös · Private');
-  await android.waitVisibleText('Total 0');
+  await expectRow(`@text="${label}"`, 1);
+  await expectRow('starts-with(@text, "gös · Private ")', 0);
 }
 
 async function offline() {
@@ -58,7 +66,7 @@ async function offline() {
   await android.waitVisibleText('Catches (3)');
   await prepare('gös');
   await prepare('Perca lucioperca');
-  await android.waitVisibleText('Total 1');
+  await expectRow(`@text="${label}"`, 1);
   await android.tapText('Remove');
   await waitFor('tally removed', async () => !(await android.source()).includes('Total 1'));
   await android.waitVisibleText('Catches (3)');
@@ -87,6 +95,8 @@ async function verify(headers, trip) {
     return fish.length === 3 && fish.find(c => c.speciesId === speciesId && c.photoUrl);
   });
   await verifyPhoto(detail, headers);
+  await expectTotals();
+  await android.capture(`${artifacts}/reconnected`);
   await android.restart();
   await expectTotals();
   await android.click('TripHistoryButton');
