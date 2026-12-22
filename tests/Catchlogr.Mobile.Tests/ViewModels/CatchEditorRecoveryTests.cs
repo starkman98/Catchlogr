@@ -17,8 +17,8 @@ public sealed class CatchEditorRecoveryTests
     private readonly IAppInteraction _ui = Substitute.For<IAppInteraction>();
     private readonly IAppNavigator _nav = Substitute.For<IAppNavigator>();
 
-    private AddEditCatchViewModel CreateForm() => new(_ui, _nav, _catches,
-        Substitute.For<ICatchTripRepository>(), Substitute.For<IPhotoCaptureService>());
+    private AddEditCatchViewModel CreateForm() => new(_ui, _nav,
+        new(_catches, Substitute.For<ICatchTripRepository>(), Substitute.For<ICustomSpeciesStore>()), Substitute.For<IPhotoCaptureService>());
 
     private static void Open(AddEditCatchViewModel form) =>
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = 1, ["catchLocalId"] = 7 });

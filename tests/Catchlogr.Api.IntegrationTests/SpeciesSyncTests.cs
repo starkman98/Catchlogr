@@ -1,3 +1,7 @@
+using Catchlogr.Domain.Entities;
+using Catchlogr.Infrastructure.Persistence;
+using Catchlogr.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services.Authentication;
 using Catchlogr.Mobile.Core.ViewModels;
@@ -34,6 +38,142 @@ public sealed class SpeciesSyncTests
         var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(_email, Password, _ct);
         await services.GetRequiredService<ILocalDatabase>().ActivateAsync(user.Id, _ct);
         return user.Id;
+    }
+
+    /// <summary>Even the losing insert must never materialize another account's private name.</summary>
+    [Fact]
+    public async Task PrivateReplay_DoesNotLoadForeignRows()
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        var other = $"second-{Guid.NewGuid():N}@example.com";
+        await RegisterConfirmedAsync(factory, client, other);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<CatchlogrDbContext>();
+        var owner = (await db.Users.SingleAsync(u => u.Email == _email, _ct)).Id;
+        var stranger = (await db.Users.SingleAsync(u => u.Email == other, _ct)).Id;
+        var winner = new CustomSpecies(Guid.NewGuid(), owner, "Private");
+        var repository = new CustomSpeciesRepository(db);
+        await repository.AddAsync(winner, _ct);
+        db.ChangeTracker.Clear();
+        var foreign = winner with { UserId = stranger, Name = "Other" };
+        (await repository.AddAsync(foreign, _ct)).Should().BeNull();
+        db.ChangeTracker.Entries<CustomSpecies>().Should().BeEmpty();
+
+        if (socket is null) return;
+        var options = services.GetRequiredService<DbContextOptions<CatchlogrDbContext>>();
+        await CheckConcurrentReplayAsync(options, winner, stranger);
+        await CheckConcurrentReplayAsync(options, winner, owner);
+    }
+
+    private async Task CheckConcurrentReplayAsync(DbContextOptions<CatchlogrDbContext> options,
+        CustomSpecies template, Guid claimant)
+    {
+        var winner = template with { Id = Guid.NewGuid() };
+        var settings = new DbContextOptionsBuilder<CatchlogrDbContext>(options)
+            .AddInterceptors(new ConcurrentSpeciesInsert(options, winner)).Options;
+        await using var losingContext = new CatchlogrDbContext(settings);
+        var repository = new CustomSpeciesRepository(losingContext);
+        var replay = await repository.AddAsync(winner with { UserId = claimant, Name = "Other" }, _ct);
+        replay.Should().Be(winner.UserId == claimant ? winner : null);
+        losingContext.ChangeTracker.Entries<CustomSpecies>().Should().NotContain(e => e.Entity.UserId != claimant);
+    }
+
+    /// <summary>A lost private create leaves both dependent writes pending until replay.</summary>
+    [Fact]
+    public async Task PrivateChoice_RestartReplayAndFreshAccountDownload_ReusesOneIdentity()
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        bool LosePrivate(HttpRequestMessage request)
+        {
+            if (_dropped) return _offline;
+            if (request.Method == HttpMethod.Post && request.RequestUri!.AbsolutePath == "/api/custom-species")
+                _dropped = _offline = true;
+            return _offline;
+        }
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), LosePrivate))));
+        var services = session.Services;
+        var user = await LoginAsync(services);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var trip = await services.GetRequiredService<IFishingTripLocalRepository>()
+            .AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        await db.Connection.ExecuteAsync("DROP TABLE CustomSpeciesLocalEntity");
+        await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN CustomSpeciesId");
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        var id = await LogPrivateAsync(services, trip, true);
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        (await LogPrivateAsync(services, trip, false)).Should().Be(id);
+        await sync.SyncAsync(_ct);
+        _dropped.Should().BeTrue();
+        (await catches.GetDirtyAsync(_ct)).Should().HaveCount(2);
+        _offline = false;
+        var api = services.GetRequiredService<ICatchApiClient>();
+        (await api.GetAllAsync(_ct)).Should().BeEmpty();
+        await sync.SyncAsync(_ct);
+        (await catches.GetDirtyAsync(_ct)).Should().BeEmpty();
+        (await api.GetAllAsync(_ct)).Should().HaveCount(2).And.OnlyContain(c => c.CustomSpeciesId == id && c.SpeciesId == null);
+        await using var fresh = CreateSession(factory, new());
+        await LoginAsync(fresh.Services);
+        await fresh.Services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        var choices = fresh.Services.GetRequiredService<ICustomSpeciesStore>();
+        (await choices.ListAsync(_ct)).Should().ContainSingle().Which.Id.Should().Be(id);
+        var downloaded = await fresh.Services.GetRequiredService<ICatchLocalRepository>().GetAllAsync(_ct);
+        downloaded.Should().HaveCount(2).And.OnlyContain(c => c.CustomSpeciesId == id && c.Species == "gös");
+        await CorrectChoiceAsync(services, id);
+    }
+
+    private async Task CorrectChoiceAsync(IServiceProvider services, Guid id)
+    {
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var api = services.GetRequiredService<ICatchApiClient>();
+        var fish = (await catches.GetAllAsync(_ct)).First();
+        fish.CustomSpeciesId = null;
+        fish.SpeciesId = Pike;
+        fish.Species = "gädda";
+        await catches.UpdateAsync(fish, _ct);
+        await sync.SyncAsync(_ct);
+        var canonical = (await api.GetAllAsync(_ct)).Single(c => c.SpeciesId == Pike);
+        canonical.CustomSpeciesId.Should().BeNull();
+        fish = (await catches.GetByIdAsync(fish.Id, _ct))!;
+        fish.SpeciesId = null;
+        fish.Species = "gös";
+        fish.CustomSpeciesId = id;
+        await catches.UpdateAsync(fish, _ct);
+        await sync.SyncAsync(_ct);
+        var restored = (await api.GetByIdAsync(canonical.Id, _ct))!;
+        restored.SpeciesId.Should().BeNull();
+        restored.CustomSpeciesId.Should().Be(id);
+        restored.OriginalSpecies.Should().BeNull();
+    }
+
+    private async Task<Guid> LogPrivateAsync(IServiceProvider services, int trip, bool create)
+    {
+        var form = services.GetRequiredService<AddEditCatchViewModel>();
+        form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = trip });
+        await form.Picker.RefreshCommand.ExecutionTask!;
+        form.Picker.Query = "gös";
+        form.Picker.Results.Should().NotBeEmpty();
+        if (create)
+            await form.Picker.CreatePrivateCommand.ExecuteAsync(null);
+        else
+            form.Picker.SelectPrivateCommand.Execute(form.Picker.PrivateResults.Single());
+        form.Picker.Selection.Should().Contain("Private");
+        await form.SaveCommand.ExecuteAsync(null);
+        return form.Picker.CustomSpeciesId!.Value;
     }
 
     /// <summary>A replay links the first POST while the newer identification still needs a PUT.</summary>

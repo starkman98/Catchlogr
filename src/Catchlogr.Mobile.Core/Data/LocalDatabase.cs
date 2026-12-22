@@ -1,5 +1,6 @@
 using Catchlogr.Mobile.Core.Configuration;
 using Catchlogr.Sync.Entities;
+using CommunityToolkit.Mvvm.Messaging;
 using SQLite;
 
 namespace Catchlogr.Mobile.Core.Data;
@@ -83,6 +84,7 @@ public sealed class LocalDatabase : ILocalDatabase
                 await connection.CreateTableAsync<FishingTripLocalEntity>();
                 await connection.CreateTableAsync<SyncMetadataEntity>();
                 await connection.CreateTableAsync<CatchLocalEntity>();
+                await connection.CreateTableAsync<CustomSpeciesLocalEntity>();
                 await connection.RunInTransactionAsync(db =>
                 {
                     db.Execute("UPDATE FishingTripLocalEntity SET IsActive = 0 WHERE EndTime IS NOT NULL AND IsActive IS NULL");
@@ -161,6 +163,7 @@ public sealed class LocalDatabase : ILocalDatabase
 
         account.PhotoCache.Close();
         _session.Active = null;
+        WeakReferenceMessenger.Default.Send(new AccountClosed(account.Connection));
         await account.Connection.CloseAsync();
     }
 }

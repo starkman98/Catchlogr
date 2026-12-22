@@ -17,6 +17,7 @@ public sealed class LogoutService : ILogoutService
     private readonly ILocalDatabase _localDatabase;
     private readonly IAuthenticationService _authenticationService;
     private readonly AccountSession? _session;
+    private readonly ICustomSpeciesStore? _choices;
     private readonly ILogger<LogoutService> _logger;
 
     /// <summary>Initializes a logout service with local-data and session dependencies.</summary>
@@ -29,7 +30,8 @@ public sealed class LogoutService : ILogoutService
         ILocalDatabase localDatabase,
         IAuthenticationService authenticationService,
         ILogger<LogoutService> logger,
-        AccountSession? session = null)
+        AccountSession? session = null,
+        ICustomSpeciesStore? choices = null)
     {
         _tripRepository = tripRepository;
         _catchRepository = catchRepository;
@@ -40,6 +42,7 @@ public sealed class LogoutService : ILogoutService
         _authenticationService = authenticationService;
         _logger = logger;
         _session = session;
+        _choices = choices;
     }
 
     /// <inheritdoc/>
@@ -108,6 +111,6 @@ public sealed class LogoutService : ILogoutService
     {
         var trips = await _tripRepository.GetDirtyAsync(ct);
         var catches = await _catchRepository.GetDirtyAsync(ct);
-        return trips.Count + catches.Count;
+        return trips.Count + catches.Count + (_choices is null ? 0 : (await _choices.PendingAsync(ct)).Count);
     }
 }

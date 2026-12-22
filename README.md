@@ -253,7 +253,7 @@ dotnet run --project src/Catchlogr.Web --launch-profile https
 | Health check | `https://localhost:7160/health` |
 | Web HTTPS | `https://localhost:7056` |
 
-The health endpoint is anonymous. Fishing trips, catches, locations, and photos
+The health endpoint is anonymous. Fishing trips, catches, private species, locations, and photos
 require a bearer token.
 
 ### 5. Run Mobile

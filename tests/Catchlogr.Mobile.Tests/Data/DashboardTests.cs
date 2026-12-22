@@ -42,7 +42,7 @@ public sealed class DashboardTests : IAsyncDisposable
 
     private AddEditCatchViewModel FirstCatch()
     {
-        var form = new AddEditCatchViewModel(_ui, _nav, _fish, _trips, Substitute.For<IPhotoCaptureService>());
+        var form = new AddEditCatchViewModel(_ui, _nav, new(_fish, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["firstCatch"] = "1" });
         form.Species = "Perch";
         return form;
@@ -59,6 +59,19 @@ public sealed class DashboardTests : IAsyncDisposable
         (await _trips.GetAllAsync(_ct)).Should().BeEmpty();
         (await _fish.GetAllAsync(_ct)).Should().BeEmpty();
         await _nav.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
+    }
+
+    /// <summary>An unknown private identity cannot leave a parent from an implicit first save.</summary>
+    [Fact]
+    public async Task FirstSave_MissingPrivateChoiceRollsBackParent()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        await Assert.ThrowsAsync<TripValidationException>(() => _trips.StartWithCatchAsync(new()
+        {
+            Species = "gös", CustomSpeciesId = Guid.NewGuid(), CaughtAt = DateTime.UtcNow
+        }, _ct));
+        (await _trips.GetAllAsync(_ct)).Should().BeEmpty();
+        (await _fish.GetAllAsync(_ct)).Should().BeEmpty();
     }
 
     /// <summary>A child insert failure rolls back the parent and allows retry on the same form.</summary>
@@ -301,7 +314,7 @@ public sealed class DashboardTests : IAsyncDisposable
         await details.AddCatchCommand.ExecuteAsync(null);
         await _nav.Received().GoToAsync(AppRoutes.NewCatch(tripId), Arg.Any<CancellationToken>());
         details.OnPageDisappearing();
-        var editor = new AddEditCatchViewModel(_ui, _nav, _fish, _trips, Substitute.For<IPhotoCaptureService>());
+        var editor = new AddEditCatchViewModel(_ui, _nav, new(_fish, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
         editor.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = tripId.ToString() });
         await editor.CancelCommand.ExecuteAsync(null);
         await _nav.Received().GoToAsync("..", Arg.Any<CancellationToken>());

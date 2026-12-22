@@ -38,6 +38,8 @@ public sealed class TripUpgradeTests
                 FishingTripLocalId = 1, Species = "Pike", CaughtAt = start.AddMinutes(5),
                 LocalPhotoPath = "pike.jpg", IsPhotoUploadPending = true
             });
+            await db.Connection.ExecuteAsync("DROP TABLE CustomSpeciesLocalEntity");
+            await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN CustomSpeciesId");
             await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");
             await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN OriginalSpecies");
             await Restart();
@@ -63,6 +65,7 @@ public sealed class TripUpgradeTests
             var fish = (await new CatchLocalRepository(db).GetByTripIdAsync(1, ct)).Should().ContainSingle().Which;
             fish.Species.Should().Be("Pike");
             fish.SpeciesId.Should().BeNull();
+            fish.CustomSpeciesId.Should().BeNull();
             fish.OriginalSpecies.Should().BeNull();
             fish.CaughtAt.Should().Be(start.AddMinutes(5));
             fish.IsDirty.Should().BeTrue();

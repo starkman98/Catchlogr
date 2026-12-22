@@ -49,7 +49,10 @@ public class CatchLocalEntity : ILocalSyncRow
     /// <summary>The name of the species (Required).</summary>
     public string Species { get; set; } = string.Empty;
 
-    /// <summary>Accepted source LSID, null for unidentified text.</summary>
+    /// <summary>Private identity independent of the shared catalogue.</summary>
+    public Guid? CustomSpeciesId { get; set; }
+
+    /// <summary>Accepted source LSID for a catalogue selection.</summary>
     public string? SpeciesId { get; set; }
 
     /// <summary>Verbatim text retained when identifying a legacy catch.</summary>

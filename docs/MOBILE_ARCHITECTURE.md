@@ -38,6 +38,7 @@ flowchart TD
     Reminder -->|Due in foreground| Prompt["TripPrompt"]
     Prompt -->|Check visible outing and activation| Visibility["TripRefresh"]
     Prompt -->|Dialog and navigation if needed| Pages
+    Retry -->|After automatic private history recovery| Visible
     Retry --> Gate["Mobile.Core: account sync lock"]
     ViewModels -->|Request synchronization| Gate
     Gate --> Sync
@@ -55,10 +56,11 @@ shell references Core; Core and Sync have no MAUI dependencies.
 
 ## Local data and account isolation
 
-`LocalDatabase` manages three SQLite tables:
+`LocalDatabase` manages four SQLite tables.
 
-- `FishingTripLocalEntity`;
-- `CatchLocalEntity`; and
+- `FishingTripLocalEntity`
+- `CatchLocalEntity`
+- `CustomSpeciesLocalEntity`
 - `SyncMetadataEntity`.
 
 See [local metadata](SYNC_STRATEGY.md#local-metadata) for identity and
@@ -78,7 +80,7 @@ Mobile coordinates full runs per account activation. The underlying
 
 1. `FishingTripSyncService` uploads and downloads trips, then retries missing
    server weather for eligible clean trips.
-2. `CatchSyncService` uploads and downloads catches and synchronizes private
+2. `CatchSyncService` reconciles private species, uploads and downloads catches and synchronizes private
    photos.
 
 A new catch waits when the trip still lacks a server ID. See
@@ -216,9 +218,18 @@ closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and co
 From trip details, choose **Add Catch** or tap a saved catch. Search the
 [embedded Swedish fish catalogue](../catalogue/README.md) in Swedish, English
 or scientific names. Exact terms precede prefixes and substrings. The picker
-shows up to eight candidates at a time. Narrow longer lists by typing more.
+shows up to eight catalogue candidates at a time. Narrow longer lists by typing more.
 Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
+To reuse a missing name, type it in search and choose **Save as new private
+species**. Use a name containing a visible letter, up to 100 characters after
+trimming. Blank Hangul fillers do not count as letters.
+The picker immediately saves and selects it offline. Undo or cancelling the
+catch leaves the choice available. Search again to reuse it. Private results
+show **Private** and a stable reference alongside the name so identical
+labels remain distinct. Closing the account clears the picker and disables
+saving from a retained catch editor. See [private species sync](SYNC_STRATEGY.md#private-species).
+
 **Catalogue sources** displays the bundled credit without a network request.
 
 If a saved catch is missing or cannot be read, the editor reports that it is

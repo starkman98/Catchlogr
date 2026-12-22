@@ -11,6 +11,8 @@ namespace Catchlogr.Sync.Services;
 /// </summary>
 public class CatchSyncService : ICatchSyncService
 {
+    private readonly CustomSpeciesSync? _custom;
+    private HashSet<Guid> _confirmed = [];
     private readonly TripWindow _tripWindow;
     private readonly ICatchLocalRepository _localRepository;
     private readonly IFishingTripLocalRepository _tripRepository;
@@ -27,29 +29,41 @@ public class CatchSyncService : ICatchSyncService
         ICatchLocalRepository localRepository,
         IFishingTripLocalRepository tripRepository,
         ISyncMetadataRepository syncMetadata,
-        ICatchApiClient apiClient,
-        IPhotoApiClient photoApiClient,
+        CatchSyncClients clients,
         ILogger<CatchSyncService> logger,
-        IFishingTripApiClient tripApi,
-        IUploadPolicy? policy = null)
+        IUploadPolicy? policy = null,
+        CustomSpeciesSync? custom = null)
     {
-        _tripWindow = new(tripRepository, tripApi, logger, policy);
+        _custom = custom;
+        _tripWindow = new(tripRepository, clients.Trips, logger, policy);
         _localRepository = localRepository;
         _tripRepository = tripRepository;
         _syncMetadata = syncMetadata;
-        _apiClient = apiClient;
-        _photoApiClient = photoApiClient;
+        _apiClient = clients.Catches;
+        _photoApiClient = clients.Photos;
         _logger = logger;
         _policy = policy;
     }
 
     /// <inheritdoc/>
+    public CatchRefreshResult LastRefresh { get; private set; }
+
+    /// <inheritdoc/>
     public async Task SyncAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("[Sync] Starting catch sync using {ApiClient}.", _apiClient.GetType().Name);
+        if (_custom is not null) _confirmed = await _custom.ReconcileAsync(ct);
         await UploadDirtyCatchesAsync(ct);
-        await DownloadRemoteChangesAsync(ct);
+        var download = await DownloadRemoteChangesAsync(ct);
+        LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies : download;
         _logger.LogInformation("[Sync] Catch sync complete.");
+    }
+
+    private async Task<bool> CanUploadAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish is { IsDeleted: false, CustomSpeciesId: Guid id } && !_confirmed.Contains(id))
+            return false;
+        return _policy?.IsRejected(fish) != true && await _tripWindow.PrepareAsync(fish, ct);
     }
 
     private async Task UploadDirtyCatchesAsync(CancellationToken ct)
@@ -60,7 +74,7 @@ public class CatchSyncService : ICatchSyncService
         foreach (var dirtyCatch in dirtyCatches)
         {
             ct.ThrowIfCancellationRequested();
-            if (_policy?.IsRejected(dirtyCatch) == true || !await _tripWindow.PrepareAsync(dirtyCatch, ct))
+            if (!await CanUploadAsync(dirtyCatch, ct))
                 continue;
 
             try
@@ -72,7 +86,7 @@ public class CatchSyncService : ICatchSyncService
                 }
                 else if (dirtyCatch.ServerId is null)
                 {
-                    _logger.LogInformation("[Sync] Uploading new catch LocalId={Id} Species={Species}", dirtyCatch.Id, dirtyCatch.Species);
+                    _logger.LogInformation("[Sync] Uploading new catch LocalId={Id}", dirtyCatch.Id);
                     await UploadNewCatchAsync(dirtyCatch, ct);
                 }
                 else
@@ -187,7 +201,7 @@ public class CatchSyncService : ICatchSyncService
         return true;
     }
 
-    private async Task DownloadRemoteChangesAsync(CancellationToken ct)
+    private async Task<CatchRefreshResult> DownloadRemoteChangesAsync(CancellationToken ct)
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.Catch, ct);
         var syncFrom = DownloadWindow.Since(lastSync);
@@ -206,26 +220,25 @@ public class CatchSyncService : ICatchSyncService
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "[Sync] Network error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (TaskCanceledException ex)
         {
             _logger.LogWarning(ex, "[Sync] Timeout during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[Sync] Unexpected error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
 
-        if (remoteCatches.Count == 0)
-            return;
-
-        await CommitDownloadAsync(remoteCatches, ct);
+        return remoteCatches.Count == 0
+            ? CatchRefreshResult.Complete
+            : await CommitDownloadAsync(remoteCatches, ct);
     }
 
-    private async Task CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
+    private async Task<CatchRefreshResult> CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
     {
         var writes = new List<CatchLocalEntity>();
         foreach (var remoteCatch in remoteCatches)
@@ -233,24 +246,25 @@ public class CatchSyncService : ICatchSyncService
             ct.ThrowIfCancellationRequested();
             var trip = await FindLiveParentAsync(remoteCatch.FishingTripId, ct);
             if (trip is null)
-                return;
+                return CatchRefreshResult.Deferred;
 
             var existing = await FindCatchAsync(remoteCatch, ct);
-            if (existing is { IsDirty: false, SpeciesId: not null } && remoteCatch.SpeciesId is null)
+            if (!CanApplySpeciesIdentity(existing, remoteCatch))
             {
                 _logger.LogWarning("[Sync] Deferring catch download with missing species identity.");
-                return;
+                return remoteCatch.CustomSpeciesId is null ? CatchRefreshResult.Deferred : CatchRefreshResult.MissingSpecies;
             }
             if (!await CanUseParentAsync(existing, remoteCatch, trip.Id, ct))
             {
                 _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
-                return;
+                return CatchRefreshResult.Deferred;
             }
             if (await PrepareCatchAsync(existing, remoteCatch, trip, ct) is { } row)
                 writes.Add(row);
         }
 
         await _syncMetadata.CommitCatchesAsync(writes, remoteCatches.Max(c => c.LastModifiedAt), ct);
+        return CatchRefreshResult.Complete;
     }
 
     private async Task<bool> CanUseParentAsync(CatchLocalEntity? existing, CatchResponse remote,
@@ -318,8 +332,17 @@ public class CatchSyncService : ICatchSyncService
     private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
         => HasPendingPhotoWork(existing) || LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
 
+    private bool CanApplySpeciesIdentity(CatchLocalEntity? existing, CatchResponse remote)
+    {
+        if (remote.CustomSpeciesId is Guid id)
+            return remote.SpeciesId is null && _confirmed.Contains(id);
+        return remote.SpeciesId is not null || existing is not { IsDirty: false }
+            || (existing.SpeciesId is null && existing.CustomSpeciesId is null);
+    }
+
     private static bool MissingIdentity(CatchLocalEntity local, CatchResponse remote)
-        => local.SpeciesId is not null && remote.SpeciesId != local.SpeciesId;
+        => (local.SpeciesId is not null || local.CustomSpeciesId is not null) &&
+           (remote.SpeciesId != local.SpeciesId || remote.CustomSpeciesId != local.CustomSpeciesId);
 
     private static void LinkCreate(CatchLocalEntity local, CatchResponse remote)
     {
@@ -357,7 +380,7 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies);
+        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId);
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
@@ -370,6 +393,7 @@ public class CatchSyncService : ICatchSyncService
         IsDeleted = false,
         Species = r.Species,
         SpeciesId = r.SpeciesId,
+        CustomSpeciesId = r.CustomSpeciesId,
         OriginalSpecies = r.OriginalSpecies,
         Length = r.Length,
         Weight = r.Weight,
@@ -403,6 +427,7 @@ public class CatchSyncService : ICatchSyncService
         local.FishingTripServerId = remote.FishingTripId.ToString();
         local.Species = remote.Species;
         local.SpeciesId = remote.SpeciesId;
+        local.CustomSpeciesId = remote.CustomSpeciesId;
         local.OriginalSpecies = remote.OriginalSpecies;
         local.Length = remote.Length;
         local.Weight = remote.Weight;

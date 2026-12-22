@@ -83,6 +83,11 @@ public class CatchLocalRepository : ICatchLocalRepository
 
     private static void ValidateParent(SQLiteConnection db, CatchLocalEntity fish)
     {
+        if (fish.CustomSpeciesId is Guid id)
+        {
+            if (fish.SpeciesId is not null || db.Find<CustomSpeciesLocalEntity>(id)?.Name != fish.Species)
+                throw new TripValidationException("Choose a private species from this account.");
+        }
         var parent = db.Find<FishingTripLocalEntity>(fish.FishingTripLocalId);
         fish.FishingTripServerId = CatchParent.Require(parent, fish.CaughtAt).ServerId;
     }

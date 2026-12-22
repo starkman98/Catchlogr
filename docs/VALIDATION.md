@@ -159,7 +159,15 @@ container to run the authenticated end-boundary and species correction tests aga
 PostgreSQL and real SQLite, including restart and a lost upload reply.
 The same fixture checks planned-end creation, remote editing and removal.
 The upgrade checks that ambiguous species text and fractional seconds survive
-with null identity columns.
+with null identity columns. The fixture rejects unknown private references and
+dual identities and tests private create replay with two dependent catches.
+It exercises authenticated cross-account requests and commits a competing
+private create between lookup and insert for both same-owner and foreign
+collisions. Portable Mobile tests inject a private list outage on a clean
+account and verify that the visible trip shows both catches before the warning
+clears, including after an interrupted retry or opening details during recovery.
+They check page departure and account switching. Dashboard tests exercise a
+private first catch, rollback for a missing choice and replay after lost replies.
 
 ```powershell
 ./scripts/validate-docs.ps1
@@ -581,11 +589,12 @@ Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
 emulator initially connected. A confirmed account starts with an active trip
 and one unidentified löja. With the API stopped and airplane mode enabled,
 choose *Coregonus albula*, add gös by scientific synonym and makrill by English
-name, and relaunch. Check the three catches and original text directly on the
-resumed trip and in its catch editor. After restoring
-connectivity, check the accepted IDs and unchanged legacy instant via HTTP and
-reopen the saved selection. The journey captures the collision, offline list
-and reconnected editor.
+name, and relaunch. Check the resumed trip, three catches and original text. Save a separate
+private gös, restart offline and select that same private reference for another
+catch. Expect five catches. After restoring connectivity, check accepted IDs,
+one private choice shared by two catches and the unchanged legacy instant via
+HTTP. Reopen search and verify both gös choices. The journey captures collisions,
+offline counts and the reconnected picker.
 
 Run each dashboard journey separately on the isolated emulator.
 

@@ -17,6 +17,7 @@ public sealed class TripRefresh(AccountSession session, SaveRetry? retry = null)
     {
         _outing = (Owner, tripId);
         _reload = reload;
+        if (Retry is not null) Retry.VisibleTrip = Capture();
     }
 
     internal bool IsVisible(Func<CancellationToken, Task> reload) => _reload == reload;
@@ -28,6 +29,7 @@ public sealed class TripRefresh(AccountSession session, SaveRetry? retry = null)
         if (!IsVisible(reload)) return;
         _outing = default;
         _reload = null;
+        if (Retry is not null) Retry.VisibleTrip = null;
     }
 
     // A cancelled editor can return to this outing before the download finishes.

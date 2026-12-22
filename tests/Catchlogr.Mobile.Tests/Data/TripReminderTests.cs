@@ -83,7 +83,7 @@ public sealed class TripReminderTests : IAsyncDisposable
             return release.Task;
         });
         var sync = new AccountSyncOrchestrator(_session, new SyncOrchestrator(trips, catches,
-            NullLogger<SyncOrchestrator>.Instance), _trips, new CatchLocalRepository(_db));
+            NullLogger<SyncOrchestrator>.Instance), _trips, new CatchLocalRepository(_db), new CustomSpeciesStore(_db));
         var pending = sync.RefreshAsync(_ct);
         try
         {

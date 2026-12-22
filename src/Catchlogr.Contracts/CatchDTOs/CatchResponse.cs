@@ -20,4 +20,5 @@ public record CatchResponse(
     BaitDto? Bait,
     Guid? ClientCreateId = null,
     string? SpeciesId = null,
-    string? OriginalSpecies = null);
+    string? OriginalSpecies = null,
+    Guid? CustomSpeciesId = null);

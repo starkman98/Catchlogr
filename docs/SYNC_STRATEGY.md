@@ -33,21 +33,26 @@ flowchart TD
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
     TripDownload --> Reminder["Refresh the account reminder after a trip commit"]
     Reminder --> Weather["Revalidate candidates and retry missing weather"]
-    Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
-    Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
+    Weather --> Private["Replay pending private names and merge the account list"]
+    Private -.-> Pending
+    Private --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
+    Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
     Bounds -.-> Pending
-    CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
+    CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
-    CatchDownload --> Check["Recheck both dirty lists under lock"]
-    Check -->|Retryable saves remain| Backoff["Wait up to 30 seconds"]
+    CatchDownload -->|Automatic recovery after a complete batch| Reload["Reload matching visible trip from SQLite on the UI thread"]
+    Reload --> Check
+    CatchDownload -->|Other outcomes| Check["Check pending edits and incomplete private species refresh under lock"]
+    Check -->|Private refresh incomplete| Warning["Warn that history may be incomplete"]
+    Check -->|Retryable work remains| Backoff["Wait up to 30 seconds"]
     Backoff --> Schedule
     Check -->|Rejected edit| Problem["Show recovery action"]
 ```
 
 ## Local metadata
 
-Every synchronized row includes:
+Synchronized trips and catches include the following fields.
 
 | Field | Purpose |
 | --- | --- |
@@ -103,7 +108,7 @@ and the display snapshot in `species`. SQLite activation adds the nullable
 columns. Neither upgrade guesses identities. Downgrade drops classification
 and `originalSpecies` on PostgreSQL.
 
-POST and PUT resolve newly selected IDs against the same embedded catalogue as
+POST and PUT resolve newly selected catalogue IDs against the same embedded catalogue as
 the picker and store the preferred Swedish or fallback scientific label.
 The 100-character limit on `species` applies to the display label.
 `originalSpecies` uses PostgreSQL text so an older offline row can retain a
@@ -112,14 +117,46 @@ identification by PUT, meaningful offline text takes precedence over an older
 server label. A missing, empty or whitespace-only snapshot falls back to the
 stored text. Preserve the chosen value verbatim through later corrections.
 An unchanged ID retains its saved label even when the catalogue changes.
-A missing or null ID on PUT keeps any existing identity and rejects a conflicting
-text change. An unrecognized new ID returns 400. Unidentified catches still
+Omitting both identities on PUT keeps any existing identity and rejects a conflicting
+text change. An unrecognized new catalogue ID returns 400. Unidentified catches still
 accept free text.
 
 Create replay and revision guards apply to both fields. An upload reply
 missing the requested ID leaves work pending. A download missing an established
 ID on a clean row defers the batch and cursor. There is no automatic conversion
 from legacy text or a retired ID.
+
+### Private species
+
+Apply the PrivateSpecies migration and API update before upgrading clients.
+The picker writes an immutable name and generated GUID to the active account
+and backend database. The separate nullable catch field `customSpeciesId`
+is mutually exclusive with `speciesId`. Existing rows keep their classification.
+Downgrading drops private choices and references but leaves catch display text.
+
+Authenticated POST `/api/custom-species` accepts an `id` and `name`. The same
+ID and trimmed name replay safely. A different name for that account's ID
+returns 409. GET on the collection returns only the account's entries.
+GET by `/{id}`, conflicting creates from other accounts and attempts to attach
+inaccessible entries on catch POST or PUT return 404. The API resolves the
+saved label from the entry. Choosing another identity clears its predecessor
+while preserving original text. Names never enter the catalogue.
+
+Before catch upload, retry private creates and merge the full account list.
+Only a matching GUID and name confirm a pending choice. Unconfirmed dependencies
+defer catch uploads including photo work. A download referencing a missing
+choice defers the entire catch batch and cursor. If the private list fails or
+a private identity is missing, the trip screens warn that catch history may
+be incomplete. The foreground scheduler retries for this activation even with
+no dirty rows. A subsequent failed catch download keeps recovery pending until
+both the private list and catch batch succeed. Before clearing the warning, automatic recovery reloads
+the visible trip from SQLite if its account activation and target still match.
+If no trip was visible when the retry began, it can refresh one opened during
+the fetch. Leaving the page detaches its reload callback.
+
+Private choices have no cursor,
+rename or deletion operation. They remain pending even if the catch is cancelled
+and count toward logout preparation.
 
 ### Trip lifecycle
 
@@ -289,13 +326,13 @@ re-reads SQLite inside the account lock and only runs full sync for eligible
 work. Stopping the window, losing connectivity or closing the account cancels
 automatic work. There is no guarantee of progress while the app is suspended.
 
-After sync, both dirty lists determine whether to retry, even when individual
-uploads failed and the overall run returned normally. Retry delays are 2, 4, 8,
+After sync, pending trips, catches, private creations and incomplete private
+species refreshes determine whether to retry. Retry delays are 2, 4, 8,
 16 and then 30 seconds. Timeouts, HTTP 408, 429 and server errors leave work
-eligible. After three incomplete checks, the list and details show a Retry
-action. Other 4xx responses except 401 and trip 409 flag the specific trip or catch for
-review. That revision waits for an edit or explicit retry while independent
-rows can proceed. A rejected parent can also block an unlinked catch. If the
+eligible. After three incomplete upload checks, the list and details show a
+Retry action. Other upload 4xx responses except 401 and trip 409 flag the
+specific trip, catch or private creation for review. That revision waits for
+an edit or explicit retry while independent rows can proceed. A rejected parent can also block an unlinked catch. If the
 trip list cannot reach the server for an explicit Retry, it explains that
 the user should retry again when connected. A 401, including during weather
 enrichment or private photo caching, or an expired refresh stops sync until

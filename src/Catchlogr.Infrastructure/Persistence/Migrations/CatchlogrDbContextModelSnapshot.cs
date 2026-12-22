@@ -24,6 +24,7 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
 
             ConfigureCatch(modelBuilder);
             ConfigureCatchPhoto(modelBuilder);
+            ConfigureCustomSpecies(modelBuilder);
             ConfigureFishingTrip(modelBuilder);
             ConfigureApplicationUser(modelBuilder);
             ConfigureRoles(modelBuilder);
@@ -49,6 +50,9 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("CreateUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CustomSpeciesId")
                         .HasColumnType("uuid");
 
                     b.Property<double?>("Depth")
@@ -93,6 +97,8 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CustomSpeciesId");
+
                     b.HasIndex("LastModified");
 
                     b.HasIndex("TripId");
@@ -101,7 +107,10 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Catch_Create");
 
-                    b.ToTable("Catches");
+                    b.ToTable("Catches", t =>
+                        {
+                            t.HasCheckConstraint("CK_Catch_Species", "\"SpeciesId\" IS NULL OR \"CustomSpeciesId\" IS NULL");
+                        });
                 });
         }
 
@@ -141,6 +150,29 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("CatchPhotos");
+                });
+        }
+
+        private static void ConfigureCustomSpecies(ModelBuilder modelBuilder)
+        {
+            modelBuilder.Entity("Catchlogr.Domain.Entities.CustomSpecies", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("CustomSpecies");
                 });
         }
 
@@ -474,6 +506,11 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
         {
             modelBuilder.Entity("Catchlogr.Domain.Entities.Catch", b =>
                 {
+                    b.HasOne("Catchlogr.Domain.Entities.CustomSpecies", null)
+                        .WithMany()
+                        .HasForeignKey("CustomSpeciesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Catchlogr.Domain.Entities.FishingTrip", null)
                         .WithMany("Catches")
                         .HasForeignKey("TripId")
@@ -523,6 +560,15 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Catch");
+                });
+
+            modelBuilder.Entity("Catchlogr.Domain.Entities.CustomSpecies", b =>
+                {
+                    b.HasOne("Catchlogr.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
         }
 
@@ -591,7 +637,7 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                 {
                     b.Navigation("Catches");
                 });
-        }
 #pragma warning restore 612, 618
+        }
     }
 }

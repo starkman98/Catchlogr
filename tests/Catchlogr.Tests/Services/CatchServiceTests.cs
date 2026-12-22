@@ -36,7 +36,8 @@ public class CatchServiceTests
             _repo,
             _tripRepo,
             _currentUserContext,
-            _photoService);
+            _photoService,
+            new CustomSpeciesService(Substitute.For<ICustomSpeciesRepository>(), _currentUserContext));
     }
 
     [Fact]

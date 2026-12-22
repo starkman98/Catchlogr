@@ -20,7 +20,8 @@ public static class CatchRequestMapping
         MapToBaitDto(c),
         c.ClientCreateId,
         c.SpeciesId,
-        c.OriginalSpecies);
+        c.OriginalSpecies,
+        c.CustomSpeciesId);
 
     private static bool HasBait(CatchLocalEntity c)
     {

@@ -43,7 +43,7 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
         catches.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(call => _fish.Where(c => c.LastModifiedAt > call.Arg<DateTime>()).ToList());
         _sync = new(new FishingTripSyncService(_parents, _metadata, trips, NullLogger<FishingTripSyncService>.Instance),
-            new CatchSyncService(_children, _parents, _metadata, catches, _photos, NullLogger<CatchSyncService>.Instance, trips),
+            new CatchSyncService(_children, _parents, _metadata, new(catches, _photos, trips), NullLogger<CatchSyncService>.Instance),
             NullLogger<SyncOrchestrator>.Instance);
     }
 

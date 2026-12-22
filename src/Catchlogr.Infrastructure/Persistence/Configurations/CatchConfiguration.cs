@@ -13,6 +13,10 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
             .HasDatabaseName("UX_Catch_Create");
 
         builder.HasKey(c => c.Id);
+        builder.HasOne<CustomSpecies>().WithMany().HasForeignKey(c => c.CustomSpeciesId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint("CK_Catch_Species",
+            "\"SpeciesId\" IS NULL OR \"CustomSpeciesId\" IS NULL"));
 
         builder.HasOne<FishingTrip>()
             .WithMany(t => t.Catches)

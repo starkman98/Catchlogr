@@ -40,9 +40,8 @@ public class CatchSyncServiceTests
             _localRepository,
             _tripRepository,
             _syncMetadata,
-            _apiClient,
-            _photoApiClient,
-            NullLogger<CatchSyncService>.Instance, Substitute.For<IFishingTripApiClient>());
+            new(_apiClient, _photoApiClient, Substitute.For<IFishingTripApiClient>()),
+            NullLogger<CatchSyncService>.Instance);
 
         _localRepository.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([]);
         _localRepository.SaveFromServerAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);

@@ -169,7 +169,7 @@ def new_report(args):
         "dashboard-start-light": "Start a trip offline, add one fish, restart and reconnect in light mode.",
         "dashboard-start-dark": "Start a trip offline, add one fish, restart and reconnect in dark mode.",
         "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
-        "fish-catalogue": "Identify löja and log gös and makrill offline, then verify all three identities after reconnect.",
+        "fish-catalogue": "Identify löja, log gös and makrill, and reuse private gös offline. Verify all five catches after reconnect.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
         "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage and lost create replies, verify Catches (1), and isolate accounts.",
