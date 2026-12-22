@@ -219,6 +219,7 @@ public sealed class DashboardTests : IAsyncDisposable
     /// <summary>A delayed catch download updates the already open outing after an interrupted pull.</summary>
     [Theory]
     [InlineData("visible")]
+    [InlineData("cancelBeforeCommit")]
     [InlineData("editor")]
     [InlineData("reactivated")]
     [InlineData("history")]
@@ -259,6 +260,8 @@ public sealed class DashboardTests : IAsyncDisposable
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         details.Name.Should().Be("Coast");
         details.CatchesCount.Should().Be(0);
+        if (destination == "cancelBeforeCommit")
+            await CancelBeforeCommitAsync(details, trip.Id);
         await _fish.SaveFromServerAsync(new()
         {
             FishingTripLocalId = trip.Id, FishingTripServerId = trip.ServerId, Species = "Pike",
@@ -269,7 +272,7 @@ public sealed class DashboardTests : IAsyncDisposable
         pending.SetResult();
         await refresh;
         await _nav.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
-        if (destination == "visible")
+        if (destination is "visible" or "cancelBeforeCommit")
         {
             home.Trips.Single().CatchCount.Should().Be(1);
             details.CatchesCount.Should().Be(1);
@@ -277,6 +280,19 @@ public sealed class DashboardTests : IAsyncDisposable
         }
         else
             details.CatchesCount.Should().Be(0);
+    }
+
+    private async Task CancelBeforeCommitAsync(FishingTripDetailsViewModel details, int tripId)
+    {
+        await details.AddCatchCommand.ExecuteAsync(null);
+        await _nav.Received().GoToAsync(AppRoutes.NewCatch(tripId), Arg.Any<CancellationToken>());
+        details.OnPageDisappearing();
+        var editor = new AddEditCatchViewModel(_ui, _nav, _fish, _trips, Substitute.For<IPhotoCaptureService>());
+        editor.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = tripId.ToString() });
+        await editor.CancelCommand.ExecuteAsync(null);
+        await _nav.Received().GoToAsync("..", Arg.Any<CancellationToken>());
+        await details.OnPageAppearingAsync(_ct);
+        details.CatchesCount.Should().Be(0);
     }
 
     private async Task ChangeDestinationAsync(string destination, FishingTripDetailsViewModel details,

@@ -173,7 +173,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     /// <summary>Register for completion of the local-first dashboard refresh.</summary>
     public Task OnPageAppearingAsync(CancellationToken ct = default)
     {
-        _refresh?.Show(LoadAsync);
+        _refresh?.Show(_tripLocalId, LoadAsync);
         return LoadAsync(ct);
     }
 
