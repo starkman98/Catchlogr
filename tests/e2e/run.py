@@ -171,7 +171,7 @@ def new_report(args):
         "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
         "fish-catalogue": "Identify löja, log gös and makrill, and reuse private gös offline. Verify all five catches after reconnect.",
         "empty-tallies": "Recreate a tally, restart offline with two memberships and verify three details and a photo after reconnect.",
-        "tally-taps": "Count ten quick fish, undo one, restart offline and verify nine and exact tap times on reconnect.",
+        "tally-taps": "Mix exact, interval and unknown fish, undo to zero, burst to nine and verify timing on reconnect.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
         "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage and lost create replies, verify Catches (1), and isolate accounts.",

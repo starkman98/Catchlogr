@@ -24,7 +24,7 @@ flowchart TD
     Database[(PostgreSQL)]
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
-    ViewModels -->|Capture quick taps| Taps["Trip queue in the active account"]
+    ViewModels -->|Capture taps and groups| Taps["Trip queue in the active account"]
     Taps -->|Save in input order| Repositories
     ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
     Visible -->|Read updated outing, tallies and catches| Repositories
@@ -187,8 +187,16 @@ Clearing a known end keeps the outing closed.
 On an active trip, **Add tally** beside **Add Catch** opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.
-**+** records one quick fish at the instant of the tap. **−** undoes the
-last remaining quick addition for that species. The Quick count excludes
+**+** records one quick fish at the instant of the tap. **Add several**
+opens a form within the species row. Enter a positive whole number. Leave
+timing **Unknown** or choose **Approximate interval** and enter both local
+dates and 24-hour times (HH:mm). The end must follow the start. Ambiguous
+or nonexistent local times during clock changes require correction. **Add fish**
+queues the group once. Cancel discards the draft. An unchanged resubmission
+after a failed local write reuses the same operation ID.
+
+**−** consumes one fish from the last remaining addition for that species,
+regardless of its reported time. A partial group keeps its timing. The Quick count excludes
 detailed catches. Minus becomes available as soon as an addition is queued
 for that species. Each account activation keeps a per-trip queue across page
 changes. History, reopening and ending a trip wait for pending writes. Both

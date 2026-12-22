@@ -66,17 +66,22 @@ public sealed partial class TallyPanel : BaseViewModel
         ObserveInput(queue, trip.IsActive == true);
         _view ??= new();
         _reload = reload;
-        if (!Rows.Select(Identity).SequenceEqual(rows.Select(Identity)))
+        UpdateRows(rows);
+    }
+
+    private void UpdateRows(TallyRow[] rows)
+    {
+        var existing = Rows.ToDictionary(Identity);
+        for (var i = 0; i < rows.Length; i++)
         {
-            Rows = rows;
-            return;
-        }
-        foreach (var (current, next) in Rows.Zip(rows))
-        {
+            var next = rows[i];
+            if (!existing.TryGetValue(Identity(next), out var current)) continue;
+            rows[i] = current;
             current.Quick = next.Quick;
             if (_queue?.Pending(_trip).IsCompleted == true) current.AdditionPending = false;
             current.Total = next.Total;
         }
+        if (!Rows.SequenceEqual(rows)) Rows = rows;
     }
 
     private void ObserveInput(TapQueue? queue, bool active)
@@ -97,23 +102,39 @@ public sealed partial class TallyPanel : BaseViewModel
     private static (string?, Guid?, string) Identity(TallyRow row) => (row.SpeciesId, row.CustomSpeciesId, row.Label);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task PlusAsync(TallyRow row) => Enqueue(row, Clock.GetUtcNow().UtcDateTime);
+    private Task PlusAsync(TallyRow row) => Enqueue(row, new(Guid.NewGuid(), Clock.GetUtcNow().UtcDateTime));
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task MinusAsync(TallyRow row) => Enqueue(row, null);
+    private Task MinusAsync(TallyRow row) => Enqueue(row, new(Guid.NewGuid(), null));
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task SaveBatchAsync(TallyRow row)
+    {
+        if (!CanCount(row) || !row.Editor.IsOpen) return Task.CompletedTask;
+        try
+        {
+            return Enqueue(row, row.Editor.Submit());
+        }
+        catch (TripValidationException error)
+        {
+            return _ui.DisplayAlertAsync("Add several", error.Message, "OK");
+        }
+    }
+
+    private bool CanCount(TallyRow row) => Editable && Rows.Contains(row);
 
     // Capture on the UI thread before waiting for any older write. Navigation may
     // detach the view, but a submitted edit still belongs to the original account.
-    private async Task Enqueue(TallyRow row, DateTime? caughtAt)
+    private async Task Enqueue(TallyRow row, PendingTap operation)
     {
-        if (!Editable || !Rows.Contains(row)) return;
+        if (!CanCount(row)) return;
         if (_scope is null || _queue is null) return;
         var queue = _queue;
         var scope = _scope;
         var key = new TallyKey(_trip, row.SpeciesId, row.CustomSpeciesId);
-        var operation = new PendingTap(Guid.NewGuid(), caughtAt);
-        if (caughtAt.HasValue) row.AdditionPending = true;
+        if (operation.IsAddition) row.AdditionPending = true;
         var saved = await SaveTapAsync(queue, scope, key, operation);
+        if (!saved) row.Editor.Restore(operation);
         if (queue.Pending(key.TripId).IsCompleted && Current(key.TripId, scope))
             await RefreshCountsAsync(saved);
     }

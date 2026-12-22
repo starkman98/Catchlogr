@@ -7,5 +7,5 @@ internal sealed class TripTotal
     public int Id { get; set; }
 
     /// <summary>Live catches.</summary>
-    public int Total { get; set; }
+    public long Total { get; set; }
 }

@@ -58,6 +58,15 @@ public sealed class AuthenticationAndAuthorizationTests
         (await Put(owner.AccessToken, counted with { revision = 5, removed = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await Put(owner.AccessToken, create with { revision = 5, removed = true })).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await Put(owner.AccessToken, counted with { revision = 5, taps = [tap, tap] })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var group = new QuickTap(Guid.NewGuid(), null) { Batch = new(3, QuickBatch.Unknown) };
+        var grouped = new TallyDto(id, trip.Id, null, custom.Id, 5, false, [new(tap.id, tap.caughtAt), group]);
+        (await Put(other.AccessToken, grouped)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Put(owner.AccessToken, grouped)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var rewrite = grouped with { Revision = 6, Taps = [grouped.Taps![0], group with { Batch = new(2, QuickBatch.Unknown) }] };
+        (await Put(owner.AccessToken, rewrite)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var invalid = new QuickTap(Guid.NewGuid(), null) { Batch = new(1, QuickBatch.Approximate, tap.caughtAt) };
+        (await Put(owner.AccessToken, grouped with { Revision = 6, Taps = [.. grouped.Taps!, invalid] }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var denied = await SendAuthorizedAsync(client, HttpMethod.Get, path, other.AccessToken);
         (await denied.Content.ReadAsStringAsync(ct)).Should().Be("[]");
     }

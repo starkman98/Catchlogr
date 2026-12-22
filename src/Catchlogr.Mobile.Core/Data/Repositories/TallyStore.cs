@@ -52,11 +52,11 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         {
             if (Editable(db, scope, key) is not { IsDeleted: false } row)
                 throw new TripValidationException("Reopen the tally.");
-            var (operation, caughtAt) = command;
+            var (operation, caughtAt, batch) = command;
             var taps = QuickTap.Read(row.TapHistory);
             var skipped = ReadEmptyUndos(row);
             if (skipped.Contains(operation) || taps.Any(t => t.Id == operation)) return;
-            if (QuickFish.Resolve(taps, operation, caughtAt) is not { } tap)
+            if (QuickFish.Resolve(taps, operation, caughtAt, batch) is not { } tap)
             {
                 skipped.Add(operation);
                 row.EmptyUndoIds = JsonSerializer.Serialize(skipped);

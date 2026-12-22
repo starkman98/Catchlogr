@@ -169,9 +169,12 @@ public sealed class DashboardTests : IAsyncDisposable
         var panel = details.Tallies!;
         var row = panel.Rows.Single();
         var accepted = panel.PlusCommand.ExecuteAsync(row);
+        row.Editor.OpenCommand.Execute(null);
+        row.Editor.Quantity = "3";
         var end = cancel ? details.EndTripCommand : details.EndUnknownCommand;
         var closing = end.ExecuteAsync(null);
         var editing = panel.CanEdit;
+        await panel.SaveBatchCommand.ExecuteAsync(row);
         var latePlus = panel.PlusCommand.ExecuteAsync(row);
         var lateMinus = panel.MinusCommand.ExecuteAsync(row);
         var ignored = latePlus.IsCompletedSuccessfully && lateMinus.IsCompletedSuccessfully;
@@ -339,6 +342,112 @@ public sealed class DashboardTests : IAsyncDisposable
         merged.Id.Should().Be(remote.Id);
         merged.Revision.Should().Be(3);
         merged.Taps!.Select(t => t.Id).Should().Equal(earlier.Id, local.Id);
+    }
+
+    /// <summary>A local failure after commit keeps the same operation on resubmission.</summary>
+    [Fact]
+    public async Task Tally_BatchRetryAfterLocalAcknowledgementLoss()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        release.SetResult();
+        var real = new TallyStore(_db);
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        var row = panel.Rows.Single();
+        row.Editor.OpenCommand.Execute(null);
+        row.Editor.Quantity = "3";
+        await real.SetAsync(_db.Connection, new(trip, "urn:lsid:dyntaxa.se:Taxon:206198", null), true, _ct);
+        await details.OnPageAppearingAsync(_ct);
+        panel.Rows.Should().HaveCount(2).And.Contain(row);
+        var failed = false;
+        store.TapAsync(_db.Connection, Arg.Any<TallyKey>(), Arg.Any<PendingTap>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                await real.TapAsync(_db.Connection, call.Arg<TallyKey>(), call.Arg<PendingTap>(), _ct);
+                if (failed) return;
+                failed = true;
+                throw new IOException("lost result");
+            });
+        await panel.SaveBatchCommand.ExecuteAsync(row);
+        row.Editor.IsOpen.Should().BeTrue();
+        row.Editor.Quantity.Should().Be("3");
+        await panel.SaveBatchCommand.ExecuteAsync(row);
+        row.Editor.IsOpen.Should().BeFalse();
+        row.Quick.Should().Be(3);
+    }
+
+    /// <summary>Grouped input drains before closure, even when submitted twice and immediately corrected.</summary>
+    [Fact]
+    public async Task Tally_BatchDrainsBeforeEnd()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        var row = panel.Rows.Single();
+        row.Editor.OpenCommand.Execute(null);
+        row.Editor.Quantity = "3";
+        var first = panel.SaveBatchCommand.ExecuteAsync(row);
+        var duplicate = panel.SaveBatchCommand.ExecuteAsync(row);
+        var enabled = row.CanUndo;
+        var minus = panel.MinusCommand.ExecuteAsync(row);
+        var end = details.EndUnknownCommand.ExecuteAsync(null);
+        release.SetResult();
+        await Task.WhenAll(first, duplicate, minus, end);
+        enabled.Should().BeTrue();
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(2);
+    }
+
+    /// <summary>Mix reported times and check species and history after a real account reopen.</summary>
+    [Fact]
+    public async Task Tally_MixedAdditionsPreservePhotoAndDetailsAtZero()
+    {
+        var account = Guid.NewGuid();
+        await _db.ActivateAsync(account, _ct);
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-2) }, _ct);
+        var photo = await SeedDetailsAsync(trip);
+        var details = Details(trip);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        await PrepareAsync(panel, "gös");
+        var row = panel.Rows.Single();
+        await panel.PlusCommand.ExecuteAsync(row);
+        var day = DateTime.Today.AddDays(-1);
+        row.Editor.OpenCommand.Execute(null);
+        row.Editor.Quantity = "3";
+        row.Editor.TimingIndex = 1;
+        row.Editor.FromDate = row.Editor.ToDate = day;
+        row.Editor.FromTime = "09:15";
+        row.Editor.ToTime = "10:30";
+        await panel.SaveBatchCommand.ExecuteAsync(row);
+        row.Editor.OpenCommand.Execute(null);
+        row.Editor.Quantity = "2";
+        await panel.SaveBatchCommand.ExecuteAsync(row);
+        await panel.MinusCommand.ExecuteAsync(row);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(account, _ct);
+        await details.OnPageAppearingAsync(_ct);
+        row = panel.Rows.Single();
+        row.Quick.Should().Be(5);
+        row.Total.Should().Be(7);
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(9);
+        for (var left = 4; left >= 0; left--)
+        {
+            await panel.MinusCommand.ExecuteAsync(row);
+            row.Quick.Should().Be(left);
+            details.CatchesCount.Should().Be(left + 4);
+        }
+        panel.Rows.Single().Total.Should().Be(2);
+        (await _fish.GetByIdAsync(photo.Id, _ct)).Should().BeEquivalentTo(photo);
+        var saved = (await new TallyStore(_db).ListAsync(trip, _ct)).Single();
+        var taps = QuickTap.Read(saved.TapHistory);
+        taps[1].Batch.Should().Be(new QuickBatch(3, QuickBatch.Approximate,
+            day.AddHours(9.25).ToUniversalTime(), day.AddHours(10.5).ToUniversalTime()));
+        taps[2].Batch.Should().Be(new QuickBatch(2, QuickBatch.Unknown));
+        taps.Skip(1).Should().OnlyContain(t => t.CaughtAt == null);
+        taps.Skip(3).Select(t => t.UndoOf).Should().Equal(taps[2].Id, taps[2].Id,
+            taps[1].Id, taps[1].Id, taps[1].Id, taps[0].Id);
     }
 
     /// <summary>Queued taps retain their own instants, independent of clock order and existing details.</summary>

@@ -53,4 +53,59 @@ public sealed class TallyServiceTests
             _service.SaveAsync(_request.Id, _request with { Removed = false }, _ct));
         await _repository.DidNotReceiveWithAnyArgs().SaveAsync(null!, null, _ct);
     }
+
+    /// <summary>A legacy tap stays exact while corrections consume newer groups one unit at a time.</summary>
+    [Fact]
+    public void MixedHistoryPreservesTapAndCountsRemainingUnits()
+    {
+        const string legacy = """[{"Id":"00000000-0000-0000-0000-000000000001","CaughtAt":"2026-07-14T14:00:00.1234567Z","UndoOf":null}]""";
+        Assert.Equal(legacy, QuickTap.Write(QuickTap.Read(legacy)));
+        const string groups = """
+            {"Id":"00000000-0000-0000-0000-000000000002","Batch":{"Quantity":3,"Precision":"Approximate","FromUtc":"2026-07-14T10:00:00Z","ToUtc":"2026-07-14T12:00:00Z"}},
+            {"Id":"00000000-0000-0000-0000-000000000003","Batch":{"Quantity":2,"Precision":"Unknown"}},
+            {"Id":"00000000-0000-0000-0000-000000000004","UndoOf":"00000000-0000-0000-0000-000000000003"}
+            """;
+        Assert.Equal(5, QuickFish.Count(legacy[..^1] + "," + groups + "]"));
+    }
+
+    /// <summary>Malformed batches cannot be persisted, combined with exact times or disguised as undo.</summary>
+    [Fact]
+    public async Task RejectMalformedGroups()
+    {
+        var time = DateTime.UtcNow;
+        var batch = new QuickBatch(2, QuickBatch.Approximate, time, time.AddHours(1));
+        var tap = new QuickTap(Guid.NewGuid(), null) { Batch = batch };
+        QuickTap[] invalid = [
+            tap with { Batch = batch with { Quantity = 0 } },
+            tap with { Batch = batch with { Quantity = -1 } },
+            tap with { Batch = batch with { Precision = "Exact" } },
+            tap with { Batch = batch with { Precision = QuickBatch.Unknown } },
+            tap with { Batch = batch with { FromUtc = null } },
+            tap with { Batch = batch with { ToUtc = null } },
+            tap with { Batch = batch with { ToUtc = time } },
+            tap with { Batch = batch with { ToUtc = time.AddTicks(-1) } },
+            tap with { Batch = batch with { FromUtc = time.ToLocalTime() } },
+            tap with { CaughtAt = time },
+            tap with { UndoOf = Guid.NewGuid() }
+        ];
+        foreach (var bad in invalid)
+        {
+            var request = _request with { Removed = false, Taps = [bad] };
+            await Assert.ThrowsAsync<BusinessRuleException>(() => _service.SaveAsync(request.Id, request, _ct));
+        }
+        await _repository.DidNotReceiveWithAnyArgs().SaveAsync(null!, null, _ct);
+    }
+
+    /// <summary>Replay keeps the original addition immutable, even for large quantities.</summary>
+    [Fact]
+    public void PartialUndoPreservesIntervalAndIdentity()
+    {
+        var time = DateTime.UtcNow;
+        var batch = new QuickBatch(int.MaxValue, QuickBatch.Approximate, time.AddMinutes(-20), time);
+        var tap = new QuickTap(Guid.NewGuid(), null) { Batch = batch };
+        QuickTap[] history = [new(Guid.NewGuid(), time), tap, new(Guid.NewGuid(), null, tap.Id)];
+        Assert.Equal(tap with { Batch = batch with { Quantity = int.MaxValue - 1 } }, QuickFish.Remaining(history).Peek());
+        Assert.Equal((long)int.MaxValue + 1, QuickFish.Count(QuickTap.Write(history[..2])));
+        Assert.Equal(tap, history[1]);
+    }
 }

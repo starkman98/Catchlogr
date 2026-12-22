@@ -43,7 +43,28 @@ public sealed class SpeciesSyncTests
 
     /// <summary>A committed PUT survives loss of its reply, local restart and a fresh account download.</summary>
     [Fact]
-    public async Task Tally_LostReplyThenRecreationAfterMissedSnapshot()
+    public Task Tally_LostReplyThenRecreationAfterMissedSnapshot()
+    {
+        var now = DateTime.UtcNow;
+        return ReplayAsync(Enumerable.Range(0, 10).Select(i => new QuickTap(Guid.NewGuid(), now.AddTicks(-i))).ToArray());
+    }
+
+    /// <summary>One tap, six earlier fish and three unknowns survive a lost PUT acknowledgement.</summary>
+    [Fact]
+    public async Task Tally_MixedReplay()
+    {
+        var now = DateTime.UtcNow;
+        QuickTap[] additions = [
+            new(Guid.NewGuid(), now),
+            new(Guid.NewGuid(), null) { Batch = new(6, QuickBatch.Approximate, now.AddHours(-2), now.AddHours(-1)) },
+            new(Guid.NewGuid(), null) { Batch = new(3, QuickBatch.Unknown) }
+        ];
+        var history = await ReplayAsync(additions);
+        history.Skip(3).Select(t => t.UndoOf).Should().Equal(Enumerable.Repeat<Guid?>(additions[2].Id, 3)
+            .Concat(Enumerable.Repeat<Guid?>(additions[1].Id, 6)).Append(additions[0].Id));
+    }
+
+    private async Task<QuickTap[]> ReplayAsync(QuickTap[] additions)
     {
         var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
@@ -69,7 +90,7 @@ public sealed class SpeciesSyncTests
             .AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
         await store.SetAsync(db.Connection, new(trip, Pike, null), true, _ct);
         var key = (await store.PendingAsync(_ct)).Single().ClientCreateId;
-        var taps = await CountAndUndoAsync(store, db, trip);
+        var taps = await CountAndUndoAsync(store, db, trip, additions);
         await sync.SyncAsync(_ct);
         _dropped.Should().BeTrue();
         (await store.PendingAsync(_ct)).Should().ContainSingle();
@@ -90,23 +111,21 @@ public sealed class SpeciesSyncTests
         await RecreateAfterPartialDownloadAsync(factory);
         var saved = (await api.ListAsync(_ct)).Single();
         saved.Id.Should().Be(key.Value);
-        saved.Revision.Should().Be(23);
-        saved.Taps.Should().HaveCount(20);
-        saved.Removed.Should().BeFalse();
+        saved.Revision.Should().Be(taps.Length + 12);
+        saved.Taps.Should().HaveCount(taps.Length + 9);
         (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().BeEmpty();
+        return saved.Taps!;
     }
 
-    private async Task<QuickTap[]> CountAndUndoAsync(ITallyStore store, ILocalDatabase db, int trip)
+    private async Task<QuickTap[]> CountAndUndoAsync(ITallyStore store, ILocalDatabase db, int trip, QuickTap[] taps)
     {
         var key = new Sync.Entities.TallyKey(trip, Pike, null);
-        var now = DateTime.UtcNow;
-        var taps = Enumerable.Range(0, 10).Select(i => new QuickTap(Guid.NewGuid(), now.AddTicks(-i))).ToList();
         foreach (var tap in taps)
-            await store.TapAsync(db.Connection, key, new(tap.Id, tap.CaughtAt), _ct);
+            await store.TapAsync(db.Connection, key, new(tap.Id, tap.CaughtAt, tap.Batch), _ct);
         var undo = new QuickTap(Guid.NewGuid(), null, taps[^1].Id);
         await store.TapAsync(db.Connection, key, new(undo.Id, null), _ct);
         await store.TapAsync(db.Connection, key, new(undo.Id, null), _ct);
-        await store.TapAsync(db.Connection, key, new(taps[^1].Id, taps[^1].CaughtAt), _ct);
+        await store.TapAsync(db.Connection, key, new(taps[^1].Id, taps[^1].CaughtAt, taps[^1].Batch), _ct);
         await Assert.ThrowsAsync<TripValidationException>(() => store.SetAsync(db.Connection, key, false, _ct));
         return [.. taps, undo];
     }

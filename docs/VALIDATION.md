@@ -168,6 +168,9 @@ installation received the trip before its memberships. The next migration
 preserves existing removed memberships with empty history. Authenticated tests
 replay ten exact additions and one undo after a lost response, check a fresh
 download including device ticks and remove only after undoing the rest.
+The same lost-reply test repeats with one tap, six earlier fish in an
+approximate interval and three with unknown timing. It checks all ten
+correction targets and the original metadata after a fresh download.
 It exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
@@ -619,11 +622,18 @@ removal, offline restart, reconnect and return to History.
 Run `python3 tests/e2e/run.py --scenario tally-taps` on an isolated emulator
 with its clock within two seconds of the host. Resume an empty active trip,
 stop the API, prepare gös, tap **+** ten times and **−** once. Expect Quick,
-Total and Catches to agree at each step. Undo the remaining nine. Send ten
+Total and Catches to agree at each step. Undo the remaining nine.
+
+Run away from local midnight so today's 00:00–00:01 interval precedes the
+next tap. Tap **+** once, use **Add several** for three fish in that interval
+and two with unknown timing. Expect six. Undo once and restart offline with
+five. Check the persisted interval and unknown group, undo the other unknown
+fish, then the three earlier fish and the exact tap. Expect the row at zero.
+Capture the partial group and zero states. Send ten
 pluses and one immediate minus in one touch sequence without polling counts
 between taps. Expect nine. With the app stopped offline, the journey reads the
 disposable E2E package's SQLite history using `run-as` and a temporary copy.
-Restart offline with nine, reconnect and compare all 31 operations in order,
+Restart offline with nine, reconnect and compare all 40 operations in order,
 including GUIDs, exact UTC strings and undo targets. Check the first ten times
 against the tap windows, no detailed catches and nine in History. Capture ten,
 burst, restart, reconnect and History. Portable tests inject delayed writes,

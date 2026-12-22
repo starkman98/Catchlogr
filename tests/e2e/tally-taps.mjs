@@ -45,6 +45,51 @@ async function restartWithHistory() {
   return history;
 }
 
+async function addSeveral(quantity, earlier) {
+  await android.tapText('Add several');
+  await android.fill('BatchQuantity', String(quantity));
+  if (earlier) {
+    await android.click('BatchTiming');
+    await android.tapText('Approximate interval');
+    await android.scrollTo('BatchTo');
+    await android.fill('BatchFrom', '00:00');
+    await android.fill('BatchTo', '00:01');
+  }
+  await android.scrollTo('SaveBatch');
+  await android.click('SaveBatch');
+}
+
+async function mixed() {
+  await step('Add an exact fish, three earlier fish and two unknown fish');
+  await android.tapText('+');
+  await counts(1);
+  await addSeveral(3, true);
+  await counts(4);
+  await addSeveral(2, false);
+  await counts(6);
+  await android.tapText('−');
+  await counts(5);
+  const history = await restartWithHistory();
+  const [exact, earlier, unknown, correction] = history.slice(20);
+  assert(exact.caughtAt.endsWith('Z'));
+  assert.equal(earlier.caughtAt, null);
+  assert.equal(unknown.caughtAt, null);
+  assert.equal(earlier.batch.precision, 'Approximate');
+  assert.equal(earlier.batch.quantity, 3);
+  assert(Date.parse(earlier.batch.toUtc) < Date.parse(exact.caughtAt));
+  assert.equal(Date.parse(earlier.batch.toUtc) - Date.parse(earlier.batch.fromUtc), 60000);
+  assert.deepEqual(unknown.batch, { quantity: 2, precision: 'Unknown', fromUtc: null, toUtc: null });
+  assert.equal(correction.undoOf, unknown.id);
+  await counts(5);
+  await android.capture(`${artifacts}/mixed-offline`);
+  for (let left = 4; left >= 0; left--) {
+    await android.tapText('−');
+    await counts(left);
+  }
+  await android.capture(`${artifacts}/mixed-zero`);
+  return history;
+}
+
 async function offline() {
   await step('Prepare gös offline and count ten quick fish');
   await android.click('OpenTally');
@@ -68,12 +113,16 @@ async function offline() {
     await android.tapText('−');
     await counts(remaining);
   }
+  const partial = await mixed();
+  await step('Verify undo order and rapid taps after returning to zero');
   await burst();
   await counts(9);
   await android.capture(`${artifacts}/burst`);
   const history = await restartWithHistory();
-  assert.equal(history.length, 31);
-  assert.equal(history[30].undoOf, history[29].id);
+  assert.equal(history.length, 40);
+  assert.deepEqual(history.slice(0, 24), partial);
+  assert.deepEqual(history.slice(24, 29).map(t => t.undoOf), [22, 21, 21, 21, 20].map(i => history[i].id));
+  assert.equal(history[39].undoOf, history[38].id);
   await counts(9);
   await android.capture(`${artifacts}/offline`);
   return { windows, history };
@@ -91,7 +140,7 @@ async function verify(headers, trip, { windows, history }) {
   assert.equal(row.removed, false);
   assert.deepEqual(row.taps, history);
   assert.equal(new Set(row.taps.map(t => t.id)).size, history.length);
-  for (const tap of history.slice(20, 30)) assert(tap.caughtAt.endsWith('Z'));
+  for (const tap of history.slice(29, 39)) assert(tap.caughtAt.endsWith('Z'));
   windows.forEach(([start, end], i) => {
     const time = row.taps[i].caughtAt;
     assert(time.endsWith('Z'));
@@ -113,7 +162,7 @@ try {
   const headers = await fixtureHeaders();
   const trip = await jsonRequest(API + '/api/fishing-trips', {
     method: 'POST', headers,
-    body: JSON.stringify({ name: TRIP, startTime: new Date(Date.now() - 3600000).toISOString(), isActive: true }),
+    body: JSON.stringify({ name: TRIP, startTime: new Date(Date.now() - 86400000).toISOString(), isActive: true }),
   });
   await android.start();
   await signIntoFixture(android, 'populated');

@@ -249,7 +249,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
             TripLocalIdQuery = (await _trips.GetAllAsync(_ct)).Single().Id.ToString()
         };
         await PrepareDetailsAsync(page, details, api, choice);
-        int? countWhenCleared = null;
+        long? countWhenCleared = null;
         _retry.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SaveRetry.HasProblem) && !_retry.HasProblem)

@@ -80,7 +80,7 @@ public class FishingTripLocalEntity : ILocalSyncRow
     [Ignore] public bool NeedsResolution => !EndTime.HasValue && IsActive != false;
 
     /// <summary>Number of live detailed catches in history.</summary>
-    [Ignore] public int CatchCount { get; set; }
+    [Ignore] public long CatchCount { get; set; }
 
     /// <summary>Trip state displayed in history and details.</summary>
     [Ignore] public string Status => EndTime.HasValue ? "Ended" : IsActive switch

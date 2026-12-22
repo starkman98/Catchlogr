@@ -134,7 +134,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     public bool IsConditionsCardAvailable => IsWeatherAvailable || IsMoonPhaseAvailable;
 
     /// <summary>Number of catches connected to the selected trip.</summary>
-    public int CatchesCount => Catches.Count + (Tallies?.Rows.Sum(row => row.Quick) ?? 0);
+    public long CatchesCount => Catches.Count + (Tallies?.Rows.Sum(row => row.Quick) ?? 0);
 
     /// <summary>
     /// Set by Shell navigation when opening the trip details page.

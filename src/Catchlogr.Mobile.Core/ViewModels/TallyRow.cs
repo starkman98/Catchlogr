@@ -8,6 +8,9 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// <summary>Keep the same button targets while the counts change under rapid taps.</summary>
 public sealed partial class TallyRow : ObservableObject
 {
+    /// <summary>Group entry stays within this species row.</summary>
+    public BatchEditor Editor { get; } = new();
+
     /// <summary>Catalogue identity when selected.</summary>
     public string? SpeciesId { get; init; }
 
@@ -18,13 +21,13 @@ public sealed partial class TallyRow : ObservableObject
     public required string Label { get; init; }
 
     /// <summary>All remaining quick fish and matching live details.</summary>
-    [ObservableProperty] public partial int Total { get; internal set; }
+    [ObservableProperty] public partial long Total { get; internal set; }
 
     /// <summary>Only these fish can be undone.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRemove))]
     [NotifyPropertyChangedFor(nameof(CanUndo))]
-    public partial int Quick { get; internal set; }
+    public partial long Quick { get; internal set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRemove))]

@@ -35,7 +35,7 @@ flowchart TD
     Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Private["Replay pending private names and merge the account list"]
     Private -.-> Pending
-    Private --> Tallies["Upload tally revisions with taps and merge the account snapshot"]
+    Private --> Tallies["Upload tally revisions with taps and groups and merge the account snapshot"]
     Tallies -.-> Pending
     Tallies --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
@@ -175,16 +175,24 @@ quick fish and every live detail once, including untallied and unresolved fish.
 Removal requires zero quick fish. It leaves detailed catches and photos intact.
 
 SQLite persists the tally GUID and a positive revision before upload. A
-membership change or successful tap advances the revision. PUT sends the GUID,
+membership change, tap or group advances the revision. PUT sends the GUID,
 parent trip GUID, one species identity, revision, `removed` flag and ordered
-`taps` array. Each operation has a GUID unique within the tally. An addition
-carries an exact UTC `caughtAt` captured before queuing. A correction carries
-`undoOf` pointing to the newest remaining addition by array position, even
-when times match or run backwards. The API validates the entire sequence and
+`taps` array. Each operation has a GUID unique within the tally. A single tap
+carries an exact UTC `caughtAt` captured before queuing. A grouped addition
+has no exact time. Its `batch` stores a positive integer `quantity` and
+`precision` of `Unknown` without bounds or `Approximate` with increasing UTC
+`fromUtc` and `toUtc` bounds. No midpoint or save time is assigned.
+A correction carries only its ID and `undoOf` pointing to the newest remaining
+addition by array position, even when times match or run backwards. Replaying
+each correction subtracts one unit. The original quantity and bounds stay
+in the history. The API validates the entire sequence and
 requires the saved history as an unchanged prefix. A single upload can include
 several offline operations. The snapshot grows with the number of taps.
 
 Both stores keep the history as nullable JSON text to preserve device ticks.
+The optional batch object needs no new columns. Exact taps and corrections
+omit it to keep old serialized histories unchanged on retry. Upgrade the API
+before recording groups and use a group-aware client to read them.
 Existing memberships start with no operations. An omitted or null array means
 empty and cannot overwrite saved taps. Downgrading drops quick history.
 SQLite remembers surplus minus IDs locally so replay cannot consume a later

@@ -13,10 +13,14 @@ import tempfile
 def read_history(database):
     with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
         [(history,)] = db.execute("SELECT TapHistory FROM TallyLocalEntity WHERE IsDeleted = 0")
-    return [
-        {"id": tap["Id"], "caughtAt": tap["CaughtAt"], "undoOf": tap["UndoOf"]}
-        for tap in json.loads(history)
-    ]
+    return [api_tap(tap) for tap in json.loads(history)]
+
+
+def api_tap(tap):
+    result = {"id": tap["Id"], "caughtAt": tap["CaughtAt"], "undoOf": tap["UndoOf"]}
+    if "Batch" in tap:
+        result["batch"] = {key[0].lower() + key[1:]: value for key, value in tap["Batch"].items()}
+    return result
 
 
 def device_history():

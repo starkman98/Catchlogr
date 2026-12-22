@@ -7,18 +7,23 @@ namespace Catchlogr.Application.Services;
 public static class QuickFish
 {
     /// <summary>Count live quick additions for both trip and species totals.</summary>
-    public static int Count(string? history) => Remaining(QuickTap.Read(history)).Count;
+    public static long Count(string? history) => Remaining(QuickTap.Read(history)).Sum(t => (long)(t.Batch?.Quantity ?? 1));
 
     /// <summary>Removing a tally must never hide quick fish.</summary>
-    public static bool CanRemove(int quickCount) => quickCount == 0;
+    public static bool CanRemove(long quickCount) => quickCount == 0;
 
     /// <summary>Resolve an addition or correction. A surplus minus has no target.</summary>
-    public static QuickTap? Resolve(QuickTap[] taps, Guid operation, DateTime? caughtAt)
+    public static QuickTap? Resolve(QuickTap[] taps, Guid operation, DateTime? caughtAt, QuickBatch? batch = null)
     {
-        if (operation == Guid.Empty || caughtAt is { Kind: not DateTimeKind.Utc })
-            throw new BusinessRuleException("Invalid tap identity or time.");
+        if (operation == Guid.Empty)
+            throw new BusinessRuleException("Invalid tap identity.");
         var live = Remaining(taps);
-        if (caughtAt.HasValue) return new QuickTap(operation, caughtAt);
+        if (caughtAt.HasValue || batch is not null)
+        {
+            var addition = new QuickTap(operation, caughtAt) { Batch = batch };
+            ValidateAddition(addition);
+            return addition;
+        }
         return live.TryPeek(out var latest) ? new QuickTap(operation, null, latest.Id) : null;
     }
 
@@ -31,16 +36,41 @@ public static class QuickFish
         {
             if (tap.Id == Guid.Empty || !seen.Add(tap.Id))
                 throw new BusinessRuleException("Each tap requires a unique operation ID.");
-            if (tap is { CaughtAt.Kind: DateTimeKind.Utc, UndoOf: null })
+            if (tap.UndoOf.HasValue) Undo(live, tap);
+            else
+            {
+                ValidateAddition(tap);
                 live.Push(tap);
-            else if (!Undo(live, tap))
-                throw new BusinessRuleException("Supply an exact UTC instant or undo the latest quick fish.");
+            }
         }
         return live;
     }
 
-    private static bool Undo(Stack<QuickTap> live, QuickTap tap) =>
-        tap.CaughtAt is null && live.TryPop(out var newest) && newest.Id == tap.UndoOf;
+    private static void ValidateAddition(QuickTap tap)
+    {
+        if (tap is { CaughtAt.Kind: DateTimeKind.Utc, Batch: null }) return;
+        if (tap.CaughtAt.HasValue || tap.Batch is not { Quantity: > 0 } batch)
+            throw new BusinessRuleException("Supply an exact UTC instant or a positive group quantity.");
+        ValidateTiming(batch);
+    }
+
+    private static void ValidateTiming(QuickBatch batch)
+    {
+        if (batch is { Precision: QuickBatch.Unknown, FromUtc: null, ToUtc: null }) return;
+        if (batch is { Precision: QuickBatch.Approximate, FromUtc.Kind: DateTimeKind.Utc, ToUtc.Kind: DateTimeKind.Utc }
+            && batch.FromUtc < batch.ToUtc) return;
+        throw new BusinessRuleException("Choose unknown timing or supply an increasing UTC interval.");
+    }
+
+    private static void Undo(Stack<QuickTap> live, QuickTap tap)
+    {
+        if (tap.CaughtAt.HasValue || tap.Batch is not null)
+            throw new BusinessRuleException("An undo cannot add fish.");
+        if (!live.TryPop(out var newest) || newest.Id != tap.UndoOf)
+            throw new BusinessRuleException("Undo the newest remaining quick fish.");
+        if (newest.Batch is { Quantity: > 1 } batch)
+            live.Push(newest with { Batch = batch with { Quantity = batch.Quantity - 1 } });
+    }
 
     /// <summary>Membership changes cannot discard or rewrite existing operations.</summary>
     public static void Validate(TallyDto request, string? previous)
