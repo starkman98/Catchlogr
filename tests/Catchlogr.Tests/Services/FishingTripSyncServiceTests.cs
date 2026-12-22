@@ -169,6 +169,7 @@ public class FishingTripSyncServiceTests
             .GetModifiedSinceAsync(Arg.Is<DateTime>(d => d.Year == 2000), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A newly downloaded trip retains the server weather fields.</summary>
     [Fact]
     public async Task SyncAsync_RemoteTripNotInLocal_CommitsMappedTrip()
     {
@@ -181,9 +182,7 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncRepo.Received(1).CommitTripsAsync(
-            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 && HasWeatherFrom(rows[0], serverTrip)),
-            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        await AssertCommittedWeatherAsync(serverTrip);
     }
 
     [Fact]
@@ -226,10 +225,13 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncRepo.Received(1).CommitTripsAsync(
+        await AssertCommittedWeatherAsync(serverTrip);
+    }
+
+    private Task AssertCommittedWeatherAsync(FishingTripResponse serverTrip)
+        => _syncRepo.Received(1).CommitTripsAsync(
             Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 && HasWeatherFrom(rows[0], serverTrip)),
             Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
-    }
 
     [Fact]
     public async Task SyncAsync_DownloadSucceeds_UsesNewestServerTimestampAsCursor()

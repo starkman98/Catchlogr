@@ -119,9 +119,13 @@ Photo cache files are outside SQLite and can outlive a rolled-back batch.
 
 A missing, deleted or conflicting parent defers the catch batch without
 advancing its cursor. For a missing trip the client also clears the current
-trip cursor so the next refresh can recover even an older parent. A pending
-deletion stays deleted. A persistent conflict or permanently unavailable
-parent can keep the catch stream pending until resolved.
+trip cursor so the next refresh can recover even an older parent. If replay
+assigns a new local trip ID, a clean catch can relink when its old trip row
+is absent and both stored server GUIDs match the response. A pending edit,
+photo change or deletion blocks relinking. If an edit wins during download
+and leaves the catch orphaned, the catch transaction rolls back for retry.
+A persistent conflict or permanently unavailable parent can keep the catch
+stream pending until resolved.
 
 Local revisions order writes on one device. They do not compare edits from
 multiple devices or provide server-side concurrency control.

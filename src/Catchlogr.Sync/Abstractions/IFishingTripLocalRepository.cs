@@ -13,6 +13,9 @@ public interface IFishingTripLocalRepository
     /// <summary>Returns all non-deleted trips from the local database.</summary>
     Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default);
 
+    /// <summary>Checks for a stored local trip, including one pending deletion.</summary>
+    Task<bool> ContainsAsync(int id, CancellationToken ct);
+
     /// <summary>Returns a single trip by its local integer ID, or null if not found.</summary>
     Task<FishingTripLocalEntity?> GetByIdAsync(int id, CancellationToken ct = default);
 

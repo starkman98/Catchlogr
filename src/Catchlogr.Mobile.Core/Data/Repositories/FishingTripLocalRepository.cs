@@ -33,6 +33,13 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
               .ToListAsync();
 
     /// <inheritdoc/>
+    public async Task<bool> ContainsAsync(int id, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return await _localDatabase.Connection.FindAsync<FishingTripLocalEntity>(id) is not null;
+    }
+
+    /// <inheritdoc/>
     public async Task<FishingTripLocalEntity?> GetByIdAsync(int id, CancellationToken ct = default)
         => await _localDatabase.Connection.Table<FishingTripLocalEntity>()
               .Where(x => x.Id == id && !x.IsDeleted)

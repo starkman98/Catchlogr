@@ -47,13 +47,12 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
             NullLogger<SyncOrchestrator>.Instance);
     }
 
-    private Guid Seed(DateTime time)
+    private void Seed(DateTime time)
     {
         var id = Guid.NewGuid();
         _trips.Add(new(id, "Lake", null, null, null, null, null, time, time, null, time, time,
             null, null, null, null, null, null, null, null));
         _fish.Add(new(Guid.NewGuid(), id, "Pike", null, null, null, null, time, time, null, null, null, null));
-        return id;
     }
 
     private async Task ReopenAsync()
@@ -118,6 +117,137 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
         await _sync.SyncAsync(_ct);
         await AssertReachableAsync();
         (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time);
+    }
+
+    private async Task<CatchLocalEntity> LeaveOrphanAsync()
+    {
+        await ReopenAsync();
+        Seed(_time.AddDays(-1));
+        Seed(_time);
+        var later = _fish[1] with { LastModifiedAt = _time.AddDays(1) };
+        _fish.RemoveAt(1);
+        _fish[0] = _fish[0] with { LastModifiedAt = _time };
+        await _sync.SyncAsync(_ct);
+        var retained = (await _children.GetAllAsync(_ct)).Single();
+        // Simulate an existing inconsistent database, bypassing normal cascading deletion.
+        await _db.Connection.DeleteAsync<FishingTripLocalEntity>(retained.FishingTripLocalId);
+        _fish.Add(later);
+        await ReopenAsync();
+        await _sync.SyncAsync(_ct);
+        await ReopenAsync();
+        (await _metadata.GetLastSyncAsync(SyncEntityType.FishingTrip, _ct)).Should().BeNull();
+        (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time);
+        return retained;
+    }
+
+    /// <summary>Trip replay gives the restored parent a new local ID while retaining the catch ID.</summary>
+    [Fact]
+    public async Task ReplayedParent_RelinksCleanOrphanAndCommitsOtherCatch()
+    {
+        var retained = await LeaveOrphanAsync();
+        await _sync.SyncAsync(_ct);
+        await ReopenAsync();
+        var restored = await _parents.GetByServerIdAsync(_trips[0].Id, _ct);
+        restored!.Id.Should().NotBe(retained.FishingTripLocalId);
+        var repaired = await _children.GetByIdAsync(retained.Id, _ct);
+        repaired!.FishingTripLocalId.Should().Be(restored.Id);
+        repaired.IsDirty.Should().BeFalse();
+        (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time.AddDays(1));
+
+        await _sync.SyncAsync(_ct);
+        await ReopenAsync();
+        (await _children.GetAllAsync(_ct)).Should().HaveCount(2);
+        await AssertReachableAsync();
+    }
+
+    /// <summary>Neither a dirty orphan nor an ambiguous parent can be silently reassigned.</summary>
+    [Theory]
+    [InlineData("dirty")]
+    [InlineData("different-guid")]
+    [InlineData("missing-guid")]
+    [InlineData("existing-trip")]
+    [InlineData("pending-photo")]
+    public async Task ReplayedParent_UnresolvedConflictDefersWholeBatch(string conflict)
+    {
+        var retained = await LeaveOrphanAsync();
+        switch (conflict)
+        {
+            case "dirty":
+                retained.Species = "Edited";
+                await _children.UpdateAsync(retained, _ct);
+                break;
+            case "different-guid":
+                retained.FishingTripServerId = _trips[1].Id.ToString();
+                break;
+            case "missing-guid":
+                retained.FishingTripServerId = null;
+                break;
+            case "existing-trip":
+                retained.FishingTripLocalId = (await _parents.GetAllAsync(_ct)).Single().Id;
+                break;
+            case "pending-photo":
+                retained.PhotoUrlPendingDeletion = "old-photo";
+                break;
+        }
+        await _db.Connection.UpdateAsync(retained);
+        await ReopenAsync();
+        await _sync.SyncAsync(_ct);
+        await ReopenAsync();
+
+        var saved = (await _children.GetAllAsync(_ct)).Single();
+        saved.FishingTripLocalId.Should().Be(retained.FishingTripLocalId);
+        saved.FishingTripServerId.Should().Be(retained.FishingTripServerId);
+        saved.Species.Should().Be(retained.Species);
+        saved.IsDirty.Should().Be(retained.IsDirty);
+        saved.PhotoUrlPendingDeletion.Should().Be(retained.PhotoUrlPendingDeletion);
+        (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time);
+    }
+
+    /// <summary>A late edit wins without advancing past an unrepaired link.</summary>
+    [Fact]
+    public async Task ReplayedParent_EditDuringPhotoRequestKeepsOrphanPending()
+    {
+        var retained = await LeaveOrphanAsync();
+        _fish[0] = _fish[0] with { PhotoUrl = "photo" };
+        _photos.DownloadAsync("photo", Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            retained.Species = "Edited";
+            await _children.UpdateAsync(retained, _ct);
+            return "cached";
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sync.SyncAsync(_ct));
+        await ReopenAsync();
+        var saved = (await _children.GetAllAsync(_ct)).Single();
+        saved.IsDirty.Should().BeTrue();
+        saved.Species.Should().Be("Edited");
+        saved.FishingTripLocalId.Should().Be(retained.FishingTripLocalId);
+        (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time);
+    }
+
+    /// <summary>Deleting a later parent while awaiting its photo rolls back an earlier update.</summary>
+    [Fact]
+    public async Task ParentDeletedDuringPhotoRequest_RollsBackCatchStream()
+    {
+        await ReopenAsync();
+        Seed(_time);
+        await _sync.SyncAsync(_ct);
+        _fish[0] = _fish[0] with { Species = "New name", LastModifiedAt = _time.AddHours(1) };
+        Seed(_time.AddDays(1));
+        _fish[1] = _fish[1] with { PhotoUrl = "photo" };
+        _photos.DownloadAsync("photo", Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            var parent = await _parents.GetByServerIdAsync(_fish[1].FishingTripId, _ct);
+            await _parents.DeleteAsync(parent!.Id, _ct);
+            return "cached";
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sync.SyncAsync(_ct));
+        await ReopenAsync();
+        (await _parents.GetDirtyAsync(_ct)).Single().IsDeleted.Should().BeTrue();
+        (await _children.GetAllAsync(_ct)).Single().Species.Should().Be("Pike");
+        (await _metadata.GetLastSyncAsync(SyncEntityType.Catch, _ct)).Should().Be(_time);
+        (await _metadata.GetLastSyncAsync(SyncEntityType.FishingTrip, _ct)).Should().Be(_time.AddDays(1));
     }
 
     /// <summary>Cancel inside SQLite, after the first write, with an earlier durable cursor.</summary>

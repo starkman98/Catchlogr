@@ -225,7 +225,7 @@ public class CatchSyncService : ICatchSyncService
                 return;
 
             var existing = await FindCatchAsync(remoteCatch, ct);
-            if (existing is not null && existing.FishingTripLocalId != trip.Id)
+            if (!await CanUseParentAsync(existing, remoteCatch, trip.Id, ct))
             {
                 _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
                 return;
@@ -235,6 +235,23 @@ public class CatchSyncService : ICatchSyncService
         }
 
         await _syncMetadata.CommitCatchesAsync(writes, remoteCatches.Max(c => c.LastModifiedAt), ct);
+    }
+
+    private async Task<bool> CanUseParentAsync(CatchLocalEntity? existing, CatchResponse remote,
+        int parentId, CancellationToken ct)
+    {
+        if (existing is null || existing.FishingTripLocalId == parentId)
+            return true;
+
+        // A replayed trip can have a new SQLite ID. Never move a pending or ambiguous catch.
+        if (existing is not { IsDirty: false, IsDeleted: false, IsPhotoRemovalPending: not true })
+            return false;
+        if (HasPendingPhotoWork(existing))
+            return false;
+        if (existing.ServerId != remote.Id.ToString() || existing.FishingTripServerId != remote.FishingTripId.ToString())
+            return false;
+
+        return !await _tripRepository.ContainsAsync(existing.FishingTripLocalId, ct);
     }
 
     private async Task<FishingTripLocalEntity?> FindLiveParentAsync(Guid id, CancellationToken ct)
@@ -279,12 +296,11 @@ public class CatchSyncService : ICatchSyncService
         return existing;
     }
 
+    private static bool HasPendingPhotoWork(CatchLocalEntity existing)
+        => existing.IsPhotoUploadPending || existing.PhotoUrlPendingDeletion is not null;
+
     private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
-    {
-        if (existing.IsPhotoUploadPending || existing.PhotoUrlPendingDeletion is not null)
-            return true;
-        return LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
-    }
+        => HasPendingPhotoWork(existing) || LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
 
     private static void LinkCreate(CatchLocalEntity local, CatchResponse remote)
     {

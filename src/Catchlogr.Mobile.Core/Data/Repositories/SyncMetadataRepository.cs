@@ -87,5 +87,9 @@ public class SyncMetadataRepository : ISyncMetadataRepository
         var current = db.Find<T>(row.Id);
         if (current is not { IsDirty: true } || current.ServerId != row.ServerId)
             throw new InvalidOperationException("Downloaded row could not be reconciled.");
+
+        // A local edit can win the revision check while still pointing at the missing trip.
+        if (current is CatchLocalEntity retained)
+            RequireParent(db, retained);
     }
 }
