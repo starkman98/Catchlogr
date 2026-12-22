@@ -18,6 +18,8 @@ repositories and authenticated typed API clients through dependency injection.
 The diagram shows phase order for a normal full sync. Each entity service
 uploads before downloading; the trip service also handles weather retries.
 Each download commits separately. Uploads and weather retries can succeed independently.
+Mobile refreshes reminders after each committed trip download or saved server
+reply, even when subsequent weather, catch or photo requests stall.
 
 ```mermaid
 flowchart TD
@@ -29,7 +31,8 @@ flowchart TD
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
-    TripDownload --> Weather["Revalidate candidates and retry missing weather"]
+    TripDownload --> Reminder["Refresh the account reminder after a trip commit"]
+    Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
     Bounds -.-> Pending

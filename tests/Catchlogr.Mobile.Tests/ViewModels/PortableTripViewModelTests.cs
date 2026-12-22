@@ -144,6 +144,37 @@ public sealed class PortableTripViewModelTests
         await repository.DidNotReceive().UpdateAsync(row, Arg.Any<CancellationToken>());
     }
 
+    /// <summary>Note edits keep the latest plan. Conflicting plan edits require review.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task DownloadWhileEditing(bool remove, bool changePlan)
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var original = DateTime.UtcNow.Date.AddDays(1);
+        var row = new FishingTripLocalEntity
+        {
+            Id = 1, Name = "Reeds", IsActive = true, StartTime = original.AddDays(-1), PlannedEndTime = original
+        };
+        repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(row);
+        var ui = Substitute.For<IAppInteraction>();
+        var sut = Create(repository, Substitute.For<IAppNavigator>(), ui);
+        sut.LocalIdQuery = "1";
+        sut.Note = "Quiet";
+        if (changePlan) sut.PlanDate = sut.PlanDate.AddDays(1);
+        DateTime? latest = remove ? null : original.AddHours(2);
+        row.PlannedEndTime = latest;
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.PlannedEndTime.Should().Be(latest);
+        await repository.Received(changePlan ? 0 : 1).UpdateAsync(row, Arg.Any<CancellationToken>());
+        if (changePlan)
+            await ui.Received().DisplayAlertAsync("Trip", Arg.Is<string>(s => s.Contains("plan")), "OK");
+        else
+            row.Note.Should().Be("Quiet");
+    }
+
     private static AddEditFishingTripViewModel Create(
         IFishingTripLocalRepository repository,
         IAppNavigator navigator,

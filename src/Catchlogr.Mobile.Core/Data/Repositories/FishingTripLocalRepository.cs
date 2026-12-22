@@ -24,9 +24,9 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
 
     /// <inheritdoc/>
     public async Task<FishingTripLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct)
-        => await _localDatabase.Connection.Table<FishingTripLocalEntity>()
+        => Remember(await _localDatabase.Connection.Table<FishingTripLocalEntity>()
             .Where(x => x.ClientCreateId == key)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync());
 
     /// <inheritdoc/>
     public async Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default)
@@ -38,7 +38,10 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
             "SELECT FishingTripLocalId AS Id, COUNT(*) AS Total FROM CatchLocalEntity WHERE IsDeleted = 0 GROUP BY FishingTripLocalId");
         var byTrip = counts.ToDictionary(x => x.Id, x => x.Total);
         foreach (var row in rows)
+        {
+            Remember(row);
             row.CatchCount = byTrip.GetValueOrDefault(row.Id);
+        }
         return rows;
     }
 
@@ -51,24 +54,38 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
 
     /// <inheritdoc/>
     public async Task<FishingTripLocalEntity?> GetByIdAsync(int id, CancellationToken ct = default)
-        => await _localDatabase.Connection.Table<FishingTripLocalEntity>()
-              .Where(x => x.Id == id && !x.IsDeleted)
-              .FirstOrDefaultAsync();
+    {
+        return Remember(await _localDatabase.Connection.Table<FishingTripLocalEntity>()
+            .Where(x => x.Id == id && !x.IsDeleted)
+            .FirstOrDefaultAsync());
+    }
+
+    private static FishingTripLocalEntity? Remember(FishingTripLocalEntity? row)
+    {
+        if (row is not null)
+            row.OriginalTiming = row.Timing;
+        return row;
+    }
 
     /// <inheritdoc/>
     public async Task<FishingTripLocalEntity?> GetByServerIdAsync(Guid serverId, CancellationToken ct = default)
     {
         var serverIdAsString = serverId.ToString();
-        return await _localDatabase.Connection.Table<FishingTripLocalEntity>()
+        return Remember(await _localDatabase.Connection.Table<FishingTripLocalEntity>()
             .Where(x => x.ServerId == serverIdAsString)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync());
     }
 
     /// <inheritdoc/>
-    public Task<List<FishingTripLocalEntity>> GetDirtyAsync(CancellationToken ct = default)
-        => _localDatabase.Connection.Table<FishingTripLocalEntity>()
-              .Where(x => x.IsDirty)
-              .ToListAsync();
+    public async Task<List<FishingTripLocalEntity>> GetDirtyAsync(CancellationToken ct = default)
+    {
+        var rows = await _localDatabase.Connection.Table<FishingTripLocalEntity>()
+            .Where(x => x.IsDirty)
+            .ToListAsync();
+        foreach (var row in rows)
+            Remember(row);
+        return rows;
+    }
 
     /// <inheritdoc/>
     public async Task<int> AddAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
@@ -84,16 +101,20 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
             TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
             db.Insert(trip);
         }, ct);
+        Remember(trip);
         return trip.Id;
     }
 
     /// <inheritdoc/>
-    public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db =>
+    public async Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
+    {
+        await _localDatabase.WriteAsync(db =>
         {
             TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
             LocalWrites.Edit(db, trip);
         }, ct);
+        Remember(trip);
+    }
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)
@@ -101,13 +122,13 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db =>
+        => _localDatabase.ApplyTripSyncAsync(db =>
         {
             db.Execute("DELETE FROM CatchLocalEntity WHERE FishingTripLocalId = ?", id);
             db.Delete<FishingTripLocalEntity>(id);
-        });
+        }, ct);
 
     /// <inheritdoc/>
     public Task SaveFromServerAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Apply(db, trip));
+        => _localDatabase.ApplyTripSyncAsync(db => LocalWrites.Apply(db, trip), ct);
 }

@@ -31,7 +31,7 @@ public sealed class TripReminder
         _logger = logger;
         session.ActivationChanged += Reset;
         session.Edited += Refresh;
-        session.SyncFinished += Refresh;
+        session.TripsCommitted += RefreshAsync;
     }
 
     /// <summary>Recheck persisted state after sign-in, offline restoration or resume.</summary>
@@ -69,13 +69,16 @@ public sealed class TripReminder
         }
     }
 
-    private void Refresh(AccountActivation owner)
+    private void Refresh(AccountActivation owner) => _ = RefreshAsync(owner);
+
+    private Task RefreshAsync(AccountActivation owner)
     {
         lock (_gate)
         {
-            if (!_session.IsCurrent(owner)) return;
+            if (!_session.IsCurrent(owner)) return Task.CompletedTask;
             _timer?.Dispose();
             CurrentRun = ReadAsync(owner, ++_revision);
+            return CurrentRun;
         }
     }
 

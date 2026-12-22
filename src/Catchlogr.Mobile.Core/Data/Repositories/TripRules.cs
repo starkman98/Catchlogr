@@ -7,6 +7,12 @@ namespace Catchlogr.Mobile.Core.Data.Repositories;
 
 internal static class TripRules
 {
+    internal static void CheckSnapshot(FishingTripLocalEntity edit, FishingTripLocalEntity saved)
+    {
+        if (edit.OriginalTiming != saved.Timing || edit.ClientCreateId != saved.ClientCreateId)
+            throw new TripValidationException("This trip changed. Reopen it before editing.");
+    }
+
     internal static void PrepareDownload(SQLiteConnection db, FishingTripLocalEntity trip)
     {
         if (trip.IsActive == true && db.ExecuteScalar<int>("""

@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.ViewModels;
 
 namespace Catchlogr.Mobile.Pages;
@@ -7,8 +8,12 @@ namespace Catchlogr.Mobile.Pages;
 /// </summary>
 public partial class AddEditFishingTripPage : ContentPage, IQueryAttributable
 {
-    public AddEditFishingTripPage(AddEditFishingTripViewModel viewModel)
+    private readonly TripAlertPermission _permission;
+
+    /// <summary>Connects the editor to the optional notification permission control.</summary>
+    public AddEditFishingTripPage(AddEditFishingTripViewModel viewModel, TripAlertPermission permission)
     {
+        _permission = permission;
         InitializeComponent();
         BindingContext = viewModel;
     }
@@ -17,16 +22,12 @@ public partial class AddEditFishingTripPage : ContentPage, IQueryAttributable
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        if (OperatingSystem.IsAndroidVersionAtLeast(33))
-            EnableAlerts.IsVisible = await Permissions.CheckStatusAsync<Permissions.PostNotifications>()
-                != PermissionStatus.Granted;
+        EnableAlerts.IsVisible = await _permission.CanRequestAsync(request: false);
     }
 
     private async void EnableAlertsClicked(object? sender, EventArgs args)
     {
-        if (OperatingSystem.IsAndroidVersionAtLeast(33))
-            EnableAlerts.IsVisible = await Permissions.RequestAsync<Permissions.PostNotifications>()
-                != PermissionStatus.Granted;
+        EnableAlerts.IsVisible = await _permission.CanRequestAsync(request: true);
     }
 
     /// <summary>Forwards Shell navigation values to the portable ViewModel.</summary>

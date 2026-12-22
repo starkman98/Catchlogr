@@ -25,6 +25,9 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private readonly ILocationSearchApiClient _locationSearchApiClient;
     private readonly ILogger<AddEditFishingTripViewModel> _logger;
     private int _localId;
+    private TripTiming _loaded;
+    private (DateTime Date, TimeSpan Time)? _originalPicker;
+    private (DateTime Date, TimeSpan Time)? PlanPicker => HasPlan ? (PlanDate, PlanTime) : null;
     private Task _loading = Task.CompletedTask;
 
     // -------------------------------------------------------------------------
@@ -355,6 +358,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             PlanTime = localPlan.TimeOfDay;
         }
 
+        RememberTiming(trip);
         HasEndDate = trip.EndTime.HasValue;
         if (trip.EndTime.HasValue)
         {
@@ -388,21 +392,35 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         var trip = await _repository.GetByIdAsync(_localId);
         if (trip is null) return;
 
-        if (CanPlan && trip.IsActive != true)
+        if (_loaded.IsActive != trip.IsActive || _loaded.EndTime != trip.EndTime)
             throw new TripValidationException("This trip changed. Reopen it before editing.");
 
+        ApplyPlan(trip);
         trip.Name = Name;
         trip.LocationName = LocationName;
         trip.Latitude = Latitude;
         trip.Longitude = Longitude;
         trip.Note = Note;
         trip.StartTime = startTime;
-        if (CanPlan)
-            trip.PlannedEndTime = PlannedEndUtc;
         if (endTime.HasValue || trip.EndTime.HasValue)
             trip.IsActive = false;
         trip.EndTime = endTime;
         await _repository.UpdateAsync(trip);
+        RememberTiming(trip);
+    }
+
+    private void RememberTiming(FishingTripLocalEntity trip)
+    {
+        _loaded = trip.Timing;
+        _originalPicker = PlanPicker;
+    }
+
+    private void ApplyPlan(FishingTripLocalEntity trip)
+    {
+        if (!CanPlan || PlanPicker == _originalPicker) return;
+        if (_loaded.PlannedEndTime != trip.PlannedEndTime && PlannedEndUtc != trip.PlannedEndTime)
+            throw new TripValidationException("The planned end changed. Reopen the trip to review it.");
+        trip.PlannedEndTime = PlannedEndUtc;
     }
 
     private static DateTime ToUtc(DateTime localDate, TimeSpan localTime)

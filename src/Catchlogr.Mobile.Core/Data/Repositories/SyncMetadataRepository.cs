@@ -49,7 +49,8 @@ public class SyncMetadataRepository : ISyncMetadataRepository
 
     private Task CommitAsync<T>(string stream, IReadOnlyList<T> rows, DateTime cursor, CancellationToken ct)
         where T : class, ILocalSyncRow, new()
-        => _localDatabase.Connection.RunInTransactionAsync(db =>
+    {
+        void Apply(SQLiteConnection db)
         {
             foreach (var row in rows)
             {
@@ -69,7 +70,12 @@ public class SyncMetadataRepository : ISyncMetadataRepository
                 db.Update(metadata);
             }
             ct.ThrowIfCancellationRequested();
-        });
+        }
+
+        return stream == SyncEntityType.FishingTrip
+            ? _localDatabase.ApplyTripSyncAsync(Apply, ct)
+            : _localDatabase.Connection.RunInTransactionAsync(Apply);
+    }
 
     private static void RequireParent(SQLiteConnection db, CatchLocalEntity fish)
     {

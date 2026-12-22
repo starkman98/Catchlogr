@@ -28,6 +28,13 @@ flowchart TD
     Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
     Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
     Repositories -->|Local edit committed| Retry
+    Pages -->|Window and Shell lifecycle| Reminder["Mobile.Core: TripReminder"]
+    Repositories -->|Local edit or remote trip commit| Session["AccountSession"]
+    Session -->|Commit or account change| Reminder
+    Reminder -->|Read active plan| SQLite
+    Reminder -->|Replace or cancel| Alarm["Device alarm adapter"]
+    Reminder -->|Due in foreground| Prompt["TripPrompt"]
+    Prompt -->|Dialog and explicit navigation| Pages
     Retry --> Gate["Mobile.Core: account sync lock"]
     ViewModels -->|Request synchronization| Gate
     Gate --> Sync
@@ -160,8 +167,16 @@ On Android 13+ the editor offers **Allow notifications**. Delivery may be
 delayed or unavailable. The foreground timer and offline return check read
 the active account's SQLite plan independently. **Keep fishing** dismisses
 the prompt for this visit. **End trip** opens details for an explicit choice.
-Committed edits and sync refresh the reminder. Account changes invalidate
-the pending alarm, notification and prompt actions.
+Permission checks and requests run through a host adapter. If unavailable,
+the editor hides the permission button and the foreground prompt still works.
+Account changes invalidate the pending alarm, notification and prompt actions.
+Local edits refresh the reminder. Each committed remote trip transaction
+refreshes it for the owning activation before later sync work proceeds.
+
+Saving unrelated edits preserves a plan changed or removed since the form
+opened. Conflicting plan edits and changes to the actual end require reopening
+the trip. SQLite also checks the trip state inside the save transaction so a
+concurrent download cannot lose a committed end or restore a stale plan.
 
 If a previous trip needs attention, **+** offers review or cancellation.
 End unwanted outings individually, then use **Keep active** on the remaining
