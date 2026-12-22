@@ -176,6 +176,10 @@ Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
 **Catalogue sources** displays the bundled credit without a network request.
 
+If a saved catch is missing or cannot be read, the editor reports that it is
+unavailable and leaves **Save** disabled. Use **Cancel** to return and reopen
+the catch. A superseded read cannot unlock the current edit.
+
 A search must be cleared or resolved before saving. The separate text field
 can record an unidentified catch. It never implicitly selects an identity.
 The editor shows the original text after explicit identification and preserves

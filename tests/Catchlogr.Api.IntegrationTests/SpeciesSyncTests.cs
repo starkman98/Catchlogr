@@ -1,5 +1,6 @@
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services.Authentication;
+using Catchlogr.Mobile.Core.ViewModels;
 using Catchlogr.Mobile.DevHost;
 using Catchlogr.Sync.Abstractions;
 using FluentAssertions;
@@ -81,6 +82,74 @@ public sealed class SpeciesSyncTests
         updated.OriginalSpecies.Should().Be("  old label  ");
         updated.CaughtAt.Should().Be(socket is null ? instant : instant.AddTicks(-7));
         await VerifyDownloadsAsync(factory, services, id);
+    }
+
+    /// <summary>A pending legacy create or edit can be identified without losing long offline text.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IdentifyAfterUpgrade_SyncsFullOfflineText(bool previouslyUploaded)
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        await using var session = CreateSession(factory, new());
+        var services = session.Services;
+        var user = await LoginAsync(services);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var instant = DateTime.UtcNow.Date.AddDays(-1).AddTicks(1234567);
+        var trip = await services.GetRequiredService<IFishingTripLocalRepository>()
+            .AddAsync(new() { Name = "Lake", StartTime = instant.AddHours(-1) }, _ct);
+        var id = await catches.AddAsync(new()
+            { FishingTripLocalId = trip, Species = "earlier text", CaughtAt = instant }, _ct);
+        if (previouslyUploaded)
+            await sync.SyncAsync(_ct);
+        var pending = (await catches.GetByIdAsync(id, _ct))!;
+        (pending.ServerId is not null).Should().Be(previouslyUploaded);
+        var original = "  löja " + new string('ö', 92) + "  ";
+        pending.Species = original;
+        await catches.UpdateAsync(pending, _ct);
+        await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");
+        await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN OriginalSpecies");
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        await IdentifyAsync(services, id, original);
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        await sync.SyncAsync(_ct);
+        await sync.SyncAsync(_ct);
+
+        (await catches.GetDirtyAsync(_ct)).Should().BeEmpty();
+        var saved = (await catches.GetByIdAsync(id, _ct))!;
+        saved.OriginalSpecies.Should().Be(original);
+        saved.CaughtAt.Should().Be(instant);
+        saved.SpeciesId.Should().Be("urn:lsid:dyntaxa.se:Taxon:6000083");
+        var remote = (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Single();
+        remote.Id.ToString().Should().Be(saved.ServerId);
+        remote.Species.Should().Be("siklöja");
+        remote.SpeciesId.Should().Be(saved.SpeciesId);
+        remote.OriginalSpecies.Should().Be(original);
+    }
+
+    private async Task IdentifyAsync(IServiceProvider services, int id, string original)
+    {
+        var form = services.GetRequiredService<AddEditCatchViewModel>();
+        var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        form.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(form.IsEditMode))
+                loaded.TrySetResult();
+        };
+        form.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = id });
+        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        form.Species.Should().Be(original);
+        form.Picker.Query = "löja";
+        form.Picker.SelectCommand.Execute(form.Picker.Results.Single(f => f.Scientific == "Coregonus albula"));
+        await form.SaveCommand.ExecuteAsync(null);
     }
 
     private async Task VerifyDownloadsAsync(CatchlogrApiFactory factory, IServiceProvider original, int id)

@@ -214,7 +214,9 @@ public class CatchService : ICatchService
             return;
         var fish = RequireFish(request.SpeciesId);
         if (existing.SpeciesId is null)
-            existing.OriginalSpecies ??= request.OriginalSpecies ?? existing.Species;
+            existing.OriginalSpecies ??= string.IsNullOrWhiteSpace(request.OriginalSpecies)
+                ? existing.Species
+                : request.OriginalSpecies;
         existing.SpeciesId = fish.Id;
         existing.Species = fish.Name;
     }

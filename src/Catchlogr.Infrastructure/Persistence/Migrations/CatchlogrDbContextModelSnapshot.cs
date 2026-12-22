@@ -71,8 +71,7 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)");
 
                     b.Property<string>("OriginalSpecies")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("text");
 
                     b.Property<string>("PhotoUrl")
                         .HasColumnType("text");

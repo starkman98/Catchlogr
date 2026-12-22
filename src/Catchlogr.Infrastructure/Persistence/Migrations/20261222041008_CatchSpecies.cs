@@ -13,8 +13,7 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
             migrationBuilder.AddColumn<string>(
                 name: "OriginalSpecies",
                 table: "Catches",
-                type: "character varying(100)",
-                maxLength: 100,
+                type: "text",
                 nullable: true);
 
             migrationBuilder.AddColumn<string>(

@@ -102,8 +102,12 @@ and `originalSpecies` on PostgreSQL.
 
 POST and PUT resolve newly selected IDs against the same embedded catalogue as
 the picker and store the preferred Swedish or fallback scientific label.
-Identification retains the verbatim `originalSpecies` snapshot, falling back
-to the existing server text on first identification. Later changes keep it.
+The 100-character limit on `species` applies to the display label.
+`originalSpecies` uses PostgreSQL text so an older offline row can retain a
+longer name through identification, including on a pending POST. On first
+identification by PUT, meaningful offline text takes precedence over an older
+server label. A missing, empty or whitespace-only snapshot falls back to the
+stored text. Preserve the chosen value verbatim through later corrections.
 An unchanged ID retains its saved label even when the catalogue changes.
 A missing or null ID on PUT keeps any existing identity and rejects a conflicting
 text change. An unrecognized new ID returns 400. Unidentified catches still

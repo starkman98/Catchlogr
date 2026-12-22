@@ -562,8 +562,11 @@ public sealed class AuthenticationAndAuthorizationTests
     }
 
     /// <summary>Only accepted identities may enter a catch. Old clients cannot silently detach one.</summary>
-    [Fact]
-    public async Task IdentifyLegacyCatch_ProtectsOriginalAndRejectsNameIds()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  \t ")]
+    public async Task IdentifyLegacyCatch_ProtectsOriginalAndRejectsNameIds(string? originalSpecies)
     {
         using var scenario = await ApiScenario.CreateAsync();
         var client = scenario.Client;
@@ -581,7 +584,9 @@ public sealed class AuthenticationAndAuthorizationTests
         var fish = (await created.Content.ReadFromJsonAsync<CatchResponse>(ct))!;
         fish.SpeciesId.Should().BeNull();
         var resource = $"/api/catches/{fish.Id}";
-        var selection = new { species = "löja", caughtAt, speciesId = id };
+        object selection = originalSpecies is null
+            ? new { species = "löja", caughtAt, speciesId = id }
+            : new { species = "löja", caughtAt, speciesId = id, originalSpecies };
         using var denied = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, other.AccessToken, selection);
         denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
         using var identified = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken, selection);
@@ -593,6 +598,11 @@ public sealed class AuthenticationAndAuthorizationTests
         edited.SpeciesId.Should().Be(id);
         edited.OriginalSpecies.Should().Be(species);
         edited.CaughtAt.Should().Be(caughtAt);
+        using var corrected = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken,
+            new { species = "löja", caughtAt, speciesId = "urn:lsid:dyntaxa.se:Taxon:206120", originalSpecies = "replacement" });
+        var result = (await corrected.Content.ReadFromJsonAsync<CatchResponse>(ct))!;
+        result.OriginalSpecies.Should().Be(species);
+        result.SpeciesId.Should().EndWith(":206120");
         using var conflict = await SendAuthorizedJsonAsync(client, HttpMethod.Put, resource, owner.AccessToken,
             new { species = "makrill", caughtAt });
         conflict.StatusCode.Should().Be(HttpStatusCode.BadRequest);
