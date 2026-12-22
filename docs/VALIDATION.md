@@ -660,6 +660,21 @@ four details. Check the two saved precisions and bounds against the additions.
 Repeat in both themes and manually check cancellation, exact refinement,
 editing species, photo retention and ending during a pending save.
 
+Run `python3 tests/e2e/run.py --scenario history-filters` in an isolated
+Android environment set to UTC or Europe/Stockholm. The fixture creates five
+June 2025 outings with no coordinates. Start on Willow Lake morning with one
+identified gös. Offline, filter Willow on June 11 to see only Blank with zero.
+Selecting the catalogue alias Perca lucioperca leaves no matches. Extend
+through June 14 to see only Willow Lake morning. The private namesake and
+East Bay detail must stay out. Inspect the note, add two quick fish, check
+three in History, force-stop and repeat offline. Reconnect, verify two taps
+on the API, repeat the filters and reset to five. Capture the initial,
+restarted, synced and reset lists. Repeat in both themes. Also check private
+gös alone finds Private, Legacy shows unidentified text and signing into a
+second empty account clears all rows and filters. The portable
+[season tests](../tests/Catchlogr.Mobile.Tests/Data/HistoryTests.cs) cover
+local midnight, converted groups, corrections and account changes.
+
 Run each dashboard journey separately on the isolated emulator.
 
 ```sh

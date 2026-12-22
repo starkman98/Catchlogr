@@ -71,7 +71,7 @@
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tallies.Rows}" Spacing="6">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TallyRow">
-                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
                                         <Label Text="{Binding Label}" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Text="{Binding Total, StringFormat='Total {0}'}"
                                                FontAttributes="Bold" VerticalOptions="Center" />
@@ -131,6 +131,13 @@
                                                 </Button>
                                             </VerticalStackLayout>
                                         </VerticalStackLayout>
+                                        <Label Grid.Row="3" Grid.ColumnSpan="2">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}" Value="False">
+                                                    <Setter Property="Text" Value="{Binding TimingSummary}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
                                     </Grid>
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
@@ -147,7 +154,7 @@
 
                         <Label
                             FontSize="14"
-                            Text="{Binding Note}" />
+                            AutomationId="TripHistoryNote" Text="{Binding Note}" />
 
                         <Border
                             IsVisible="{Binding IsConditionsCardAvailable}"
@@ -295,7 +302,7 @@
                                 </SwipeItems>
                             </SwipeView.RightItems>
 
-                            <Grid Padding="0,12" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+                            <Grid Padding="0,12" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectCatchCommand}"
@@ -339,6 +346,8 @@
                                     FontSize="13"
                                     Text="{Binding BaitName}"
                                     TextColor="Gray" />
+                                <Label Grid.Row="3" Grid.Column="1" Text="{Binding Identification}" FontSize="13" />
+                                <Label Grid.Row="4" Grid.Column="1" Text="{Binding Note}" />
                             </Grid>
                         </SwipeView>
                     </DataTemplate>

@@ -50,6 +50,10 @@ public class CatchLocalEntity : ILocalSyncRow
     /// <summary>The name of the species (Required).</summary>
     public string Species { get; set; } = string.Empty;
 
+    /// <summary>Disambiguate private and unclassified names in trip details.</summary>
+    [Ignore] public string Identification => CustomSpeciesId is Guid custom ? $"Private {custom:N}"
+        : SpeciesId is null ? "Unidentified" : "Catalogue";
+
     /// <summary>Private identity independent of the shared catalogue.</summary>
     public Guid? CustomSpeciesId { get; set; }
 

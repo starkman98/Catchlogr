@@ -22,7 +22,7 @@ public sealed class FishingTripsViewModelTests
         repository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([active]);
         var ui = Substitute.For<IAppInteraction>();
         var nav = Substitute.For<IAppNavigator>();
-        var sut = new FishingTripsViewModel(Substitute.For<IConnectivityService>(), ui, repository,
+        var sut = new FishingTripsViewModel(Substitute.For<IConnectivityService>(), ui, new(repository, new()),
             Substitute.For<ISyncOrchestrator>(), Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
             Substitute.For<ILogoutDialogService>(), nav, Substitute.For<ILogger<FishingTripsViewModel>>());
         await sut.AddTripCommand.ExecuteAsync(null);
@@ -46,7 +46,7 @@ public sealed class FishingTripsViewModelTests
         var sut = new FishingTripsViewModel(
             Substitute.For<IConnectivityService>(),
             Substitute.For<IAppInteraction>(),
-            Substitute.For<IFishingTripLocalRepository>(),
+            new(Substitute.For<IFishingTripLocalRepository>(), new()),
             Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IApiHealthClient>(),
             logoutService,
@@ -85,7 +85,7 @@ public sealed class FishingTripsViewModelTests
         var sut = new FishingTripsViewModel(
             Substitute.For<IConnectivityService>(),
             Substitute.For<IAppInteraction>(),
-            Substitute.For<IFishingTripLocalRepository>(),
+            new(Substitute.For<IFishingTripLocalRepository>(), new()),
             Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IApiHealthClient>(),
             logoutService,
@@ -114,7 +114,7 @@ public sealed class FishingTripsViewModelTests
         repository.GetAllAsync(Arg.Any<CancellationToken>())
             .Returns([new FishingTripLocalEntity { Name = "Offline trip" }]);
         var sync = Substitute.For<ISyncOrchestrator>();
-        var sut = new FishingTripsViewModel(connectivity, interaction, repository, sync,
+        var sut = new FishingTripsViewModel(connectivity, interaction, new(repository, new()), sync,
             Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
             Substitute.For<ILogoutDialogService>(), Substitute.For<IAppNavigator>(),
             Substitute.For<ILogger<FishingTripsViewModel>>()) { IsRefreshing = true };

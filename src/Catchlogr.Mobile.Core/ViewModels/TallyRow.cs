@@ -11,6 +11,9 @@ public sealed partial class TallyRow : ObservableObject
     /// <summary>Available sources, newest first.</summary>
     [ObservableProperty] public partial DetailSource[] Sources { get; internal set; } = [];
 
+    /// <summary>Remaining additions displayed together on closed trips.</summary>
+    public string TimingSummary => string.Join(Environment.NewLine, Sources.Select(source => source.Label));
+
     /// <summary>Explicit timing choice for detailing one fish.</summary>
     [ObservableProperty] public partial DetailSource? Selected { get; set; }
 

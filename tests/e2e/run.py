@@ -125,7 +125,7 @@ def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
-    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle", "planned-end", "fish-catalogue", "empty-tallies", "tally-taps", "counted-details", *DASHBOARD_SCENARIOS],
+    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle", "planned-end", "fish-catalogue", "empty-tallies", "tally-taps", "counted-details", "history-filters", *DASHBOARD_SCENARIOS],
                       help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
@@ -171,6 +171,7 @@ def new_report(args):
         "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
         "fish-catalogue": "Identify löja, log gös and makrill, and reuse private gös offline. Verify all five catches after reconnect.",
         "empty-tallies": "Recreate a tally, restart offline with two memberships and verify three details and a photo after reconnect.",
+        "history-filters": "Filter five local trips, add fish offline, repeat after restart and reconnect.",
         "counted-details": "Convert a counted fish, log another and verify ten after restart and sync, then convert interval and unknown units.",
         "tally-taps": "Mix exact, interval and unknown fish, undo to zero, burst to nine and verify timing on reconnect.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",

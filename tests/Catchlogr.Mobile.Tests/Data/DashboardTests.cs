@@ -595,7 +595,7 @@ public sealed class DashboardTests : IAsyncDisposable
 
     private FishingTripsViewModel Dashboard(IConnectivityService? network = null,
         IApiHealthClient? health = null, ISyncOrchestrator? sync = null)
-        => new(network ?? Substitute.For<IConnectivityService>(), _ui, _trips,
+        => new(network ?? Substitute.For<IConnectivityService>(), _ui, new(_trips, new()),
         sync ?? Substitute.For<ISyncOrchestrator>(), health ?? Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
         Substitute.For<ILogoutDialogService>(), _nav, Substitute.For<ILogger<FishingTripsViewModel>>(), refresh: _visible);
 

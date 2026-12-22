@@ -84,7 +84,22 @@ public sealed class DashboardSyncTests
         detail.SpeciesId.Should().Be(fish.SpeciesId);
         detail.ServerId.Should().Be(fish.Id.ToString());
         detail.FishingTripLocalId.Should().Be(local.Id);
+        await VerifyHistoryAsync(services, kind, ct);
         local.IsDirty.Should().BeFalse();
         detail.IsDirty.Should().BeFalse();
+    }
+
+    private static async Task VerifyHistoryAsync(IServiceProvider services, string kind, CancellationToken ct)
+    {
+        var dashboard = services.GetRequiredService<FishingTripsViewModel>();
+        await dashboard.ResumeActiveAsync(ct);
+        var history = dashboard.History;
+        history.Results.Single().CatchCount.Should().Be(1);
+        history.Picker.Query = kind == "text" ? "Perch" : "gös";
+        var choice = kind == "private"
+            ? history.Picker.Results.Single(x => x.Private != null)
+            : history.Picker.Results.First(x => x.Fish != null);
+        await history.Picker.SelectCommand.ExecuteAsync(choice);
+        history.Results.Should().HaveCount(kind == "text" ? 0 : 1);
     }
 }

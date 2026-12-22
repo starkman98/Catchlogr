@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:entities="clr-namespace:Catchlogr.Sync.Entities;assembly=Catchlogr.Sync"
+    xmlns:pages="clr-namespace:Catchlogr.Mobile.Pages"
     xmlns:vm="clr-namespace:Catchlogr.Mobile.Core.ViewModels;assembly=Catchlogr.Mobile.Core"
     x:DataType="vm:FishingTripsViewModel"
     x:Name="page"
@@ -23,18 +24,24 @@
         <VerticalStackLayout Grid.Row="1" Padding="16,8" Spacing="8">
             <Button Text="Log catch" AutomationId="LogCatchButton" Command="{Binding LogCatchCommand}" />
             <Button Text="Start trip" AutomationId="AddTripButton" Command="{Binding AddTripCommand}" />
-            <Label Text="History" FontSize="20" FontAttributes="Bold" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <VerticalStackLayout>
+                    <Label Text="History" FontSize="20" FontAttributes="Bold" />
+                    <Label Text="{Binding History.Summary}" AutomationId="HistoryCount" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Text="Filters" AutomationId="HistoryFilters" Command="{Binding History.ToggleCommand}" />
+            </Grid>
         </VerticalStackLayout>
 
         <!--  Pull-to-refresh triggers a full sync  -->
         <RefreshView Grid.Row="2" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
-            <CollectionView ItemsSource="{Binding Trips}" SelectionMode="None">
+            <CollectionView ItemsSource="{Binding History.Results}" SelectionMode="None">
 
                 <CollectionView.EmptyView>
                     <Label
                         Margin="24"
                         HorizontalTextAlignment="Center"
-                        Text="No fishing trips yet.&#10;Pull down to sync."
+                        Text="{Binding Source={x:Reference page}, Path=BindingContext.History.EmptyMessage}"
                         VerticalOptions="Center" />
                 </CollectionView.EmptyView>
 
@@ -92,6 +99,32 @@
 
             </CollectionView>
         </RefreshView>
+        <Grid Grid.RowSpan="3" Padding="16" RowDefinitions="Auto,Auto,*" RowSpacing="8"
+              IsVisible="{Binding History.Editing}" BackgroundColor="{AppThemeBinding Light=White, Dark=Black}">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Text="Reset" AutomationId="HistoryReset" Command="{Binding History.ResetCommand}" />
+                <Button Grid.Column="1" Text="Show trips" AutomationId="HistoryShow" Command="{Binding History.ToggleCommand}" />
+            </Grid>
+            <Label Grid.Row="1" Text="{Binding History.Summary}" FontAttributes="Bold" />
+            <ScrollView Grid.Row="2">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Named water or destination" />
+                    <Entry AutomationId="HistoryWater" Placeholder="Any water" Text="{Binding History.Water}" ClearButtonVisibility="WhileEditing" />
+                    <Label Text="Trip start · local date (YYYY-MM-DD)" />
+                    <Entry AutomationId="HistoryFrom" Placeholder="One day or first date" Text="{Binding History.From}" ClearButtonVisibility="WhileEditing" />
+                    <Entry AutomationId="HistoryThrough" Placeholder="Through (inclusive, optional)" Text="{Binding History.Through}" ClearButtonVisibility="WhileEditing" />
+                    <Label Text="Species caught" />
+                    <Label Text="{Binding History.Picker.Selection}" FontAttributes="Bold" />
+                    <Button Text="Clear species" IsVisible="{Binding History.Picker.CanUndo}" Command="{Binding History.Picker.UndoCommand}" />
+                    <Button Text="Choose species" AutomationId="HistorySpecies" Command="{Binding History.ChooseCommand}" />
+                    <VerticalStackLayout IsVisible="{Binding History.Choosing}">
+                        <Label Text="Select a result to filter by fish." />
+                        <pages:SpeciesPicker BindingContext="{Binding History.Picker}" />
+                        <Button Text="Catalogue sources" Command="{Binding HistoryCreditCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
     </Grid>
 
 </ContentPage>

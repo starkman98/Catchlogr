@@ -263,9 +263,11 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
         UpdateResults();
     }
 
+    internal bool ExistingOnly { get; set; }
+
     private void UpdateResults()
     {
-        ShowCreate = _privateReady && Current && !string.IsNullOrWhiteSpace(Query);
+        ShowCreate = !ExistingOnly && _privateReady && Current && !string.IsNullOrWhiteSpace(Query);
         _matches = _reading ? [] : SpeciesResult.Rank(Query, _choices, _history);
         ShowResults();
     }

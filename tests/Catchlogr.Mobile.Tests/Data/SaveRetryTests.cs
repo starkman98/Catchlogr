@@ -538,7 +538,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
         health.IsHealthyAsync(Arg.Any<CancellationToken>()).Returns(false, true);
         var network = Substitute.For<IConnectivityService>();
         network.IsInternetAvailable.Returns(true);
-        var page = new FishingTripsViewModel(network, ui, _trips, _services.GetRequiredService<ISyncOrchestrator>(),
+        var page = new FishingTripsViewModel(network, ui, new(_trips, new()), _services.GetRequiredService<ISyncOrchestrator>(),
             health, Substitute.For<ILogoutService>(), Substitute.For<ILogoutDialogService>(),
             Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance,
             _services.GetRequiredService<TripRefresh>());

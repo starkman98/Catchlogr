@@ -102,6 +102,7 @@ public static class MobileCoreServiceCollectionExtensions
 
     private static void AddEditors(IServiceCollection services)
     {
+        services.AddTransient<TripHistory>();
         services.AddTransient<FishingTripsViewModel>();
         services.AddTransient<AddEditFishingTripViewModel>();
         services.AddTransient<FishingTripDetailsViewModel>();

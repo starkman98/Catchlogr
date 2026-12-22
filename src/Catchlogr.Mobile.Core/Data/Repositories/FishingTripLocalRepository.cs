@@ -32,21 +32,35 @@ public class FishingTripLocalRepository : ICatchTripRepository
     /// <inheritdoc/>
     public async Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default)
     {
-        var connection = _localDatabase.Connection;
-        var rows = await connection.Table<FishingTripLocalEntity>()
-            .Where(x => !x.IsDeleted).OrderByDescending(x => x.StartTime).ToListAsync();
-        var counts = await connection.QueryAsync<TripTotal>(
-            "SELECT FishingTripLocalId AS Id, COUNT(*) AS Total FROM CatchLocalEntity WHERE IsDeleted = 0 GROUP BY FishingTripLocalId");
-        var byTrip = counts.ToDictionary(x => x.Id, x => x.Total);
-        var tallies = await connection.Table<TallyLocalEntity>().Where(t => !t.IsDeleted).ToListAsync();
-        foreach (var tally in tallies)
-            byTrip[tally.TripId] = byTrip.GetValueOrDefault(tally.TripId) + QuickFish.Count(tally.TapHistory);
-        foreach (var row in rows)
+        List<FishingTripLocalEntity> rows = [];
+        // Read conversions and their remaining groups from the same SQLite snapshot.
+        await _localDatabase.Connection.RunInTransactionAsync(db =>
         {
-            Remember(row);
-            row.CatchCount = byTrip.GetValueOrDefault(row.Id);
-        }
+            ct.ThrowIfCancellationRequested();
+            rows = db.Table<FishingTripLocalEntity>().Where(x => !x.IsDeleted)
+                .OrderByDescending(x => x.StartTime).ToList();
+            var trips = rows.ToDictionary(row => row.Id);
+            foreach (var row in rows) Remember(row);
+            foreach (var group in db.Query<TripTotal>("""
+                SELECT FishingTripLocalId AS Id, SpeciesId, CustomSpeciesId, COUNT(*) AS Total
+                FROM CatchLocalEntity WHERE IsDeleted = 0 GROUP BY FishingTripLocalId, SpeciesId, CustomSpeciesId
+                """))
+                Count(trips, new(group.Id, group.SpeciesId, group.CustomSpeciesId), group.Total);
+            foreach (var tally in db.Table<TallyLocalEntity>().Where(t => !t.IsDeleted))
+            {
+                ct.ThrowIfCancellationRequested();
+                Count(trips, new(tally.TripId, tally.SpeciesId, tally.CustomSpeciesId), QuickFish.Count(tally.TapHistory));
+            }
+        });
         return rows;
+    }
+
+    private static void Count(Dictionary<int, FishingTripLocalEntity> trips, TallyKey key, long count)
+    {
+        if (count == 0 || !trips.TryGetValue(key.TripId, out var trip)) return;
+        trip.CatchCount += count;
+        if (key.SpeciesId is not null || key.CustomSpeciesId.HasValue)
+            trip.CaughtSpecies.Add(key);
     }
 
     /// <inheritdoc/>

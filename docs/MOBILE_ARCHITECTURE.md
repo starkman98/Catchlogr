@@ -184,6 +184,24 @@ start, status and live catch total including zero. Open details for **End trip**
 (now) or **End · time unknown**. Edit the actual end date and time to correct it.
 Clearing a known end keeps the outing closed.
 
+From the dashboard or **History** on an active trip, open **Filters**.
+Enter part of a named water or destination (case insensitive). Missing names
+remain eligible when the field is empty. Enter one local trip start date as
+`YYYY-MM-DD` or include a last date for an inclusive range. The device's
+current time zone determines the displayed start and the filter day, even
+for overnight trips and unknown ends. Keep precise spots in private notes.
+The place filter searches only the location name.
+
+Use **Choose species** and select an existing result in the
+[offline picker](#offline-catch-identification). The selection matches by
+catalogue or private identity. Unidentified text stays visible in details.
+An empty tally alone cannot match. **Show trips** lists outings satisfying
+all selected filters with their whole-trip totals. A single SQLite snapshot
+counts remaining quick units and live details, including converted fish once.
+Without a species selection, zero-catch outings qualify. Tap a result for
+timings and notes. Returning reapplies the filters to refreshed local data.
+**Reset** clears all fields. Filters last only for this dashboard and account.
+
 On an active trip, **Add tally** above **Log detailed catch** opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.

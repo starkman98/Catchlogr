@@ -82,6 +82,9 @@ public class FishingTripLocalEntity : ILocalSyncRow
     /// <summary>Remaining quick fish plus live detailed catches in trip history.</summary>
     [Ignore] public long CatchCount { get; set; }
 
+    /// <summary>Identified live fish in this local history snapshot.</summary>
+    [Ignore] public HashSet<TallyKey> CaughtSpecies { get; } = [];
+
     /// <summary>Trip state displayed in history and details.</summary>
     [Ignore] public string Status => EndTime.HasValue ? "Ended" : IsActive switch
     {

@@ -23,7 +23,6 @@ public partial class FishingTripsViewModel : BaseViewModel
     private readonly IConnectivityService _connectivity;
     private readonly IAppInteraction _interaction;
 
-    private readonly IFishingTripLocalRepository _tripRepo;
     private readonly ISyncOrchestrator _syncOrchestrator;
     private readonly IApiHealthClient _healthClient;
     private readonly ILogoutService _logoutService;
@@ -36,6 +35,10 @@ public partial class FishingTripsViewModel : BaseViewModel
     [ObservableProperty]
     public partial ObservableCollection<FishingTripLocalEntity> Trips { get; set; } = [];
 
+    /// <summary>Local filters and matching trips for the current activation.</summary>
+    public TripHistory History { get; }
+
+    private AccountActivation? _displayed;
     private readonly TripRefresh? _refresh;
     private bool _returningFromDetails;
     private int _appearance;
@@ -54,7 +57,7 @@ public partial class FishingTripsViewModel : BaseViewModel
     public FishingTripsViewModel(
         IConnectivityService connectivity,
         IAppInteraction interaction,
-        IFishingTripLocalRepository tripRepo,
+        TripHistory history,
         ISyncOrchestrator syncOrchestrator,
         IApiHealthClient healthClient,
         ILogoutService logoutService,
@@ -63,10 +66,11 @@ public partial class FishingTripsViewModel : BaseViewModel
         ILogger<FishingTripsViewModel> logger,
         TripRefresh? refresh = null)
     {
+        History = history;
+        History.Picker.Invalidated += ClearHistory;
         _refresh = refresh;
         _connectivity = connectivity;
         _interaction = interaction;
-        _tripRepo = tripRepo;
         _syncOrchestrator = syncOrchestrator;
         _healthClient = healthClient;
         _logoutService = logoutService;
@@ -74,6 +78,14 @@ public partial class FishingTripsViewModel : BaseViewModel
         _navigator = navigator;
         _logger = logger;
         Title = "Fishing Trips";
+    }
+
+    private void ClearHistory()
+    {
+        _displayed = null;
+        Trips.Clear();
+        History.Clear();
+        _returningFromDetails = false;
     }
 
     /// <summary>Open the local active outing immediately, then refresh it after download.</summary>
@@ -99,17 +111,27 @@ public partial class FishingTripsViewModel : BaseViewModel
     private bool IsCurrent(int appearance, AccountActivation? owner)
         => appearance == _appearance && IsCurrent(owner);
 
+    private async Task PrepareSnapshotAsync(AccountActivation? owner, CancellationToken ct)
+    {
+        if (_displayed != owner) ClearHistory();
+        if (owner is not null) await owner.Taps.All.WaitAsync(ct);
+    }
+
     private async Task LoadDashboardAsync(int appearance, bool resume, CancellationToken ct)
     {
         try
         {
             var owner = _refresh?.Owner;
-            if (owner is not null) await owner.Taps.All.WaitAsync(ct);
+            await PrepareSnapshotAsync(owner, ct);
             if (!IsCurrent(appearance, owner)) return;
-            var rows = await _tripRepo.GetAllAsync(ct);
+            var rows = await History.ReadAsync(ct);
             ct.ThrowIfCancellationRequested();
             if (!IsCurrent(appearance, owner)) return;
+            _displayed = owner;
             Trips = new(rows);
+            History.Display(Trips);
+            await History.Picker.RefreshCommand.ExecuteAsync(null);
+            if (!IsCurrent(appearance, owner)) return;
             if (resume) await OpenActiveAsync(ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -210,6 +232,10 @@ public partial class FishingTripsViewModel : BaseViewModel
         return false;
     }
 
+    [RelayCommand]
+    private Task HistoryCreditAsync() =>
+        _interaction.DisplayAlertAsync("Fish catalogue", Catchlogr.Application.Services.FishCatalogue.Credit, "OK");
+
     /// <summary>Navigates to the add trip page.</summary>
     [RelayCommand]
     private Task AddTripAsync(CancellationToken ct) => OpenFormAsync(false, ct);
@@ -227,7 +253,7 @@ public partial class FishingTripsViewModel : BaseViewModel
     {
         var appearance = ++_appearance;
         var owner = _refresh?.Owner;
-        var open = (await _tripRepo.GetAllAsync(ct)).Where(t => t.NeedsResolution).ToList();
+        var open = (await History.ReadAsync(ct)).Where(t => t.NeedsResolution).ToList();
         ct.ThrowIfCancellationRequested();
         if (!IsCurrent(appearance, owner)) return;
         if (FormRoute(logCatch, open) is { } route)
@@ -236,7 +262,7 @@ public partial class FishingTripsViewModel : BaseViewModel
             $"End open trips before starting another. Review {open[0].Name}? " +
             "To keep one active, end the others first. Then try again.", "Review", "Cancel")
             && IsCurrent(appearance, owner))
-            await SelectTripAsync(open[0], ct);
+            await OpenDetailsAsync(open[0], ct);
     }
 
     /// <summary>Synchronizes pending changes when possible and signs out locally.</summary>
@@ -264,7 +290,7 @@ public partial class FishingTripsViewModel : BaseViewModel
             }
 
             await _logoutService.CompleteAsync(ct);
-            Trips.Clear();
+            ClearHistory();
             await _navigator.GoToAsync(AppRoutes.Login, ct);
         }
         finally
@@ -273,9 +299,17 @@ public partial class FishingTripsViewModel : BaseViewModel
         }
     }
 
+    private bool IsDisplayed(FishingTripLocalEntity trip) => IsCurrent(_displayed) && Trips.Contains(trip);
+
     /// <summary>Navigates to the details page for the selected trip.</summary>
     [RelayCommand]
     private async Task SelectTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        if (!IsDisplayed(trip)) return;
+        await OpenDetailsAsync(trip, ct);
+    }
+
+    private async Task OpenDetailsAsync(FishingTripLocalEntity trip, CancellationToken ct)
     {
         // Back and History must expose the list without immediately reopening details.
         _returningFromDetails = true;
@@ -284,18 +318,20 @@ public partial class FishingTripsViewModel : BaseViewModel
 
     /// <summary>Soft-deletes a trip after confirmation.</summary>
     [RelayCommand]
-    private async Task DeleteTripAsync(FishingTripLocalEntity trip)
+    private async Task DeleteTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
     {
+        if (!IsDisplayed(trip)) return;
         bool confirmed = await _interaction.DisplayAlertAsync(
             "Delete trip",
             $"Delete \"{trip.Name}\"?",
             "Delete",
             "Cancel");
 
-        if (!confirmed) return;
+        if (!confirmed || !IsDisplayed(trip)) return;
 
-        await _tripRepo.DeleteAsync(trip.Id);
+        await History.DeleteAsync(trip.Id, ct);
         Trips.Remove(trip);
+        History.Display(Trips);
     }
 }
 
