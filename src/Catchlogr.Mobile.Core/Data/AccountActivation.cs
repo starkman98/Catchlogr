@@ -5,6 +5,7 @@ namespace Catchlogr.Mobile.Core.Data;
 /// <summary>A unique lifetime even when the same account signs back in.</summary>
 internal sealed class AccountActivation(Guid userId, SQLiteAsyncConnection connection, string directory, string databaseFileName)
 {
+    internal PendingSaves Saves { get; } = new();
     internal Guid UserId { get; } = userId;
     internal SQLiteAsyncConnection Connection { get; } = connection;
     internal string Directory { get; } = directory;

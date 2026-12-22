@@ -14,6 +14,7 @@ public class FishingTripSyncService : IFishingTripSyncService
     private readonly IFishingTripLocalRepository _localRepository;
     private readonly ISyncMetadataRepository _syncMetadata;
     private readonly IFishingTripApiClient _apiClient;
+    private readonly IUploadPolicy? _policy;
     private readonly ILogger<FishingTripSyncService> _logger;
 
     /// <summary>
@@ -23,12 +24,14 @@ public class FishingTripSyncService : IFishingTripSyncService
         IFishingTripLocalRepository localRepository,
         ISyncMetadataRepository syncMetadata,
         IFishingTripApiClient apiClient,
-        ILogger<FishingTripSyncService> logger)
+        ILogger<FishingTripSyncService> logger,
+        IUploadPolicy? policy = null)
     {
         _localRepository = localRepository;
         _syncMetadata = syncMetadata;
         _apiClient = apiClient;
         _logger = logger;
+        _policy = policy;
     }
 
     /// <inheritdoc/>
@@ -54,8 +57,9 @@ public class FishingTripSyncService : IFishingTripSyncService
 
         foreach (var trip in dirtyTrips)
         {
-            if (ct.IsCancellationRequested)
-                break;
+            ct.ThrowIfCancellationRequested();
+            if (_policy?.IsRejected(trip) == true)
+                continue;
 
             try
             {
@@ -76,13 +80,10 @@ public class FishingTripSyncService : IFishingTripSyncService
                     await UpdateTripOnServerAsync(trip, ct);
                 }
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (UploadFailure.CanContinue(ex, ct))
             {
-                _logger.LogWarning(ex, "[Sync] Network error uploading LocalId={Id} — will retry next sync.", trip.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[Sync] Unexpected error uploading LocalId={Id}", trip.Id);
+                _policy?.RecordFailure(trip, ex);
+                _logger.LogWarning("Upload failed for LocalId={Id} ({ErrorType}).", trip.Id, ex.GetType().Name);
             }
         }
     }
@@ -150,6 +151,10 @@ public class FishingTripSyncService : IFishingTripSyncService
         {
             remoteTrips = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote trip(s).", remoteTrips.Count);
+        }
+        catch (Exception ex) when (!UploadFailure.CanContinue(ex, ct))
+        {
+            throw;
         }
         catch (HttpRequestException ex)
         {

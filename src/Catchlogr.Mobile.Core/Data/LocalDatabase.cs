@@ -117,6 +117,14 @@ public sealed class LocalDatabase : ILocalDatabase
         }
     }
 
+    /// <inheritdoc/>
+    public async Task WriteAsync(Action<SQLiteConnection> edit)
+    {
+        var account = _session.Active ?? throw new InvalidOperationException("No active database.");
+        await account.Connection.RunInTransactionAsync(edit);
+        _session.NotifyEdit(account);
+    }
+
     private static void AssignPendingKeys(SQLiteConnection db, string table)
     {
         // A pre-upgrade dirty row may already have been submitted before its last edit.

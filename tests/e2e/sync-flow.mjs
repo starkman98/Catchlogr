@@ -74,6 +74,7 @@ async function recoverOffline(android, headers) {
     // Relaunch while the API is still stopped: this proves SQLite persistence.
     await android.restart();
     await android.waitText('Offline E2E trip');
+    dropTripReply();
   } finally {
     apiService('start');
   }
@@ -81,13 +82,40 @@ async function recoverOffline(android, headers) {
     try { return (await fetch(`${API}/health`, { signal: AbortSignal.timeout(2000) })).ok; }
     catch { return false; }
   });
-  dropTripReply();
-  // Navigate away/back to trigger the documented list appearance sync.
-  await android.tapText('Offline E2E trip');
-  await android.waitText('Offline E2E perch');
-  await android.back();
   await recoverReplies(android);
   await verifyUpload(headers, 'Offline E2E trip', 'Offline E2E perch');
+}
+
+async function retryInDetails(android, headers) {
+  const name = 'Offline E2E trip';
+  const species = 'Recovered E2E perch';
+  await android.tapText(name);
+  apiService('stop');
+  try {
+    await android.tapText('Offline E2E perch');
+    await android.fill('CatchSpeciesEntry', species);
+    await android.scrollTo('SaveCatchButton');
+    await android.click('SaveCatchButton');
+    await android.waitVisibleText(species);
+    await android.restart();
+    await android.tapText(name);
+    await android.waitVisibleText(species);
+    await android.capture(`${process.env.E2E_ARTIFACTS}/pending`);
+  } finally {
+    apiService('start');
+  }
+  await waitFor('API recovery in details', async () => {
+    try { return (await fetch(`${API}/health`, { signal: AbortSignal.timeout(2000) })).ok; }
+    catch { return false; }
+  });
+  // Only authenticated API reads until the foreground scheduler delivers the edit.
+  await verifyUpload(headers, name, species);
+  assert.equal((await records(headers)).catches.length, 2);
+  await android.waitText('Catches (1)');
+  await android.waitVisibleText(species);
+  await android.capture(`${process.env.E2E_ARTIFACTS}/automatic`);
+  await android.back();
+  console.log('PASS: offline edit after restart uploaded while details stayed open');
 }
 
 async function freshDownload(android, email, password) {
@@ -132,4 +160,5 @@ export async function syncFlow(android, tokens, email, password) {
   assert.equal(result.trips.length, 2);
   assert.equal(result.catches.length, 2);
   console.log('PASS: fresh app download and repeat sync without duplicates');
+  await retryInDetails(android, headers);
 }

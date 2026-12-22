@@ -15,6 +15,11 @@
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="16">
         <VerticalStackLayout Grid.Row="0" Spacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
+                <Label Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
+                <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
+                <Button Grid.Column="1" Text="Trips" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding ReturnToTripsCommand}" />
+            </Grid>
             <Label
                 FontAttributes="Bold"
                 FontSize="24"

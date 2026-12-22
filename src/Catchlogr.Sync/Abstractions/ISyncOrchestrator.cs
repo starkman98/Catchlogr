@@ -9,4 +9,7 @@ public interface ISyncOrchestrator
     /// Runs a complete application sync.
     /// </summary>
     Task SyncAsync(CancellationToken ct = default);
+
+    /// <summary>Refreshes on page appearance without requesting another attempt at rejected edits.</summary>
+    Task RefreshAsync(CancellationToken ct = default) => SyncAsync(ct);
 }

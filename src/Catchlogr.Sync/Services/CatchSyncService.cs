@@ -16,6 +16,7 @@ public class CatchSyncService : ICatchSyncService
     private readonly ISyncMetadataRepository _syncMetadata;
     private readonly ICatchApiClient _apiClient;
     private readonly IPhotoApiClient _photoApiClient;
+    private readonly IUploadPolicy? _policy;
     private readonly ILogger<CatchSyncService> _logger;
 
     /// <summary>
@@ -27,7 +28,8 @@ public class CatchSyncService : ICatchSyncService
         ISyncMetadataRepository syncMetadata,
         ICatchApiClient apiClient,
         IPhotoApiClient photoApiClient,
-        ILogger<CatchSyncService> logger)
+        ILogger<CatchSyncService> logger,
+        IUploadPolicy? policy = null)
     {
         _localRepository = localRepository;
         _tripRepository = tripRepository;
@@ -35,6 +37,7 @@ public class CatchSyncService : ICatchSyncService
         _apiClient = apiClient;
         _photoApiClient = photoApiClient;
         _logger = logger;
+        _policy = policy;
     }
 
     /// <inheritdoc/>
@@ -53,8 +56,9 @@ public class CatchSyncService : ICatchSyncService
 
         foreach (var dirtyCatch in dirtyCatches)
         {
-            if (ct.IsCancellationRequested)
-                break;
+            ct.ThrowIfCancellationRequested();
+            if (_policy?.IsRejected(dirtyCatch) == true)
+                continue;
 
             try
             {
@@ -74,13 +78,10 @@ public class CatchSyncService : ICatchSyncService
                     await UpdateCatchOnServerAsync(dirtyCatch, ct);
                 }
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (UploadFailure.CanContinue(ex, ct))
             {
-                _logger.LogWarning(ex, "[Sync] Network error uploading catch LocalId={Id}; will retry next sync.", dirtyCatch.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[Sync] Unexpected error uploading catch LocalId={Id}.", dirtyCatch.Id);
+                _policy?.RecordFailure(dirtyCatch, ex);
+                _logger.LogWarning("Upload failed for LocalId={Id} ({ErrorType}).", dirtyCatch.Id, ex.GetType().Name);
             }
         }
     }
@@ -191,6 +192,10 @@ public class CatchSyncService : ICatchSyncService
         {
             remoteCatches = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote catch(es).", remoteCatches.Count);
+        }
+        catch (Exception ex) when (!UploadFailure.CanContinue(ex, ct))
+        {
+            throw;
         }
         catch (HttpRequestException ex)
         {

@@ -17,6 +17,9 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class FishingTripsViewModel : BaseViewModel
 {
+    /// <summary>Foreground save recovery shared by both trip screens.</summary>
+    public SaveRetry? Retry { get; }
+
     private readonly IConnectivityService _connectivity;
     private readonly IAppInteraction _interaction;
 
@@ -32,17 +35,6 @@ public partial class FishingTripsViewModel : BaseViewModel
 
     [ObservableProperty]
     public partial ObservableCollection<FishingTripLocalEntity> Trips { get; set; } = [];
-
-    /// <summary>
-    /// Short status message shown below the toolbar (e.g. "Offline - trip saved locally.").
-    /// Empty string means no message is displayed.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
-    public partial string StatusMessage { get; set; } = string.Empty;
-
-    /// <summary>Controls the visibility of the status message bar.</summary>
-    public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
 
     private bool _isRefreshing;
 
@@ -65,9 +57,11 @@ public partial class FishingTripsViewModel : BaseViewModel
         ILogoutService logoutService,
         ILogoutDialogService logoutDialogService,
         IAppNavigator navigator,
-        ILogger<FishingTripsViewModel> logger)
+        ILogger<FishingTripsViewModel> logger,
+        SaveRetry? retry = null)
     {
         _connectivity = connectivity;
+        Retry = retry;
         _interaction = interaction;
         _tripRepo = tripRepo;
         _syncOrchestrator = syncOrchestrator;
@@ -129,20 +123,14 @@ public partial class FishingTripsViewModel : BaseViewModel
             var localTrips = await _tripRepo.GetAllAsync();
             Trips = new ObservableCollection<FishingTripLocalEntity>(localTrips);
 
-            if (!_connectivity.IsInternetAvailable)
-            {
-                _ = ShowStatusMessageAsync("No internet - will sync later.");
+            if (!_connectivity.IsInternetAvailable || !await _healthClient.IsHealthyAsync())
                 return;
-            }
 
-            if (!await _healthClient.IsHealthyAsync())
-            {
-                _ = ShowStatusMessageAsync("Server unavailable - will sync later.");
-                return;
-            }
-            
-            await _syncOrchestrator.SyncAsync();
-            
+            if (showRefreshSpinner)
+                await _syncOrchestrator.SyncAsync();
+            else
+                await _syncOrchestrator.RefreshAsync();
+
             var syncedTrips = await _tripRepo.GetAllAsync();
             Trips = new ObservableCollection<FishingTripLocalEntity>(syncedTrips);
             _logger.LogInformation("[VM] SyncCommand finished. Trips loaded: {Count}", Trips.Count);
@@ -150,12 +138,10 @@ public partial class FishingTripsViewModel : BaseViewModel
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
             _logger.LogWarning(ex, "[VM] SyncCommand: offline/timeout — {Type}: {Message}", ex.GetType().Name, ex.Message);
-            _ = ShowStatusMessageAsync("Server Offline - trip saved locally, will sync when back online.");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[VM] SyncCommand: unexpected error — {Type}: {Message}", ex.GetType().Name, ex.Message);
-            _ = ShowStatusMessageAsync("Oops - something went wrong during sync.");
         }
         finally
         {
@@ -163,14 +149,6 @@ public partial class FishingTripsViewModel : BaseViewModel
             _syncLock.Release();
             _logger.LogInformation("[VM] SyncCommand finally. IsRefreshing reset to false.");
         }
-    }
-
-    /// <summary>Shows a status message then clears it after a short delay.</summary>
-    private async Task ShowStatusMessageAsync(string message, int displaySeconds = 4)
-    {
-        StatusMessage = message;
-        await Task.Delay(TimeSpan.FromSeconds(displaySeconds));
-        StatusMessage = string.Empty;
     }
 
     /// <summary>Navigates to the add trip page.</summary>

@@ -67,17 +67,17 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
         trip.LocalRevision = 1;
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.InsertAsync(trip);
+        await _localDatabase.WriteAsync(db => db.Insert(trip));
         return trip.Id;
     }
 
     /// <inheritdoc/>
     public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Edit(db, trip));
+        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, trip));
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Delete<FishingTripLocalEntity>(db, id));
+        => _localDatabase.WriteAsync(db => LocalWrites.Delete<FishingTripLocalEntity>(db, id));
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)

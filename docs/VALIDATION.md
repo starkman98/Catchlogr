@@ -464,8 +464,8 @@ edited fish and **Catches (1)**, and requests a capture in `edited/`. It verifie
 the authenticated API records, parent GUID, fields, image bytes and anonymous
 photo rejection. It then stops
 only the generated Compose project's API, creates another trip and catch,
-relaunches the app while the API is stopped to verify SQLite persistence, restores
-the API, and returns to the trip list to run the ordinary synchronization flow.
+relaunches the app while the API is stopped to verify SQLite persistence, then restores
+the API with the lost-reply proxy already armed.
 The full journey drops the successful trip POST reply and interrupts the trip
 download, restarts the app, drops the successful catch POST reply and restarts
 again. It checks the perch and `Catches (1)` in trip details and requests a
@@ -474,7 +474,15 @@ capture in `recovered/`. These interruptions leave emulator networking enabled.
 The scenario clears only the E2E package, signs in again, and verifies both trips
 and their catches download into fresh local storage. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
-leave exactly two trips and two catches. A second normally registered/confirmed
+leave exactly two trips and two catches. The journey stops the API again, edits
+the offline perch to **Recovered E2E perch**, restarts offline and leaves its
+trip details open. After restoring the API it waits for authenticated readback
+without navigation or refresh, checks **Catches (1)** and two server catches,
+and requests captures in `pending/` and `automatic/`. This exercises service
+recovery with Android networking enabled. The portable tests exercise the
+connectivity and lifecycle signals separately.
+
+A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,
 catch, and private photo. Using that second account, the journey races two
 authenticated POSTs per key and checks one trip with two deliberately identical

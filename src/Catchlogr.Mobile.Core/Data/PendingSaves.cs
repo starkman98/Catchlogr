@@ -1,0 +1,39 @@
+using Catchlogr.Sync.Entities;
+
+namespace Catchlogr.Mobile.Core.Data;
+
+/// <summary>Accessed under one activation's sync lock. A new edit is always eligible.</summary>
+internal sealed class PendingSaves
+{
+    private readonly Dictionary<(Type, int), long?> _rejected = [];
+
+    internal bool NeedsLogin { get; set; }
+    internal int Attempts { get; private set; }
+
+    internal void Reject(ILocalSyncRow row) => _rejected[(row.GetType(), row.Id)] = row.LocalRevision;
+
+    internal bool IsRejected(ILocalSyncRow row)
+        => _rejected.TryGetValue((row.GetType(), row.Id), out var revision) && revision == row.LocalRevision;
+
+    internal void AllowRetry() => _rejected.Clear();
+
+    internal bool CanUpload(ILocalSyncRow row, List<FishingTripLocalEntity> trips)
+    {
+        if (IsRejected(row)) return false;
+        if (row is not CatchLocalEntity { ServerId: null } fish) return true;
+        return !trips.Any(t => t.Id == fish.FishingTripLocalId && t.ServerId is null && IsRejected(t));
+    }
+
+    internal string Describe(IEnumerable<ILocalSyncRow> rows, bool retry)
+    {
+        Attempts = retry ? Math.Min(Attempts + 1, 5) : 0;
+        if (NeedsLogin)
+            return "Sign out from Fishing Trips and sign back in to sync. Local saves are kept.";
+        var rejected = rows.FirstOrDefault(IsRejected);
+        if (rejected is FishingTripLocalEntity trip)
+            return $"Couldn’t save trip “{trip.Name}”. Check the details and retry.";
+        if (rejected is CatchLocalEntity fish)
+            return $"Couldn’t save catch “{fish.Species}”. Check the details and retry.";
+        return Attempts >= 3 ? "Changes saved locally. Still trying to sync." : string.Empty;
+    }
+}

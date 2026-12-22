@@ -20,10 +20,10 @@ public interface IFishingTripApiClient
     /// <summary>Returns a single trip by server GUID, or null if not found (404).</summary>
     Task<FishingTripResponse?> GetByIdAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Creates a new trip on the server. Returns null on failure.</summary>
+    /// <summary>Creates a new trip on the server. HTTP errors preserve the response status.</summary>
     Task<FishingTripResponse?> CreateAsync(CreateFishingTripRequest request, CancellationToken ct = default);
 
-    /// <summary>Updates an existing trip. Returns null if not found (404) or on failure.</summary>
+    /// <summary>Updates an existing trip. HTTP errors preserve the response status.</summary>
     Task<FishingTripResponse?> UpdateAsync(Guid id, UpdateFishingTripRequest request, CancellationToken ct = default);
 
     /// <summary>

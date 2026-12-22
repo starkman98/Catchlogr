@@ -67,10 +67,7 @@ public static class MobileCoreServiceCollectionExtensions
             client.BaseAddress = apiBaseUri;
             client.Timeout = TimeSpan.FromSeconds(10);
         });
-        services.AddTransient<IFishingTripSyncService, FishingTripSyncService>();
-        services.AddTransient<ICatchSyncService, CatchSyncService>();
-        services.AddTransient<SyncOrchestrator>();
-        services.AddTransient<ISyncOrchestrator, AccountSyncOrchestrator>();
+        AddSynchronization(services);
         services.AddTransient<FishingTripsViewModel>();
         services.AddTransient<AddEditFishingTripViewModel>();
         services.AddTransient<FishingTripDetailsViewModel>();
@@ -81,5 +78,21 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddTransient<ForgotPasswordViewModel>();
         services.AddTransient<ResetPasswordViewModel>();
         return services;
+    }
+
+    private static void AddSynchronization(IServiceCollection services)
+    {
+        services.AddTransient<IFishingTripSyncService, FishingTripSyncService>();
+        services.AddTransient<ICatchSyncService, CatchSyncService>();
+        services.AddTransient<SyncOrchestrator>();
+        services.AddSingleton<IUploadPolicy, AccountUploadPolicy>();
+        services.AddTransient<AccountSyncOrchestrator>();
+        services.AddTransient<ISyncOrchestrator>(provider => provider.GetRequiredService<AccountSyncOrchestrator>());
+        services.AddSingleton(provider => new SaveRetry(
+            provider.GetRequiredService<AccountSession>(),
+            provider.GetRequiredService<AccountSyncOrchestrator>,
+            provider.GetRequiredService<IAppInteraction>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SaveRetry>>()));
     }
 }

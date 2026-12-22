@@ -15,12 +15,11 @@
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,*">
-        <Border
-            Padding="16,12"
-            Grid.Row="0"
-            IsVisible="{Binding HasStatusMessage}">
-            <Label Text="{Binding StatusMessage}" TextColor="Orange"/>
-        </Border>
+        <Grid Padding="16,8" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
+                <Label Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
+                <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
+                <Button Grid.Column="1" Text="Sign out" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding LogoutCommand}" />
+            </Grid>
 
         <!--  Pull-to-refresh triggers a full sync  -->
         <RefreshView Grid.Row="1" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">

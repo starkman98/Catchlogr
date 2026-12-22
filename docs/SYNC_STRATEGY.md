@@ -1,6 +1,6 @@
 # Sync strategy
 
-Catchlogr uses explicit, offline-first synchronization. User edits are committed
+Catchlogr uses offline-first synchronization. User edits are committed
 to account-scoped SQLite first. The API and PostgreSQL are the cross-device
 system of record once changes synchronize.
 
@@ -22,8 +22,10 @@ Each download commits separately. Uploads and weather retries can succeed indepe
 ```mermaid
 flowchart TD
     Edit["User saves an edit"] --> Local["Persist create key and dirty row in account SQLite"]
-    Local --> Trigger["Sync requested: page refresh or logout preparation"]
-    Trigger --> Gate["Wait for the active account and backend sync lock"]
+    Local --> Schedule["Foreground and connected: check pending saves"]
+    Wake["Activation, resume or reconnect"] --> Schedule
+    Schedule --> Gate
+    Trigger["Page refresh or logout preparation"] --> Gate["Wait for the active account and backend sync lock"]
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload dirty trips: create, update or delete"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
@@ -32,6 +34,10 @@ flowchart TD
     CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
+    CatchDownload --> Check["Recheck both dirty lists under lock"]
+    Check -->|Retryable saves remain| Backoff["Wait up to 30 seconds"]
+    Backoff --> Schedule
+    Check -->|Rejected edit| Problem["Show recovery action"]
 ```
 
 ## Local metadata
@@ -191,7 +197,26 @@ user.
 
 ## Triggers
 
-Full synchronization currently occurs from:
+MAUI enables pending-save checks while the window is running and Internet
+connectivity is available. Activation (including restart), resume, reconnect
+and local commits request a check after one second. Requests coalesce. A check
+re-reads SQLite inside the account lock and only runs full sync for eligible
+work. Stopping the window, losing connectivity or closing the account cancels
+automatic work. There is no guarantee of progress while the app is suspended.
+
+After sync, both dirty lists determine whether to retry, even when individual
+uploads failed and the overall run returned normally. Retry delays are 2, 4, 8,
+16 and then 30 seconds. Timeouts, HTTP 408, 429 and server errors leave work
+eligible. After three incomplete checks, the list and details show a Retry
+action. Other 4xx responses except 401 flag the specific trip or catch for
+review. That revision waits for an edit or explicit retry while independent
+rows can proceed. A rejected parent can also block an unlinked catch. A 401 or
+expired refresh stops sync until sign-out and sign-in. The existing sign-out
+warning still protects unsent work. The problem clears after recovery without
+a success prompt. Retry state is in memory per activation. The pending rows
+themselves survive restart.
+
+Full synchronization also occurs from:
 
 - pull-to-refresh on the trip list;
 - automatic trip-list refresh on page appearance;
