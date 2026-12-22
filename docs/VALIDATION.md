@@ -302,6 +302,19 @@ The subsequent Mobile.Core verification below covers portable mobile logic.
 
 ## Mobile.Core Linux verification
 
+After building the Release Mobile tests on Linux, reproduce the CI boundary
+check in a separate process. June 12 at local midnight in Stockholm falls on
+June 11 UTC. Filtering June 12 must include Blank and exclude Dusk, which
+started one local minute earlier.
+
+```sh
+export TZ=Europe/Stockholm
+test "$(date -d '2025-06-12 00:00' +%z)" = +0200 &&
+  dotnet test tests/Catchlogr.Mobile.Tests/Catchlogr.Mobile.Tests.csproj \
+    --configuration Release --no-build \
+    --filter FullyQualifiedName~HistoryTests.FilterSeasonAfterOfflineRestart
+```
+
 After the Core extraction, on Linux with SDK 10.0.302, all **75 Mobile tests
 passed in Release**, with zero failures or skips. This includes the 65 existing
 tests and ten new cases for configuration resources, trip saving/validation,
@@ -669,9 +682,30 @@ through June 14 to see only Willow Lake morning. The private namesake and
 East Bay detail must stay out. Inspect the note, add two quick fish, check
 three in History, force-stop and repeat offline. Reconnect, verify two taps
 on the API, repeat the filters and reset to five. Capture the initial,
-restarted, synced and reset lists. Repeat in both themes. Also check private
-gös alone finds Private, Legacy shows unidentified text and signing into a
-second empty account clears all rows and filters. The portable
+restarted, synced and reset lists.
+
+Repeat in light and dark mode. For each theme also run
+`python3 tests/e2e/run.py --explore --state season --minutes 30` to open
+the same five-trip seed in a fresh interactive session. Prepare a second
+confirmed empty account using the isolated registration and captured email
+flow. Keep both accounts on the same device and backend.
+
+1. In the first account, open Legacy and verify the unidentified text.
+   Select private gös and verify only Private matches. Leave Willow and
+   June 12 selected with the species filter, then sign out while online.
+2. Sign into the empty account. Check the empty list, blank filter fields,
+   and no selected fish. Search gös and confirm the first account's private
+   choice is absent. The catalogue result remains available.
+3. Stop the isolated API, force-stop and reopen the app. Repeat the empty
+   account checks offline, then restart the API, sync and repeat them again.
+   Verify authenticated trip, catch and private species lists are empty.
+4. Sign back into the first account and verify the five outings and private
+   selection still work. Record the commit, theme, observed counts and
+   captures before switching, after restart and after sync. Repeat on the
+   independent review checkout. Treat any leaked record or picker state as
+   a failed check.
+
+The portable
 [season tests](../tests/Catchlogr.Mobile.Tests/Data/HistoryTests.cs) cover
 local midnight, converted groups, corrections and account changes.
 
@@ -703,7 +737,8 @@ python3 tests/e2e/run.py --explore --state populated --minutes 10
 `signed-out` opens the sign-in form and is the default. `empty` signs into a
 confirmed synthetic account with no trips. `populated` signs into a fresh
 account with the Willow Lake morning trip and one Northern pike catch, 42 cm
-and 900 g. The runner builds the checkout, starts its own isolated backend,
+and 900 g. `season` signs into the five-outing History fixture described above.
+The runner builds the checkout, starts its own isolated backend,
 and holds the host lock while the session is active. The 1–30 minute UI window
 starts when the runner prints `READY` and the path to `session.json`.
 

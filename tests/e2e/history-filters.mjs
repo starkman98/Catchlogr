@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { Android } from './android.mjs';
-import { fixtureHeaders, seedFixture, signIntoFixture, TRIP } from './fixture.mjs';
+import { seedFixture, signIntoFixture, TRIP } from './fixture.mjs';
 import { API, jsonRequest, waitFor } from './support.mjs';
 import { apiService } from './sync-flow.mjs';
 
@@ -11,27 +10,6 @@ const artifacts = process.env.E2E_ARTIFACTS;
 const step = name => writeFile(`${artifacts}/journey-step.txt`, name, { mode: 0o600 });
 const speciesId = 'urn:lsid:dyntaxa.se:Taxon:206199';
 const label = 'gös · Sander lucioperca';
-
-async function season(headers) {
-  const post = (path, body) => jsonRequest(API + path, { method: 'POST', headers, body: JSON.stringify(body) });
-  const customSpeciesId = randomUUID();
-  await post('/api/custom-species', { id: customSpeciesId, name: 'gös' });
-  for (const [day, name, locationName, fish] of [
-    [10, 'Legacy', null, {}],
-    [11, 'Blank', 'Willow Lake', null],
-    [12, 'Private', 'Willow Lake', { customSpeciesId }],
-    [13, 'Bay', 'East Bay', { speciesId }],
-    [14, TRIP, 'Willow Lake', { speciesId }],
-  ]) {
-    const startTime = `2025-06-${day}T11:00:00Z`;
-    const trip = await post('/api/fishing-trips', {
-      name, locationName, startTime, isActive: name === TRIP, note: 'By the reeds',
-    });
-    if (fish) await post(`/api/fishing-trips/${trip.id}/catches`, {
-      ...fish, species: 'gös', caughtAt: startTime,
-    });
-  }
-}
 
 async function show(count) {
   await android.click('HistoryShow');
@@ -95,11 +73,9 @@ async function offline() {
 
 try {
   await step('Seed five outings and download the mixed season');
-  await seedFixture('empty');
-  const headers = await fixtureHeaders();
-  await season(headers);
+  const headers = await seedFixture('season');
   await android.start();
-  await signIntoFixture(android, 'populated');
+  await signIntoFixture(android, 'season');
   await android.waitVisibleText('Active');
   await android.waitVisibleText('Catches (1)');
   await offline();

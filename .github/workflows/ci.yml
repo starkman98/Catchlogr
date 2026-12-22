@@ -81,6 +81,15 @@ jobs:
           --configuration Release
           --no-build
 
+      - name: Check local midnight in History
+        env:
+          TZ: Europe/Stockholm
+        run: |
+          test "$(date -d '2025-06-12 00:00' +%z)" = +0200
+          dotnet test tests/Catchlogr.Mobile.Tests/Catchlogr.Mobile.Tests.csproj \
+            --configuration Release --no-build \
+            --filter FullyQualifiedName~HistoryTests.FilterSeasonAfterOfflineRestart
+
   documentation:
     runs-on: [self-hosted, linux, x64, catchlogr]
 

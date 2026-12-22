@@ -104,8 +104,9 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     public partial string? PrivateError { get; private set; }
 
     [RelayCommand]
-    private async Task RefreshAsync(CancellationToken ct)
+    internal async Task RefreshAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         var version = ++_version;
         var scope = _editingScope = _store?.Scope;
         _reading = scope is not null;
@@ -132,6 +133,7 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
         try
         {
             var rows = await _store!.ListAsync(ct);
+            ct.ThrowIfCancellationRequested();
             if (!IsCurrent(version)) return;
             _choices = rows.ConvertAll(row => new PrivateChoice(row));
             _privateReady = true;
@@ -149,6 +151,7 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
         try
         {
             var entries = await _preferences.ReadAsync(scope, ct);
+            ct.ThrowIfCancellationRequested();
             if (!IsCurrent(version)) return;
             // A private choice can be created and recorded before this snapshot arrives.
             foreach (var entry in entries) _history.TryAdd(entry.Key, entry);

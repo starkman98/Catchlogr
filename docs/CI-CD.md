@@ -34,6 +34,8 @@ job rejects a pull request to `main` unless its source branch is `dev`.
 3. `mobile-tests`
    - restores and builds the plain net10.0 Catchlogr.Mobile.Tests in Release;
    - runs it without rebuilding on Linux, with no MAUI workload.
+   - repeats the [History midnight check](VALIDATION.md#mobilecore-linux-verification)
+     in Europe/Stockholm after verifying the fixture date has a UTC+02 offset.
 4. `documentation`
    - runs scripts/validate-docs.ps1 with pwsh;
    - runs the dependency-free validation helper tests with pwsh using disposable

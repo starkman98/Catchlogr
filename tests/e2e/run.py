@@ -129,7 +129,7 @@ def main(ci=False):
                       help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
-    parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
+    parser.add_argument("--state", choices=["signed-out", "empty", "populated", "season"], help="Exploratory starting state (default: signed-out)")
     parser.add_argument("--minutes", type=exploration_minutes, help="Exploratory UI time limit (1–30, default: 10)")
     args = parser.parse_args()
     has_exploration_options = args.state is not None or args.minutes is not None

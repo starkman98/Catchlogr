@@ -130,7 +130,7 @@ public partial class FishingTripsViewModel : BaseViewModel
             _displayed = owner;
             Trips = new(rows);
             History.Display(Trips);
-            await History.Picker.RefreshCommand.ExecuteAsync(null);
+            await History.Picker.RefreshAsync(ct);
             if (!IsCurrent(appearance, owner)) return;
             if (resume) await OpenActiveAsync(ct);
         }

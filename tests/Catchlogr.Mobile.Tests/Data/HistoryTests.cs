@@ -41,10 +41,42 @@ public sealed class HistoryTests : IAsyncDisposable
         _ui.When(x => x.BeginInvokeOnMainThread(Arg.Any<Action>())).Do(c => c.Arg<Action>()());
     }
 
-    private FishingTripsViewModel Dashboard() => new(Substitute.For<IConnectivityService>(), _ui,
-        new(_trips, new(new CustomSpeciesStore(_db), _ui, new SpeciesPreferences(_db))),
+    private FishingTripsViewModel Dashboard(SpeciesPickerViewModel? picker = null) => new(Substitute.For<IConnectivityService>(), _ui,
+        new(_trips, picker ?? new(new CustomSpeciesStore(_db), _ui, new SpeciesPreferences(_db))),
         Substitute.For<ISyncOrchestrator>(), Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
         Substitute.For<ILogoutDialogService>(), _nav, Substitute.For<ILogger<FishingTripsViewModel>>(), _refresh);
+
+    /// <summary>A cancelled dashboard stops after the in-flight SQLite read even if it returns normally.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelDuringPickerRead(bool cancelDuringChoices)
+    {
+        await _db.ActivateAsync(_user, _ct);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        var choices = Substitute.For<ICustomSpeciesStore>();
+        var preferences = Substitute.For<ISpeciesPreferences>();
+        var scope = _db.Connection;
+        choices.Scope.Returns(scope);
+        choices.ListAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (cancelDuringChoices) stop.Cancel();
+            return new List<CustomSpeciesDto>();
+        });
+        preferences.ReadAsync(scope, Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            stop.Cancel();
+            return new List<SpeciesPreference>();
+        });
+        var home = Dashboard(new(choices, _ui, preferences));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => home.OnPageAppearingAsync(stop.Token));
+        await choices.Received(1).ListAsync(stop.Token);
+        if (cancelDuringChoices)
+            await preferences.DidNotReceiveWithAnyArgs().ReadAsync(scope, _ct);
+        else
+            await preferences.Received(1).ReadAsync(scope, stop.Token);
+        home.History.Picker.CanFavourite.Should().BeFalse();
+    }
 
     private async Task SeasonAsync()
     {
