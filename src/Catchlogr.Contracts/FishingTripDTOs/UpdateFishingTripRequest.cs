@@ -14,4 +14,5 @@ public record UpdateFishingTripRequest(
     DateTime StartTime,
     DateTime? EndTime,
     string? Note,
-    bool? IsActive = null);
+    bool? IsActive = null,
+    DateTime? PlannedEndTime = null);

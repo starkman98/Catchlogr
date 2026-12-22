@@ -66,6 +66,9 @@ public static class MauiProgram
         builder.Services.AddSingleton<IGeolocation>(Geolocation.Default);
         builder.Services.AddSingleton<IConnectivityService, MauiConnectivityService>();
         builder.Services.AddSingleton<ForegroundSync>();
+        builder.Services.AddSingleton<TripPrompt>();
+        builder.Services.AddSingleton<TripReminder>();
+        builder.Services.AddSingleton<ITripAlarm, DeviceTripAlarm>();
         builder.Services.AddSingleton<IAppInteraction, MauiAppInteraction>();
         builder.Services.AddSingleton<IDeviceLocationService, DeviceLocationService>();
         builder.Services.AddSingleton<IPhotoPicker, MauiPhotoPicker>();

@@ -15,4 +15,5 @@ public record CreateFishingTripRequest(
     DateTime? EndTime,
     string? Note,
     Guid? ClientCreateId = null,
-    bool? IsActive = null);
+    bool? IsActive = null,
+    DateTime? PlannedEndTime = null);

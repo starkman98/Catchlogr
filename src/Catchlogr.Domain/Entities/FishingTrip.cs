@@ -45,6 +45,9 @@ public class FishingTrip
     /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
 
+    /// <summary>Optional UTC reminder, independent of the actual end and active state.</summary>
+    public DateTime? PlannedEndTime { get; set; }
+
     /// <summary>Free-text notes about the trip.</summary>
     public string? Note { get; set; }
 

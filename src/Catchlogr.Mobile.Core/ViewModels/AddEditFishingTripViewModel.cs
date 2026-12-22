@@ -69,6 +69,20 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     [NotifyPropertyChangedFor(nameof(IsLocationActionIdle))]
     public partial bool IsSearchingLocation { get; set; }
 
+    /// <summary>Only new and active outings offer a reminder.</summary>
+    [ObservableProperty] public partial bool CanPlan { get; set; } = true;
+
+    /// <summary>Whether to keep an optional planned end.</summary>
+    [ObservableProperty] public partial bool HasPlan { get; set; }
+
+    /// <summary>Local date chosen for the reminder.</summary>
+    [ObservableProperty] public partial DateTime PlanDate { get; set; } = DateTime.Now.AddHours(1).Date;
+
+    /// <summary>Local time chosen for the reminder.</summary>
+    [ObservableProperty] public partial TimeSpan PlanTime { get; set; } = DateTime.Now.AddHours(1).TimeOfDay;
+
+    private DateTime? PlannedEndUtc => HasPlan ? ToUtc(PlanDate, PlanTime) : null;
+
     // DatePicker and TimePicker are separate controls in MAUI
     [ObservableProperty] public partial DateTime StartDate { get; set; } = DateTime.Today;
     [ObservableProperty] public partial TimeSpan StartTimeOfDay { get; set; } = DateTime.Now.TimeOfDay;
@@ -332,6 +346,15 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         StartDate = localStart.Date;
         StartTimeOfDay = localStart.TimeOfDay;
 
+        CanPlan = trip.IsActive == true;
+        HasPlan = trip.PlannedEndTime.HasValue;
+        if (trip.PlannedEndTime is DateTime plan)
+        {
+            var localPlan = DateTime.SpecifyKind(plan, DateTimeKind.Utc).ToLocalTime();
+            PlanDate = localPlan.Date;
+            PlanTime = localPlan.TimeOfDay;
+        }
+
         HasEndDate = trip.EndTime.HasValue;
         if (trip.EndTime.HasValue)
         {
@@ -353,6 +376,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             Note = Note,
             StartTime = startTime,
             EndTime = endTime,
+            PlannedEndTime = PlannedEndUtc,
             IsActive = !endTime.HasValue,
             CreatedAt = DateTime.UtcNow
         };
@@ -364,12 +388,17 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         var trip = await _repository.GetByIdAsync(_localId);
         if (trip is null) return;
 
+        if (CanPlan && trip.IsActive != true)
+            throw new TripValidationException("This trip changed. Reopen it before editing.");
+
         trip.Name = Name;
         trip.LocationName = LocationName;
         trip.Latitude = Latitude;
         trip.Longitude = Longitude;
         trip.Note = Note;
         trip.StartTime = startTime;
+        if (CanPlan)
+            trip.PlannedEndTime = PlannedEndUtc;
         if (endTime.HasValue || trip.EndTime.HasValue)
             trip.IsActive = false;
         trip.EndTime = endTime;

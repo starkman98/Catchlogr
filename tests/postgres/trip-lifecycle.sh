@@ -34,6 +34,7 @@ DO $$
 DECLARE
  violated text;
 BEGIN
+ ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "PlannedEndTime" IS NULL) = 3;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive" IS NULL) = 2;
  ASSERT (SELECT NOT "IsActive" AND "EndTime" IS NOT NULL FROM "FishingTrips" WHERE "Name"='Known');
  UPDATE "FishingTrips" SET "IsActive"=true WHERE "Name"='A';
@@ -69,5 +70,5 @@ END $$;
 SQL
 python3 tests/postgres/trip-chronology.py "$container"
 CATCHLOGR_TRIP_TEST_SOCKET="$tmp/socket" dotnet test tests/Catchlogr.Api.IntegrationTests -m:1 \
-  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection"
+  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~TripLifecycleTests.PlannedEndRoundTrip"
 echo 'Trip lifecycle upgrade and constraints passed'

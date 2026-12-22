@@ -106,6 +106,13 @@ the distinction between active, unknown and unresolved.
 | false | null | Ended with unknown time |
 | null | null | Needs review |
 
+Optional UTC `plannedEndTime` travels on POST, full PUT and responses.
+Omission or null means no plan, including on replacement by older clients.
+Existing rows upgrade with null in PostgreSQL and SQLite. An active plan
+must follow the start at microsecond precision and may be in the future.
+It never bounds catches or changes activity. Closing retains the plan for
+history and stops reminders. Downgrading the server drops the plan column.
+
 POST without the flag starts an outing unless it supplies an end. PUT with
 neither value retains the previous activity flag. Clearing a known end keeps
 the trip inactive. Known ends must follow the start at PostgreSQL microsecond

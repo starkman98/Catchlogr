@@ -103,6 +103,47 @@ public sealed class PortableTripViewModelTests
         row.IsActive.Should().BeFalse();
     }
 
+    /// <summary>Local plan pickers round-trip UTC independently of actual end controls.</summary>
+    [Fact]
+    public async Task EditAndRemovePlan()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var row = new FishingTripLocalEntity
+        {
+            Id = 1, Name = "Reeds", IsActive = true, StartTime = DateTime.UtcNow.AddDays(-2),
+            PlannedEndTime = DateTime.UtcNow.Date.AddDays(1)
+        };
+        repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(row);
+        var sut = Create(repository, Substitute.For<IAppNavigator>());
+        sut.LocalIdQuery = "1";
+        sut.HasPlan.Should().BeTrue();
+        var original = row.PlannedEndTime;
+        sut.PlanDate = sut.PlanDate.AddDays(1);
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.PlannedEndTime.Should().Be(original!.Value.AddDays(1));
+        row.EndTime.Should().BeNull();
+        sut.HasPlan = false;
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.PlannedEndTime.Should().BeNull();
+        row.IsActive.Should().BeTrue();
+    }
+
+    /// <summary>Returning to an old editor cannot clear an end recorded from the reminder.</summary>
+    [Fact]
+    public async Task StaleEditorPreservesActualEnd()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var row = new FishingTripLocalEntity { Id = 1, Name = "Reeds", IsActive = true };
+        repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(row);
+        var sut = Create(repository, Substitute.For<IAppNavigator>());
+        sut.LocalIdQuery = "1";
+        row.IsActive = false;
+        row.EndTime = DateTime.UtcNow;
+        await sut.SaveCommand.ExecuteAsync(null);
+        row.EndTime.Should().NotBeNull();
+        await repository.DidNotReceive().UpdateAsync(row, Arg.Any<CancellationToken>());
+    }
+
     private static AddEditFishingTripViewModel Create(
         IFishingTripLocalRepository repository,
         IAppNavigator navigator,

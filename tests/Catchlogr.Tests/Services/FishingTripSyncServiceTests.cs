@@ -48,6 +48,33 @@ public class FishingTripSyncServiceTests
             .Returns((DateTime?)null);
     }
 
+    /// <summary>A lost reply and replay cannot restore a reminder removed offline.</summary>
+    [Fact]
+    public async Task RemovedPlanWinsOverReplayedCreate()
+    {
+        var trip = BuildNewLocalTrip();
+        trip.ClientCreateId = Guid.NewGuid();
+        trip.LocalRevision = 1;
+        trip.PlannedEndTime = trip.StartTime.AddHours(1);
+        var original = BuildServerTrip() with
+        {
+            ClientCreateId = trip.ClientCreateId, IsActive = true, PlannedEndTime = trip.PlannedEndTime
+        };
+        _localRepo.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([trip]);
+        _apiClient.CreateAsync(Arg.Any<CreateFishingTripRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw new HttpRequestException("Lost reply"), _ => Task.FromResult<FishingTripResponse?>(original));
+        var ct = TestContext.Current.CancellationToken;
+        await _sut.SyncAsync(ct);
+        trip.LocalRevision++;
+        trip.PlannedEndTime = null;
+        await _sut.SyncAsync(ct);
+        trip.PlannedEndTime.Should().BeNull();
+        trip.IsDirty.Should().BeTrue();
+        await _sut.SyncAsync(ct);
+        await _apiClient.Received(1).UpdateAsync(original.Id,
+            Arg.Is<UpdateFishingTripRequest>(r => r.PlannedEndTime == null && r.IsActive == true), ct);
+    }
+
     [Fact]
     public async Task SyncAsync_NewLocalTrip_CallsCreateAsync()
     {
@@ -230,7 +257,8 @@ public class FishingTripSyncServiceTests
 
     private Task AssertCommittedWeatherAsync(FishingTripResponse serverTrip)
         => _syncRepo.Received(1).CommitTripsAsync(
-            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 && HasWeatherFrom(rows[0], serverTrip)),
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 &&
+                rows[0].PlannedEndTime == serverTrip.PlannedEndTime && HasWeatherFrom(rows[0], serverTrip)),
             Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
     [Fact]
@@ -447,7 +475,8 @@ public class FishingTripSyncServiceTests
         PressureHpa: 1012.4,
         WeatherSampleTimeUtc: DateTime.UtcNow,
         WeatherProvider: "Open-Meteo",
-        MoonPhase: "WaxingGibbous"
+        MoonPhase: "WaxingGibbous",
+        PlannedEndTime: DateTime.UtcNow.AddDays(1)
         );
 
     private static FishingTripResponse BuildServerTripWithoutWeather(Guid? id = null) => new(

@@ -97,6 +97,20 @@
             <Label FontAttributes="Bold" Margin="0,6,0,0" Text="Start Time" />
             <TimePicker Time="{Binding StartTimeOfDay}" />
 
+            <VerticalStackLayout IsVisible="{Binding CanPlan}" Spacing="6">
+                <HorizontalStackLayout Margin="0,10,0,0" Spacing="8">
+                    <CheckBox AutomationId="TripHasPlan" IsChecked="{Binding HasPlan}" />
+                    <Label Text="Remind me at a planned end" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <VerticalStackLayout IsVisible="{Binding HasPlan}" Spacing="6">
+                    <DatePicker AutomationId="TripPlanDate" Date="{Binding PlanDate}" />
+                    <TimePicker AutomationId="TripPlanTime" Time="{Binding PlanTime}" />
+                    <Label Text="A reminder only. Your trip stays active until you end it." FontSize="12" />
+                    <Button x:Name="EnableAlerts" Text="Allow notifications" IsVisible="False"
+                            Clicked="EnableAlertsClicked" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
             <!--  End date (optional)  -->
             <HorizontalStackLayout Margin="0,10,0,0" Spacing="8">
                 <CheckBox AutomationId="TripHasEnd" IsChecked="{Binding HasEndDate}" VerticalOptions="Center" />

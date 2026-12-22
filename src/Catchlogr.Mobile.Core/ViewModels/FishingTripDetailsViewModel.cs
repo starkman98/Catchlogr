@@ -33,6 +33,9 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private int _tripLocalId;
 
+    /// <summary>Optional local reminder time, also retained in history.</summary>
+    [ObservableProperty] public partial string? PlanLabel { get; set; }
+
     /// <summary>Current lifecycle state.</summary>
     [ObservableProperty] public partial string Status { get; set; } = string.Empty;
 
@@ -176,6 +179,9 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             return;
 
         Status = trip.Status;
+        PlanLabel = trip.PlannedEndTime is DateTime plan
+            ? $"Planned end · {DateTime.SpecifyKind(plan, DateTimeKind.Utc).ToLocalTime():g}"
+            : null;
         CanEnd = trip.NeedsResolution;
         CanKeepActive = CanEnd && trip.IsActive is null;
         Name = trip.Name;

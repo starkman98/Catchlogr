@@ -26,7 +26,10 @@ public sealed class AccountSession
 
     internal event Action? ActivationChanged;
     internal event Action<AccountActivation>? Edited;
+    internal event Action<AccountActivation>? SyncFinished;
     internal event Action<AccountActivation, bool, string>? Checked;
+
+    internal void NotifySyncFinished(AccountActivation owner) => SyncFinished?.Invoke(owner);
 
     internal void NotifyEdit(AccountActivation owner) => Edited?.Invoke(owner);
 

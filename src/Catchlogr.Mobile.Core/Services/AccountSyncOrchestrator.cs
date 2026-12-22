@@ -46,6 +46,11 @@ internal sealed class AccountSyncOrchestrator(
             ct.ThrowIfCancellationRequested();
             return false;
         }
+        finally
+        {
+            // Trip downloads can commit before a later stream fails or is cancelled.
+            session.NotifySyncFinished(owner);
+        }
 
         ct.ThrowIfCancellationRequested();
         var parents = await trips.GetDirtyAsync(ct);

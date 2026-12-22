@@ -26,6 +26,7 @@ public sealed class TripUpgradeTests
         try
         {
             await db.ActivateAsync(user, ct);
+            await db.Connection.ExecuteAsync("ALTER TABLE FishingTripLocalEntity DROP COLUMN PlannedEndTime");
             await db.Connection.ExecuteAsync("DROP INDEX UX_Active");
             await db.Connection.ExecuteAsync("ALTER TABLE FishingTripLocalEntity DROP COLUMN IsActive");
             await db.Connection.ExecuteAsync("""
@@ -41,6 +42,7 @@ public sealed class TripUpgradeTests
             (await trips.GetAllAsync(ct)).Should().ContainSingle(t => t.IsActive == false && t.Name == "Known");
             await Assert.ThrowsAsync<TripValidationException>(() => trips.AddAsync(new(), ct));
             var first = (await trips.GetByIdAsync(1, ct))!;
+            first.PlannedEndTime.Should().BeNull();
             first.IsActive.Should().BeNull();
             first.IsActive = false;
             first.EndTime = start.AddMinutes(2);

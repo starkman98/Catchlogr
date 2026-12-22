@@ -153,6 +153,16 @@ start, status and live catch total including zero. Open details for **End trip**
 (now) or **End · time unknown**. Edit the actual end date and time to correct it.
 Clearing a known end keeps the outing closed.
 
+New and active trips offer an optional local planned end. Uncheck the
+reminder and save to remove it. Details show the plan separately from the
+actual end. Android 8+ uses an inexact alarm and a generic notification.
+On Android 13+ the editor offers **Allow notifications**. Delivery may be
+delayed or unavailable. The foreground timer and offline return check read
+the active account's SQLite plan independently. **Keep fishing** dismisses
+the prompt for this visit. **End trip** opens details for an explicit choice.
+Committed edits and sync refresh the reminder. Account changes invalidate
+the pending alarm, notification and prompt actions.
+
 If a previous trip needs attention, **+** offers review or cancellation.
 End unwanted outings individually, then use **Keep active** on the remaining
 unreviewed trip or end it too. Each choice commits locally, so review can

@@ -114,7 +114,7 @@ def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
-    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle"], help="Run a saved Android user journey")
+    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle", "planned-end"], help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
     parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
@@ -151,6 +151,7 @@ def new_report(args):
     scenario = requested_scenario(args)
     expected = {
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
+        "planned-end": "Restart offline past a plan, keep fishing, then end explicitly and verify both times after sync.",
         "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
