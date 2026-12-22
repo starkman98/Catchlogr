@@ -49,8 +49,8 @@ def execute(args, artifacts, ci=False):
 
 
 def api_port(args):
-    """Leave the app port for the lost-reply proxy during the full journey."""
-    if requested_scenario(args) != "android-e2e":
+    """Reserve the app port for fault injection or account sync observation."""
+    if requested_scenario(args) not in ("android-e2e", "favourite-switch"):
         return "15001"
     require_free_ports(15002)
     return "15002"

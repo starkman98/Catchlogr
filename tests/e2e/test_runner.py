@@ -15,6 +15,14 @@ import android_host
 class SavedScenarioTests(unittest.TestCase):
     """Saved journeys dispatch to existing modules with identifiable reports."""
 
+    def test_favourite_switch_reserves_the_loopback_proxy_port(self):
+        options = argparse.Namespace(scenario="favourite-switch", explore=False, backend_only=False)
+        with patch.object(runner, "require_free_ports") as ports:
+            self.assertEqual(runner.api_port(options), "15002")
+            ports.assert_called_once_with(15002)
+            options.scenario = "history-filters"
+            self.assertEqual(runner.api_port(options), "15001")
+
     def test_direct_journeys_have_scripts_and_evidence(self):
         for scenario in runner.SAVED_JOURNEYS.keys() - runner.DASHBOARD_SCENARIOS.keys():
             options = argparse.Namespace(backend_only=False, scenario=scenario, explore=False, device="emulator-5554")

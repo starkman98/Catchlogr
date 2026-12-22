@@ -6,7 +6,7 @@ import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { API, jsonRequest, waitFor } from './support.mjs';
 
-// Only the full Android journey routes its disposable HTTP backend through this proxy.
+// Only the full journey arms faults. The account-switch journey observes successful downloads.
 let target;
 let dropped;
 let blockTripDownload;
@@ -49,6 +49,7 @@ export async function startProxy() {
   assert.equal(process.env.E2E_API_PORT, '15002');
   proxy.listen(15001, '127.0.0.1');
   await once(proxy, 'listening');
+  return proxy;
 }
 
 export function stopProxy() {
