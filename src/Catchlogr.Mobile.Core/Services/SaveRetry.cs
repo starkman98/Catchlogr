@@ -19,6 +19,7 @@ public sealed class SaveRetry : ObservableObject
     private bool _running;
     private int? _nextDelay;
     internal Task CurrentRun { get; private set; } = Task.CompletedTask;
+    internal volatile Func<CancellationToken, Task>? VisibleTrip;
     private bool _needsLogin;
     private string _problem = string.Empty;
 
@@ -127,7 +128,9 @@ public sealed class SaveRetry : ObservableObject
     {
         try
         {
-            await _resolve().RetryAsync(account, ct);
+            // Keep the original target. If none was visible, a trip may have opened during the fetch.
+            var reload = VisibleTrip;
+            await _resolve().RetryAsync(account, token => ReloadAsync(reload ?? VisibleTrip, token), ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested || !_session.IsCurrent(account)) { }
         catch (Exception ex)
@@ -140,6 +143,20 @@ public sealed class SaveRetry : ObservableObject
         {
             FinishRun(account, ct);
         }
+    }
+
+    // Wait for the guarded local read before publishing a cleared warning.
+    private Task ReloadAsync(Func<CancellationToken, Task>? reload, CancellationToken ct)
+    {
+        if (reload is null) return Task.CompletedTask;
+        var dispatched = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.BeginInvokeOnMainThread(() =>
+        {
+            if (ct.IsCancellationRequested) return;
+            try { dispatched.TrySetResult(reload(ct)); }
+            catch (Exception ex) { dispatched.TrySetException(ex); }
+        });
+        return dispatched.Task.WaitAsync(ct).Unwrap();
     }
 
     private void FinishRun(AccountActivation account, CancellationToken ct)

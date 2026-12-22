@@ -86,7 +86,8 @@ async function offline() {
   await android.click('AddCatchButton');
   await selectFish('Atlantic mackerel', 'makrill · Scomber scombrus', 'makrill');
   await android.restart();
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.waitVisibleText('Catches (3)');
   await showCatch('gös');
   await showCatch('makrill');
@@ -98,7 +99,8 @@ async function offline() {
   await android.back();
   await addPrivate(false);
   await android.restart();
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.waitVisibleText('Catches (4)');
   await addPrivate(true);
   await android.waitVisibleText('Catches (5)');
@@ -131,7 +133,8 @@ async function verifyUpload(headers, id) {
   });
   await verifyIdentities(headers, rows, id);
   await android.restart();
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.click('AddCatchButton');
   await android.fill('SpeciesSearch', 'gös');
   await android.waitVisibleText(privateLabel);
@@ -158,7 +161,8 @@ try {
   const id = await seedHistory(headers);
   await android.start();
   await signIntoFixture(android, 'populated');
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.waitVisibleText('löja');
   await step('Identify the ambiguous fish and save inland and coastal catches in airplane mode');
   await airplaneJourney();

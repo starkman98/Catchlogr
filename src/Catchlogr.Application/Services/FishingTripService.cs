@@ -67,7 +67,7 @@ public class FishingTripService : IFishingTripService
     /// <inheritdoc/>
     public async Task<FishingTripResponse> CreateAsync(CreateFishingTripRequest request, CancellationToken ct = default)
     {
-        ValidateEnd(request.StartTime, request.EndTime, request.IsActive);
+        ValidateTimes(new(request.StartTime, request.EndTime), request.IsActive, request.PlannedEndTime);
 
         var userId = _currentUserContext.UserId;
         var trip = MapFromCreateToTrip(request);
@@ -85,7 +85,7 @@ public class FishingTripService : IFishingTripService
     /// <inheritdoc/>
     public async Task<FishingTripResponse> UpdateAsync(Guid id, UpdateFishingTripRequest request, CancellationToken ct = default)
     {
-        ValidateEnd(request.StartTime, request.EndTime, request.IsActive);
+        ValidateTimes(new(request.StartTime, request.EndTime), request.IsActive, request.PlannedEndTime);
 
         var trip = await _repository.GetByIdAsync(id, _currentUserContext.UserId, ct)
             ?? throw new NotFoundException($"Trip {id} not found");
@@ -225,7 +225,8 @@ public class FishingTripService : IFishingTripService
         t.WeatherProvider,
         t.MoonPhase?.ToString(),
         t.ClientCreateId,
-        t.IsActive);
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static FishingTrip MapFromCreateToTrip(CreateFishingTripRequest request) => new()
     {
@@ -238,6 +239,7 @@ public class FishingTripService : IFishingTripService
         Latitude = request.Latitude,
         Longitude = request.Longitude,
         StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc),
+        PlannedEndTime = PlanUtc(request.PlannedEndTime),
         IsActive = request.IsActive ?? !request.EndTime.HasValue,
         EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
@@ -247,9 +249,12 @@ public class FishingTripService : IFishingTripService
         LastModified = DateTime.UtcNow
     };
 
-    private static void ValidateEnd(DateTime start, DateTime? end, bool? active)
+    private static DateTime? PlanUtc(DateTime? plan)
+        => plan is DateTime value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
+
+    private static void ValidateTimes(TripTimeBounds bounds, bool? active, DateTime? plan)
     {
-        if (TripChronology.EndError(start, end, active, DateTime.UtcNow) is { } error)
+        if (TripChronology.TimeError(bounds, active, plan, DateTime.UtcNow) is { } error)
             throw new BusinessRuleException(error);
     }
 
@@ -298,6 +303,7 @@ public class FishingTripService : IFishingTripService
         existing.Longitude = request.Longitude;
         existing.StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc);
         existing.IsActive = request.EndTime.HasValue ? false : request.IsActive ?? existing.IsActive;
+        existing.PlannedEndTime = PlanUtc(request.PlannedEndTime);
         existing.EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
             : null;

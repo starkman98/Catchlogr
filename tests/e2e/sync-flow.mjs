@@ -23,7 +23,6 @@ async function createTrip(android, name) {
   await android.click('SaveTripButton');
   console.log('  UI: saved trip, opening details');
   await android.waitText(name);
-  await android.tapText(name);
   await android.waitText('AddCatchButton');
 }
 
@@ -99,7 +98,7 @@ async function retryInDetails(android, headers) {
     await android.click('SaveCatchButton');
     await android.waitVisibleText(species);
     await android.restart();
-    await android.tapText(name);
+    await android.waitText('AddCatchButton');
     await android.waitVisibleText(species);
     await android.waitText('FishingTripDetailsSyncProblem');
     await android.capture(`${process.env.E2E_ARTIFACTS}/pending`);
@@ -132,12 +131,13 @@ async function freshDownload(android, email, password) {
   await android.fill('LoginEmailEntry', email);
   await android.fill('LoginPasswordEntry', password);
   await android.click('LoginButton');
-  await android.waitText('Online E2E trip');
+  await android.waitText('AddCatchButton');
+  await android.click('TripHistoryButton');
   await android.waitText('Offline E2E trip');
-  await android.tapText('Online E2E trip');
+  await android.openTrip('Online E2E trip');
   await android.waitText('Edited E2E pike');
   await android.back();
-  await android.tapText('Offline E2E trip');
+  await android.openTrip('Offline E2E trip');
   await android.waitText('Offline E2E perch');
   await android.back();
 }
@@ -157,7 +157,6 @@ export async function syncFlow(android, tokens, email, password) {
   await android.tapText('Online E2E trip');
   await android.click('EndTripButton');
   await android.waitVisibleText('Ended');
-  await android.back();
   await waitFor('first trip closure', async () => (await records(headers)).trips[0]?.isActive === false);
   await recoverOffline(android, headers);
   console.log('PASS: API outage, local persistence and recovery');

@@ -17,17 +17,17 @@ internal sealed class AccountSyncOrchestrator(
         {
             var owner = session.Active!;
             owner.Saves.AllowRetry();
-            return RunAsync(owner, false, token);
+            return RunAsync(owner, null, token);
         }, ct);
 
     /// <inheritdoc/>
     public Task RefreshAsync(CancellationToken ct = default)
-        => session.RunAsync(token => RunAsync(session.Active!, false, token), ct);
+        => session.RunAsync(token => RunAsync(session.Active!, null, token), ct);
 
-    internal Task RetryAsync(AccountActivation owner, CancellationToken ct)
-        => session.RunAsync(token => RunAsync(owner, true, token), ct);
+    internal Task RetryAsync(AccountActivation owner, Func<CancellationToken, Task> onRecovered, CancellationToken ct)
+        => session.RunAsync(token => RunAsync(owner, onRecovered, token), ct);
 
-    private async Task<bool> RunAsync(AccountActivation owner, bool automatic, CancellationToken ct)
+    private async Task<bool> RunAsync(AccountActivation owner, Func<CancellationToken, Task>? onRecovered, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (owner != session.Active) throw new OperationCanceledException();
@@ -36,11 +36,7 @@ internal sealed class AccountSyncOrchestrator(
 
         try
         {
-            if (!automatic || await HasWorkAsync(saves, ct))
-            {
-                await sync.SyncAsync(ct);
-                saves.RecordRefresh(sync.CatchRefresh);
-            }
+            await RefreshIfNeededAsync(saves, onRecovered, ct);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -58,6 +54,16 @@ internal sealed class AccountSyncOrchestrator(
         var retry = saves.NeedsSpeciesRefresh || pendingChoices || rows.Any(row => saves.CanUpload(row, parents));
         session.NotifyChecked(owner, retry, saves.RecordOutcome(rows, retry));
         return retry;
+    }
+
+    private async Task RefreshIfNeededAsync(PendingSaves saves, Func<CancellationToken, Task>? onRecovered,
+        CancellationToken ct)
+    {
+        if (onRecovered is not null && !await HasWorkAsync(saves, ct)) return;
+        await sync.SyncAsync(ct);
+        if (saves.NeedsSpeciesRefresh && sync.CatchRefresh == CatchRefreshResult.Complete)
+            await (onRecovered?.Invoke(ct) ?? Task.CompletedTask);
+        saves.RecordRefresh(sync.CatchRefresh);
     }
 
     private async Task<bool> HasWorkAsync(PendingSaves saves, CancellationToken ct)

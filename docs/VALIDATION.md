@@ -157,13 +157,17 @@ write fails and no fish lies outside the committed trip bounds.
 On Linux the script mounts a temporary Unix socket inside the isolated
 container to run the authenticated end-boundary and species correction tests against
 PostgreSQL and real SQLite, including restart and a lost upload reply.
+The same fixture checks planned-end creation, remote editing and removal.
 The upgrade checks that ambiguous species text and fractional seconds survive
 with null identity columns. The fixture rejects unknown private references and
 dual identities and tests private create replay with two dependent catches.
 It exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
-account and verify automatic mixed-batch recovery and account switching.
+account and verify that the visible trip shows both catches before the warning
+clears, including after an interrupted retry or opening details during recovery.
+They check page departure and account switching. Dashboard tests exercise a
+private first catch, rollback for a missing choice and replay after lost replies.
 
 ```powershell
 ./scripts/validate-docs.ps1
@@ -492,7 +496,11 @@ again. It checks the perch and `Catches (1)` in trip details and requests a
 capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
-and their catches download into fresh local storage. A SHA-256 comparison against
+and their catches download into fresh local storage. In this step only, a stale
+element response to a trip row click triggers one fresh lookup and click. Other
+failures propagate. The harness reports allowlisted WebDriver error categories
+without response bodies. Run `node --test tests/e2e/android.test.mjs` to check
+these rules with simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
 leave exactly two trips and two catches. The journey stops the API again, edits
 the offline perch to **Recovered E2E perch**, restarts offline and leaves its
@@ -569,16 +577,42 @@ automatic upload, and interrupted review of two legacy rows with one fish.
 The fixture inserts ambiguous rows into the disposable backend after migration.
 It exercises Android reconciliation separately from physical database upgrades.
 
+Run `python3 tests/e2e/run.py --scenario planned-end` to cache a future plan
+in a fresh account, force-stop across its due time and relaunch with the API
+stopped. Capture the prompt, choose **Keep fishing**, check **Active** and
+the plan on the automatically resumed details screen, then
+end explicitly, restart and verify both instants after reconnect. This tests
+the return path. Separately check notification permission, background delivery,
+rescheduling, removal, logout and account switching on Android.
+
 Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
 emulator initially connected. A confirmed account starts with an active trip
 and one unidentified löja. With the API stopped and airplane mode enabled,
 choose *Coregonus albula*, add gös by scientific synonym and makrill by English
-name, and relaunch. Check the three catches and original text. Save a separate
+name, and relaunch. Check the resumed trip, three catches and original text. Save a separate
 private gös, restart offline and select that same private reference for another
 catch. Expect five catches. After restoring connectivity, check accepted IDs,
 one private choice shared by two catches and the unchanged legacy instant via
 HTTP. Reopen search and verify both gös choices. The journey captures collisions,
 offline counts and the reconnected picker.
+
+Run each dashboard journey separately on the isolated emulator.
+
+```sh
+python3 tests/e2e/run.py --scenario dashboard-light
+python3 tests/e2e/run.py --scenario dashboard-dark
+python3 tests/e2e/run.py --scenario dashboard-start-light
+python3 tests/e2e/run.py --scenario dashboard-start-dark
+```
+
+Each starts with a fresh empty account. The first two cancel a detail before
+logging the first catch. The last two explicitly start a named outing, verify
+zero and add the first detail to it. All four save offline and check direct
+resume after restart. Reconnection must produce exactly one trip and one
+linked fish, retaining the chosen trip name for explicit starts. Each journey
+checks History, review before another start and idle entry after ending.
+It captures the offline, reconnected and idle screens and restores the
+emulator night mode on normal cleanup.
 
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.

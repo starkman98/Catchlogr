@@ -26,4 +26,5 @@ public record FishingTripResponse(
     string? WeatherProvider,
     string? MoonPhase,
     Guid? ClientCreateId = null,
-    bool? IsActive = null);
+    bool? IsActive = null,
+    DateTime? PlannedEndTime = null);

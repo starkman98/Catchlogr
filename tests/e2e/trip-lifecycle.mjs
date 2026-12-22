@@ -30,7 +30,7 @@ async function offlineOuting() {
     await android.click('AddTripButton');
     await android.scrollTo('SaveTripButton');
     await android.click('SaveTripButton');
-    await android.tapText('Active');
+    await android.waitVisibleText('Active');
     await android.click('EndTripButton');
     await android.waitVisibleText('Ended');
     await android.restart();
@@ -56,6 +56,7 @@ async function reviewLegacy() {
   await android.refresh();
   await android.restart();
   await android.waitVisibleText('Active');
+  await android.click('TripHistoryButton');
   await android.tapText('Legacy A');
   await android.waitVisibleText('Ended · time unknown');
   await android.waitVisibleText('Catches (1)');

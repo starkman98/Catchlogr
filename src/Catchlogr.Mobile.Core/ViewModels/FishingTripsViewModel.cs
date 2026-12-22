@@ -18,7 +18,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 public partial class FishingTripsViewModel : BaseViewModel
 {
     /// <summary>Foreground save recovery shared by both trip screens.</summary>
-    public SaveRetry? Retry { get; }
+    public SaveRetry? Retry => _refresh?.Retry;
 
     private readonly IConnectivityService _connectivity;
     private readonly IAppInteraction _interaction;
@@ -36,6 +36,9 @@ public partial class FishingTripsViewModel : BaseViewModel
     [ObservableProperty]
     public partial ObservableCollection<FishingTripLocalEntity> Trips { get; set; } = [];
 
+    private readonly TripRefresh? _refresh;
+    private bool _returningFromDetails;
+    private int _appearance;
     private bool _isRefreshing;
 
     /// <summary>Gets or sets whether the pull-to-refresh spinner is active.</summary>
@@ -58,10 +61,10 @@ public partial class FishingTripsViewModel : BaseViewModel
         ILogoutDialogService logoutDialogService,
         IAppNavigator navigator,
         ILogger<FishingTripsViewModel> logger,
-        SaveRetry? retry = null)
+        TripRefresh? refresh = null)
     {
+        _refresh = refresh;
         _connectivity = connectivity;
-        Retry = retry;
         _interaction = interaction;
         _tripRepo = tripRepo;
         _syncOrchestrator = syncOrchestrator;
@@ -73,42 +76,71 @@ public partial class FishingTripsViewModel : BaseViewModel
         Title = "Fishing Trips";
     }
 
-    /// <summary>Loads all non-deleted trips from the local database.</summary>
-    [RelayCommand]
-    private async Task LoadTripsAsync()
+    /// <summary>Open the local active outing immediately, then refresh it after download.</summary>
+    public async Task OnPageAppearingAsync(CancellationToken ct = default)
     {
-        if (IsBusy) return;
+        _interaction.BeginInvokeOnMainThread(() => IsRefreshing = false);
+        var resume = !_returningFromDetails;
+        _returningFromDetails = false;
+        var appearance = ++_appearance;
+        var owner = _refresh?.Owner;
+        await LoadDashboardAsync(appearance, resume, ct);
+        if (!IsCurrent(owner)) return;
+        await RunSyncAsync(false, ct);
+        if (resume && IsCurrent(appearance, owner))
+            await OpenActiveAsync(ct);
+    }
+
+    /// <summary>Resume only while the dashboard is still visible, never over a draft.</summary>
+    public Task ResumeActiveAsync(CancellationToken ct = default) => LoadDashboardAsync(++_appearance, true, ct);
+
+    private bool IsCurrent(AccountActivation? owner) => _refresh is null || _refresh.IsCurrent(owner);
+
+    private bool IsCurrent(int appearance, AccountActivation? owner)
+        => appearance == _appearance && IsCurrent(owner);
+
+    private async Task LoadDashboardAsync(int appearance, bool resume, CancellationToken ct)
+    {
         try
         {
-            IsBusy = true;
-            var trips = await _tripRepo.GetAllAsync();
-            Trips = new ObservableCollection<FishingTripLocalEntity>(trips);
+            var owner = _refresh?.Owner;
+            var rows = await _tripRepo.GetAllAsync(ct);
+            ct.ThrowIfCancellationRequested();
+            if (!IsCurrent(appearance, owner)) return;
+            Trips = new(rows);
+            if (resume) await OpenActiveAsync(ct);
         }
-        finally
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            IsBusy = false;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unable to open the local trip dashboard.");
         }
     }
 
-    /// <summary>
-    /// Resets the refresh spinner and runs auto-sync. Call from OnAppearing
-    /// so a spinner stuck from a previous background/foreground cycle is cleared.
-    /// </summary>
-    public async Task OnPageAppearingAsync()
+    private Task OpenActiveAsync(CancellationToken ct) => Trips.FirstOrDefault(IsActive) is { } active
+        ? SelectTripAsync(active, ct) : Task.CompletedTask;
+
+    private static bool IsActive(FishingTripLocalEntity trip)
+        => trip.IsActive == true && trip.NeedsResolution;
+
+    private Task NavigateAsync(string route, CancellationToken ct)
     {
-        // Ensure spinner is never stuck when the page re-appears
-        _interaction.BeginInvokeOnMainThread(() => IsRefreshing = false);
-        await RunSyncAsync(showRefreshSpinner: false);
+        ct.ThrowIfCancellationRequested();
+        ++_appearance;
+        return _navigator.GoToAsync(route, ct);
     }
 
     /// <summary>Runs the sync service then reloads the list. Used by pull-to-refresh.</summary>
     [RelayCommand]
-    private Task SyncAsync() => RunSyncAsync(showRefreshSpinner: true);
+    private Task SyncAsync(CancellationToken ct) => RunSyncAsync(true, ct);
 
     /// <summary>Internal sync logic shared by auto-sync and pull-to-refresh.</summary>
-    private async Task RunSyncAsync(bool showRefreshSpinner)
+    private async Task RunSyncAsync(bool showRefreshSpinner, CancellationToken ct)
     {
-        if (!await _syncLock.WaitAsync(0))
+        if (!await _syncLock.WaitAsync(0, ct))
         {
             _logger.LogInformation("[VM] SyncCommand skipped — sync already in progress.");
             return;
@@ -117,23 +149,12 @@ public partial class FishingTripsViewModel : BaseViewModel
         _logger.LogInformation("[VM] SyncCommand started.");
         try
         {
-            if (showRefreshSpinner)
-                IsRefreshing = true;
-
-            var localTrips = await _tripRepo.GetAllAsync();
-            Trips = new ObservableCollection<FishingTripLocalEntity>(localTrips);
-
-            if (!await CanSyncAsync(showRefreshSpinner))
-                return;
-
-            if (showRefreshSpinner)
-                await _syncOrchestrator.SyncAsync();
-            else
-                await _syncOrchestrator.RefreshAsync();
-
-            var syncedTrips = await _tripRepo.GetAllAsync();
-            Trips = new ObservableCollection<FishingTripLocalEntity>(syncedTrips);
+            await RefreshTripsAsync(showRefreshSpinner, ct);
             _logger.LogInformation("[VM] SyncCommand finished. Trips loaded: {Count}", Trips.Count);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
@@ -151,9 +172,34 @@ public partial class FishingTripsViewModel : BaseViewModel
         }
     }
 
-    private async Task<bool> CanSyncAsync(bool requested)
+    private async Task RefreshTripsAsync(bool showRefreshSpinner, CancellationToken ct)
     {
-        if (_connectivity.IsInternetAvailable && await _healthClient.IsHealthyAsync())
+        var owner = _refresh?.Owner;
+        var reload = _refresh?.Capture();
+        if (showRefreshSpinner)
+        {
+            IsRefreshing = true;
+            await LoadDashboardAsync(_appearance, false, ct);
+        }
+
+        if (!await CanSyncAsync(showRefreshSpinner, ct) || !IsCurrent(owner)) return;
+
+        if (showRefreshSpinner)
+            await _syncOrchestrator.SyncAsync(ct);
+        else
+            await _syncOrchestrator.RefreshAsync(ct);
+
+        ct.ThrowIfCancellationRequested();
+        if (!IsCurrent(owner)) return;
+        if (reload is not null)
+            await reload(ct);
+        if (IsCurrent(owner))
+            await LoadDashboardAsync(_appearance, false, ct);
+    }
+
+    private async Task<bool> CanSyncAsync(bool requested, CancellationToken ct)
+    {
+        if (_connectivity.IsInternetAvailable && await _healthClient.IsHealthyAsync(ct))
             return true;
 
         if (requested && Retry?.HasProblem == true)
@@ -164,21 +210,38 @@ public partial class FishingTripsViewModel : BaseViewModel
 
     /// <summary>Navigates to the add trip page.</summary>
     [RelayCommand]
-    private async Task AddTripAsync()
+    private Task AddTripAsync(CancellationToken ct) => OpenFormAsync(false, ct);
+
+    [RelayCommand]
+    private Task LogCatchAsync(CancellationToken ct) => OpenFormAsync(true, ct);
+
+    private static string? FormRoute(bool logCatch, List<FishingTripLocalEntity> open)
     {
-        var open = (await _tripRepo.GetAllAsync()).Where(t => t.NeedsResolution).ToList();
-        if (open.Count == 0)
-            await _navigator.GoToAsync("AddEditFishingTripPage");
+        if (open.Count == 0) return logCatch ? AppRoutes.FirstCatch : AppRoutes.NewTrip;
+        return logCatch && open.FirstOrDefault(IsActive) is { } active ? AppRoutes.NewCatch(active.Id) : null;
+    }
+
+    private async Task OpenFormAsync(bool logCatch, CancellationToken ct)
+    {
+        var appearance = ++_appearance;
+        var owner = _refresh?.Owner;
+        var open = (await _tripRepo.GetAllAsync(ct)).Where(t => t.NeedsResolution).ToList();
+        ct.ThrowIfCancellationRequested();
+        if (!IsCurrent(appearance, owner)) return;
+        if (FormRoute(logCatch, open) is { } route)
+            await NavigateAsync(route, ct);
         else if (await _interaction.DisplayAlertAsync("Resolve previous trips",
             $"End open trips before starting another. Review {open[0].Name}? " +
-            "To keep one active, end the others first. Then tap + again.", "Review", "Cancel"))
-            await SelectTripAsync(open[0]);
+            "To keep one active, end the others first. Then try again.", "Review", "Cancel")
+            && IsCurrent(appearance, owner))
+            await SelectTripAsync(open[0], ct);
     }
 
     /// <summary>Synchronizes pending changes when possible and signs out locally.</summary>
     [RelayCommand]
     private async Task LogoutAsync(CancellationToken ct)
     {
+        ++_appearance;
         await _syncLock.WaitAsync(ct);
         try
         {
@@ -210,8 +273,12 @@ public partial class FishingTripsViewModel : BaseViewModel
 
     /// <summary>Navigates to the details page for the selected trip.</summary>
     [RelayCommand]
-    private async Task SelectTripAsync(FishingTripLocalEntity trip)
-        => await _navigator.GoToAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}");
+    private async Task SelectTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        // Back and History must expose the list without immediately reopening details.
+        _returningFromDetails = true;
+        await NavigateAsync(AppRoutes.TripDetails(trip.Id), ct);
+    }
 
     /// <summary>Soft-deletes a trip after confirmation.</summary>
     [RelayCommand]

@@ -7,6 +7,7 @@ using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
+using Catchlogr.Sync.Services;
 using System.Collections.ObjectModel;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
@@ -20,9 +21,11 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private readonly IAppNavigator _navigator;
 
     private readonly ICatchLocalRepository _catchRepo;
-    private readonly IFishingTripLocalRepository _tripRepo;
+    private readonly ICatchTripRepository _tripRepo;
     private readonly IPhotoCaptureService _photoCaptureService;
 
+    private bool _firstCatch;
+    private bool _saved;
     private int _tripLocalId;
     private int _catchLocalId;
     private int _loadVersion;
@@ -142,19 +145,33 @@ public partial class AddEditCatchViewModel : BaseViewModel
         _tripLocalId = GetQueryInt(query, "tripLocalId");
         _catchLocalId = GetQueryInt(query, "catchLocalId");
 
+        _firstCatch = GetQueryInt(query, "firstCatch") == 1 && _tripLocalId == 0 && !IsEditMode;
         if (_catchLocalId > 0)
             _ = LoadCatchAsync(_catchLocalId, _loadVersion);
         else
             ResetForm();
     }
 
+    private bool IsBusyOrSaved => IsBusy || _saved;
+
     /// <summary>Validates and saves the catch locally, then navigates back.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAsync()
+    private async Task SaveAsync(CancellationToken ct)
     {
-        if (IsBusy || !CanSave)
-            return;
+        if (IsBusyOrSaved || !CanSave) return;
+        IsBusy = true;
+        try
+        {
+            await SaveFormAsync(ct);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
+    private async Task SaveFormAsync(CancellationToken ct)
+    {
         if (ValidationError() is string error)
         {
             await _interaction.DisplayAlertAsync("Validation", error, "OK");
@@ -164,13 +181,19 @@ public partial class AddEditCatchViewModel : BaseViewModel
         try
         {
             if (IsEditMode)
-                await UpdateExistingCatchAsync();
+                await UpdateExistingCatchAsync(ct);
             else
-                await AddNewCatchAsync();
+                await AddNewCatchAsync(ct);
+            _saved = true;
         }
         catch (TripValidationException ex)
         {
             await _interaction.DisplayAlertAsync("Validation", ex.Message, "OK");
+            return;
+        }
+        catch (IOException)
+        {
+            await _interaction.DisplayAlertAsync("Save failed", "Couldn’t save the catch on this device. Try again.", "OK");
             return;
         }
 
@@ -181,7 +204,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private string? ValidationError()
     {
-        if (_tripLocalId <= 0)
+        if (!_firstCatch && _tripLocalId <= 0)
             return "A catch must belong to a fishing trip.";
         if (!string.IsNullOrWhiteSpace(Picker.Query))
             return "Select a fish or clear the search.";
@@ -194,6 +217,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     [RelayCommand]
     private async Task CancelAsync()
     {
+        if (IsBusyOrSaved) return;
         if (!string.Equals(LocalPhotoPath, _originalLocalPhotoPath, StringComparison.Ordinal))
             await _photoCaptureService.DeleteAsync(LocalPhotoPath);
 
@@ -328,10 +352,11 @@ public partial class AddEditCatchViewModel : BaseViewModel
         Title = "Edit Catch";
     }
 
-    private async Task AddNewCatchAsync()
+    private async Task AddNewCatchAsync(CancellationToken ct)
     {
         var caughtAtUtc = CatchInstant();
-        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
+        if (!_firstCatch)
+            CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
         var localCatch = new CatchLocalEntity
         {
             FishingTripLocalId = _tripLocalId,
@@ -354,17 +379,31 @@ public partial class AddEditCatchViewModel : BaseViewModel
         };
 
         Picker.Apply(localCatch, Species);
-        await _catchRepo.AddAsync(localCatch);
+        if (_firstCatch)
+        {
+            ValidateFirstCatch(localCatch);
+            await _tripRepo.StartWithCatchAsync(localCatch, ct);
+        }
+        else
+            await _catchRepo.AddAsync(localCatch, ct);
     }
 
-    private async Task UpdateExistingCatchAsync()
+    private static void ValidateFirstCatch(CatchLocalEntity fish)
     {
-        var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId);
+        var request = fish.ToCreateRequest();
+        var validation = new Catchlogr.Application.Validators.CreateCatchRequestValidator().Validate(request);
+        if (!validation.IsValid)
+            throw new TripValidationException(validation.Errors[0].ErrorMessage);
+    }
+
+    private async Task UpdateExistingCatchAsync(CancellationToken ct)
+    {
+        var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId, ct);
         if (localCatch is null)
             return;
 
         var caughtAtUtc = CatchInstant(localCatch.CaughtAt);
-        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
+        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
         localCatch.FishingTripLocalId = _tripLocalId;
         Picker.Apply(localCatch, Species);
         localCatch.Length = Length;
@@ -388,7 +427,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         localCatch.BaitWeightGrams = BaitWeightGrams;
         localCatch.BaitLengthMm = BaitLengthMm;
 
-        await _catchRepo.UpdateAsync(localCatch);
+        await _catchRepo.UpdateAsync(localCatch, ct);
     }
 
     private void DiscardAccount()

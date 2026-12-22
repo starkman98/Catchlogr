@@ -11,6 +11,7 @@
 
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Edit" Command="{Binding EditTripCommand}" Order="Primary" Priority="0" />
+        <ToolbarItem AutomationId="TripHistoryButton" Text="History" Command="{Binding ReturnToTripsCommand}" Order="Primary" Priority="1" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="16">
@@ -31,6 +32,13 @@
                 TextColor="Gray" />
 
             <Label Text="{Binding Status}" />
+            <Label Text="{Binding PlanLabel}" AutomationId="TripPlanLabel">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding PlanLabel}" Value="{x:Null}">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
             <Button Text="Keep active" IsVisible="{Binding CanKeepActive}" Command="{Binding KeepActiveCommand}" AutomationId="KeepTripActive" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanEnd}">
                 <Button Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />

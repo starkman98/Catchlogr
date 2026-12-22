@@ -29,20 +29,18 @@ public class CatchSyncService : ICatchSyncService
         ICatchLocalRepository localRepository,
         IFishingTripLocalRepository tripRepository,
         ISyncMetadataRepository syncMetadata,
-        ICatchApiClient apiClient,
-        IPhotoApiClient photoApiClient,
+        CatchSyncClients clients,
         ILogger<CatchSyncService> logger,
-        IFishingTripApiClient tripApi,
         IUploadPolicy? policy = null,
         CustomSpeciesSync? custom = null)
     {
         _custom = custom;
-        _tripWindow = new(tripRepository, tripApi, logger, policy);
+        _tripWindow = new(tripRepository, clients.Trips, logger, policy);
         _localRepository = localRepository;
         _tripRepository = tripRepository;
         _syncMetadata = syncMetadata;
-        _apiClient = apiClient;
-        _photoApiClient = photoApiClient;
+        _apiClient = clients.Catches;
+        _photoApiClient = clients.Photos;
         _logger = logger;
         _policy = policy;
     }
@@ -61,8 +59,12 @@ public class CatchSyncService : ICatchSyncService
         _logger.LogInformation("[Sync] Catch sync complete.");
     }
 
-    private bool WaitingForSpecies(CatchLocalEntity fish) =>
-        !fish.IsDeleted && fish.CustomSpeciesId is Guid id && !_confirmed.Contains(id);
+    private async Task<bool> CanUploadAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish is { IsDeleted: false, CustomSpeciesId: Guid id } && !_confirmed.Contains(id))
+            return false;
+        return _policy?.IsRejected(fish) != true && await _tripWindow.PrepareAsync(fish, ct);
+    }
 
     private async Task UploadDirtyCatchesAsync(CancellationToken ct)
     {
@@ -72,9 +74,7 @@ public class CatchSyncService : ICatchSyncService
         foreach (var dirtyCatch in dirtyCatches)
         {
             ct.ThrowIfCancellationRequested();
-            if (WaitingForSpecies(dirtyCatch))
-                continue;
-            if (_policy?.IsRejected(dirtyCatch) == true || !await _tripWindow.PrepareAsync(dirtyCatch, ct))
+            if (!await CanUploadAsync(dirtyCatch, ct))
                 continue;
 
             try
@@ -116,7 +116,7 @@ public class CatchSyncService : ICatchSyncService
 
         var response = await _apiClient.CreateAsync(
             fishingTripServerId.Value,
-            MapToCreateRequest(localCatch, null),
+            localCatch.ToCreateRequest(),
             ct);
         if (response is null)
             return;
@@ -370,19 +370,6 @@ public class CatchSyncService : ICatchSyncService
         existing.PhotoUrlPendingDeletion = null;
     }
 
-    private static CreateCatchRequest MapToCreateRequest(CatchLocalEntity c, string? photoUrl) => new(
-        c.Species,
-        c.Length,
-        c.Weight,
-        photoUrl,
-        c.Note,
-        c.CaughtAt,
-        c.Depth,
-        c.Latitude,
-        c.Longitude,
-        MapToBaitDto(c),
-        c.ClientCreateId, c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId);
-
     private static UpdateCatchRequest MapToUpdateRequest(CatchLocalEntity c, string? photoUrl) => new(
         c.Species,
         c.Length,
@@ -393,7 +380,7 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId);
+        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId);
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
@@ -555,32 +542,5 @@ public class CatchSyncService : ICatchSyncService
             return null;
 
         return tripServerId;
-    }
-
-    private static BaitDto? MapToBaitDto(CatchLocalEntity c)
-    {
-        if (string.IsNullOrWhiteSpace(c.BaitName)
-            && string.IsNullOrWhiteSpace(c.BaitType)
-            && string.IsNullOrWhiteSpace(c.BaitColor)
-            && c.BaitWeightGrams is null
-            && c.BaitLengthMm is null)
-        {
-            return null;
-        }
-
-        BaitType? baitType = null;
-
-        if (!string.IsNullOrWhiteSpace(c.BaitType)
-            && Enum.TryParse<BaitType>(c.BaitType, ignoreCase: true, out var parsed))
-        {
-            baitType = parsed;
-        }
-
-        return new BaitDto(
-            c.BaitName ?? string.Empty,
-            baitType,
-            c.BaitColor,
-            c.BaitWeightGrams,
-            c.BaitLengthMm);
     }
 }

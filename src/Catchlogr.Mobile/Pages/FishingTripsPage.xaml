@@ -10,26 +10,31 @@
     Title="{Binding Title}">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem AutomationId="AddTripButton" Text="+" Command="{Binding AddTripCommand}" Order="Primary" Priority="0" />
         <ToolbarItem Text="Sign out" Command="{Binding LogoutCommand}" Order="Secondary" Priority="1" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*">
         <Grid Padding="16,8" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
             <Label AutomationId="FishingTripsSyncProblem" Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
             <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
             <Button Grid.Column="1" Text="Sign out" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding LogoutCommand}" />
         </Grid>
 
+        <VerticalStackLayout Grid.Row="1" Padding="16,8" Spacing="8">
+            <Button Text="Log catch" AutomationId="LogCatchButton" Command="{Binding LogCatchCommand}" />
+            <Button Text="Start trip" AutomationId="AddTripButton" Command="{Binding AddTripCommand}" />
+            <Label Text="History" FontSize="20" FontAttributes="Bold" />
+        </VerticalStackLayout>
+
         <!--  Pull-to-refresh triggers a full sync  -->
-        <RefreshView Grid.Row="1" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
+        <RefreshView Grid.Row="2" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
             <CollectionView ItemsSource="{Binding Trips}" SelectionMode="None">
 
                 <CollectionView.EmptyView>
                     <Label
                         Margin="24"
                         HorizontalTextAlignment="Center"
-                        Text="No fishing trips yet.&#10;Pull down to sync or tap + to add one."
+                        Text="No fishing trips yet.&#10;Pull down to sync."
                         VerticalOptions="Center" />
                 </CollectionView.EmptyView>
 

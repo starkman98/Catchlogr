@@ -18,7 +18,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 public partial class FishingTripDetailsViewModel : BaseViewModel
 {
     /// <summary>Foreground save recovery shared by both trip screens.</summary>
-    public SaveRetry? Retry { get; }
+    public SaveRetry? Retry => _refresh?.Retry;
 
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
@@ -31,7 +31,12 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private readonly IPhotoCaptureService _photoCaptureService;
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
+    private readonly TripRefresh? _refresh;
+    private int _loadVersion;
     private int _tripLocalId;
+
+    /// <summary>Optional local reminder time, also retained in history.</summary>
+    [ObservableProperty] public partial string? PlanLabel { get; set; }
 
     /// <summary>Current lifecycle state.</summary>
     [ObservableProperty] public partial string Status { get; set; } = string.Empty;
@@ -137,8 +142,11 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         {
             if (int.TryParse(value, out var id) && id > 0)
             {
+                if (id == _tripLocalId) return;
+                ++_loadVersion;
                 _tripLocalId = id;
-                _ = LoadAsync();
+                if (_refresh?.IsVisible(LoadAsync) == true)
+                    _ = OnPageAppearingAsync();
             }
         }
     }
@@ -153,9 +161,9 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         ICatchLocalRepository catchRepo,
         ISyncOrchestrator syncOrchestrator,
         IPhotoCaptureService photoCaptureService,
-        SaveRetry? retry = null)
+        TripRefresh? refresh = null)
     {
-        Retry = retry;
+        _refresh = refresh;
         _interaction = interaction;
         _navigator = navigator;
         _tripRepo = tripRepo;
@@ -165,17 +173,48 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         Title = "Trip Details";
     }
 
-    /// <summary>Reloads the selected trip and its catches from the local database.</summary>
-    public async Task LoadAsync()
+    /// <summary>Register for completion of the local-first dashboard refresh.</summary>
+    public Task OnPageAppearingAsync(CancellationToken ct = default)
     {
-        if (_tripLocalId <= 0)
-            return;
+        _refresh?.Show(_tripLocalId, LoadAsync);
+        return LoadAsync(ct);
+    }
 
-        var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
-        if (trip is null)
-            return;
+    /// <summary>Ignore late reads while History or an editor is visible.</summary>
+    public void OnPageDisappearing()
+    {
+        ++_loadVersion;
+        _refresh?.Hide(LoadAsync);
+    }
 
+    private bool IsCurrent(int version, AccountActivation? owner)
+        => version == _loadVersion && (_refresh is null || _refresh.IsCurrent(owner));
+
+    /// <summary>Reloads the selected trip and its catches from the local database.</summary>
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        var id = _tripLocalId;
+        if (id <= 0) return;
+        var version = ++_loadVersion;
+        var owner = _refresh?.Owner;
+
+        var trip = await _tripRepo.GetByIdAsync(id, ct);
+        ct.ThrowIfCancellationRequested();
+        if (trip is null || !IsCurrent(version, owner)) return;
+        var catches = await _catchRepo.GetByTripIdAsync(id, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!IsCurrent(version, owner)) return;
+
+        DisplayTrip(trip);
+        Catches = new ObservableCollection<CatchLocalEntity>(catches);
+    }
+
+    private void DisplayTrip(FishingTripLocalEntity trip)
+    {
         Status = trip.Status;
+        PlanLabel = trip.PlannedEndTime is DateTime plan
+            ? $"Planned end · {DateTime.SpecifyKind(plan, DateTimeKind.Utc).ToLocalTime():g}"
+            : null;
         CanEnd = trip.NeedsResolution;
         CanKeepActive = CanEnd && trip.IsActive is null;
         Name = trip.Name;
@@ -197,9 +236,6 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
 
         Title = trip.Name;
-
-        var catches = await _catchRepo.GetByTripIdAsync(_tripLocalId);
-        Catches = new ObservableCollection<CatchLocalEntity>(catches);
     }
 
     [RelayCommand]
@@ -219,10 +255,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         {
             var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
             if (trip is not { NeedsResolution: true }) return;
+            var wasActive = trip.IsActive == true;
             trip.EndTime = end;
             trip.IsActive = active;
             await _tripRepo.UpdateAsync(trip);
             await LoadAsync();
+            if (wasActive && !active)
+                await ReturnToTripsAsync();
         }
         catch (TripValidationException ex)
         {
@@ -311,7 +350,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     /// <summary>Navigates to the add catch page for the selected trip.</summary>
     [RelayCommand]
     private async Task AddCatchAsync()
-        => await _navigator.GoToAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}");
+        => await _navigator.GoToAsync(AppRoutes.NewCatch(_tripLocalId));
 
     /// <summary>Navigates to the edit catch page for the selected catch.</summary>
     [RelayCommand]

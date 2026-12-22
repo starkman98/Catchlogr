@@ -14,6 +14,43 @@ namespace Catchlogr.Api.IntegrationTests;
 /// <summary>Exercises trip transitions through authenticated HTTP and persistent SQLite.</summary>
 public sealed class TripLifecycleTests
 {
+    /// <summary>A future plan survives POST, download and offline edits without closing the trip.</summary>
+    [Fact]
+    public async Task PlannedEndRoundTrip()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        await using var session = CorrectionSession(factory, false, () => { });
+        var services = session.Services;
+        var user = await SignInAsync(factory, services, ct);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var api = services.GetRequiredService<IFishingTripApiClient>();
+        var plan = DateTime.UtcNow.Date.AddDays(1);
+        var id = await trips.AddAsync(new() { Name = "Reeds", StartTime = plan.AddDays(-2), PlannedEndTime = plan }, ct);
+        await sync.RefreshAsync(ct);
+        var remote = (await api.GetAllAsync(ct)).Single();
+        remote.PlannedEndTime.Should().Be(plan);
+        remote.EndTime.Should().BeNull();
+        remote.IsActive.Should().BeTrue();
+
+        var revised = plan.AddHours(1);
+        await api.UpdateAsync(remote.Id, new(remote.Name, null, null, null, null, null,
+            remote.StartTime, null, null, true, revised), ct);
+        await sync.RefreshAsync(ct);
+        await db.CloseAsync(ct);
+        await db.ActivateAsync(user, ct);
+        var trip = (await trips.GetByIdAsync(id, ct))!;
+        trip.PlannedEndTime.Should().Be(revised);
+        trip.PlannedEndTime = null;
+        await trips.UpdateAsync(trip, ct);
+        await sync.RefreshAsync(ct);
+        (await api.GetAllAsync(ct)).Should().ContainSingle(t =>
+            t.PlannedEndTime == null && t.EndTime == null && t.IsActive == true);
+    }
+
     private static async Task<Guid> SignInAsync(CatchlogrApiFactory factory, IServiceProvider services, CancellationToken ct)
     {
         await factory.InitializeAsync(ct);
@@ -258,7 +295,7 @@ public sealed class TripLifecycleTests
         await Assert.ThrowsAsync<TripValidationException>(() => trips.AddAsync(new() { Name = "Duplicate" }, ct));
         var details = services.GetRequiredService<FishingTripDetailsViewModel>();
         details.TripLocalIdQuery = first.Id.ToString();
-        await details.LoadAsync();
+        await details.LoadAsync(ct);
         await (known ? details.EndTripCommand : details.EndUnknownCommand).ExecuteAsync(null);
         await trips.AddAsync(new() { Name = "Next" }, ct);
         await db.CloseAsync(ct);

@@ -58,6 +58,6 @@ internal sealed class TripWindow(IFishingTripLocalRepository trips, IFishingTrip
         var start = local.StartTime < bounds.First ? local.StartTime : remote.StartTime;
         var end = local.EndTime is null || local.EndTime > bounds.Last ? local.EndTime : remote.EndTime;
         return new(remote.Name, remote.LocationName, remote.WaterTemp, remote.WeatherDescription,
-            remote.Latitude, remote.Longitude, start, end, remote.Note, remote.IsActive);
+            remote.Latitude, remote.Longitude, start, end, remote.Note, remote.IsActive, remote.PlannedEndTime);
     }
 }

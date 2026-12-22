@@ -229,6 +229,9 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<DateTime?>("PlannedEndTime")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<double?>("PressureHpa")
                         .HasColumnType("double precision");
 

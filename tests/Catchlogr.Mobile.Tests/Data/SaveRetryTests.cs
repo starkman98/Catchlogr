@@ -4,6 +4,7 @@ using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Authentication;
 using Catchlogr.Mobile.Core.Services.Navigation;
+using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Mobile.Core.ViewModels;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Abstractions;
@@ -123,9 +124,11 @@ public sealed class SaveRetryTests : IAsyncDisposable
 
     /// <summary>One unavailable dependency defers the whole catch batch and retries without edits.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PrivateListFailure_FreshAccountRetriesMixedBatchWithoutDirtyRows(bool interruptRetry)
+    [InlineData(false, "visible")]
+    [InlineData(true, "visible")]
+    [InlineData(false, "leave")]
+    [InlineData(false, "open")]
+    public async Task PrivateListFailure_FreshAccountRetriesMixedBatchWithoutDirtyRows(bool interruptRetry, string page)
     {
         await _db.ActivateAsync(_user, _ct);
         _retry.SetAvailable(true);
@@ -154,19 +157,58 @@ public sealed class SaveRetryTests : IAsyncDisposable
         (await local.GetAllAsync(_ct)).Should().BeEmpty();
         (await metadata.GetLastSyncAsync(Sync.SyncEntityType.Catch, _ct)).Should().BeNull();
         _retry.Problem.Should().Contain("incomplete");
+        var navigator = Substitute.For<IAppNavigator>();
+        var details = new FishingTripDetailsViewModel(_services.GetRequiredService<IAppInteraction>(), navigator,
+            _trips, local, sync, Substitute.For<IPhotoCaptureService>(), _services.GetRequiredService<TripRefresh>())
+        {
+            TripLocalIdQuery = (await _trips.GetAllAsync(_ct)).Single().Id.ToString()
+        };
+        await PrepareDetailsAsync(page, details, api, choice);
+        int? countWhenCleared = null;
+        _retry.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SaveRetry.HasProblem) && !_retry.HasProblem)
+                countWhenCleared = details.CatchesCount;
+        };
         await AdvanceAsync(2);
         if (interruptRetry)
         {
             (await local.GetAllAsync(_ct)).Should().BeEmpty();
+            details.Retry!.HasProblem.Should().BeTrue();
+            details.CatchesCount.Should().Be(0);
             await AdvanceAsync(4);
         }
         (await metadata.GetLastSyncAsync(Sync.SyncEntityType.Catch, _ct)).Should().Be(now);
         (await local.GetAllAsync(_ct)).Should().HaveCount(2);
+        details.Retry!.HasProblem.Should().BeFalse();
+        countWhenCleared.Should().Be(page == "leave" ? 0 : 2);
+        details.CatchesCount.Should().Be(countWhenCleared!.Value);
+        if (page != "leave")
+            details.Catches.Should().ContainSingle(c => c.CustomSpeciesId == choice.Id);
+        await navigator.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
         await sync.RefreshAsync(_ct);
         var saved = await local.GetAllAsync(_ct);
         saved.Should().HaveCount(2).And.ContainSingle(row => row.CustomSpeciesId == choice.Id);
         _retry.HasProblem.Should().BeFalse();
         _tick.Should().BeNull();
+    }
+
+    private async Task PrepareDetailsAsync(string page, FishingTripDetailsViewModel details,
+        ICustomSpeciesApi api, CustomSpeciesDto choice)
+    {
+        if (page == "open")
+        {
+            api.ListAsync(Arg.Any<CancellationToken>()).Returns(async _ =>
+            {
+                await details.OnPageAppearingAsync(_ct);
+                return new List<CustomSpeciesDto> { choice };
+            });
+            return;
+        }
+        await details.OnPageAppearingAsync(_ct);
+        details.CatchesCount.Should().Be(0);
+        if (page == "leave")
+            api.When(x => x.ListAsync(Arg.Any<CancellationToken>())).Do(_ => details.OnPageDisappearing());
     }
 
     /// <summary>Incomplete refresh state and scheduled retries belong only to the old activation.</summary>
@@ -413,7 +455,8 @@ public sealed class SaveRetryTests : IAsyncDisposable
         network.IsInternetAvailable.Returns(true);
         var page = new FishingTripsViewModel(network, ui, _trips, _services.GetRequiredService<ISyncOrchestrator>(),
             health, Substitute.For<ILogoutService>(), Substitute.For<ILogoutDialogService>(),
-            Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance, _retry);
+            Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance,
+            _services.GetRequiredService<TripRefresh>());
         await page.SyncCommand.ExecuteAsync(null);
         await ui.Received(1).DisplayAlertAsync("Sync unavailable", Arg.Any<string>(), "OK");
         page.Retry!.HasProblem.Should().BeTrue();

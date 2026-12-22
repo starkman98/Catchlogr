@@ -12,6 +12,9 @@ internal static class LocalWrites
         if (current is null || current.IsDeleted)
             return;
 
+        if (edit is FishingTripLocalEntity trip && current is FishingTripLocalEntity saved)
+            TripRules.CheckSnapshot(trip, saved);
+
         edit.ClientCreateId = current.ClientCreateId;
         edit.ServerId = current.ServerId;
         edit.LocalRevision = (current.LocalRevision ?? 1) + 1;

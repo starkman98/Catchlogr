@@ -25,8 +25,16 @@ public partial class FishingTripDetailsPage : ContentPage, IQueryAttributable
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _ = _viewModel.LoadAsync();
+        _ = _viewModel.OnPageAppearingAsync();
     }
+
+    /// <inheritdoc/>
+    protected override void OnDisappearing()
+    {
+        _viewModel.OnPageDisappearing();
+        base.OnDisappearing();
+    }
+
     /// <summary>Forwards Shell navigation values to the portable ViewModel.</summary>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {

@@ -300,7 +300,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.EndTime,
         t.Note,
         t.ClientCreateId,
-        t.IsActive);
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static UpdateFishingTripRequest MapToUpdateRequest(FishingTripLocalEntity t) => new(
         t.Name,
@@ -312,7 +313,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.StartTime,
         t.EndTime,
         t.Note,
-        t.IsActive);
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static FishingTripLocalEntity MapToLocalEntity(FishingTripResponse r) => new()
     {
@@ -329,6 +331,7 @@ public class FishingTripSyncService : IFishingTripSyncService
         Longitude = r.Longitude,
         StartTime = r.StartTime,
         EndTime = r.EndTime,
+        PlannedEndTime = r.PlannedEndTime,
         IsActive = r.IsActive,
         Note = r.Note,
         CreatedAt = r.CreatedAt,
@@ -354,6 +357,7 @@ public class FishingTripSyncService : IFishingTripSyncService
         local.Longitude = remote.Longitude;
         local.StartTime = LocalIntent.PreservePrecision(local.StartTime, remote.StartTime);
         local.EndTime = LocalIntent.PreservePrecision(local.EndTime, remote.EndTime);
+        local.PlannedEndTime = LocalIntent.PreservePrecision(local.PlannedEndTime, remote.PlannedEndTime);
         local.IsActive = remote.IsActive;
         local.Note = remote.Note;
         local.LastModifiedUtc = remote.LastModified;

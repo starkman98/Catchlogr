@@ -18,6 +18,8 @@ repositories and authenticated typed API clients through dependency injection.
 The diagram shows phase order for a normal full sync. Each entity service
 uploads before downloading; the trip service also handles weather retries.
 Each download commits separately. Uploads and weather retries can succeed independently.
+Mobile refreshes reminders after each committed trip download or saved server
+reply, even when subsequent weather, catch or photo requests stall.
 
 ```mermaid
 flowchart TD
@@ -29,7 +31,8 @@ flowchart TD
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
-    TripDownload --> Weather["Revalidate candidates and retry missing weather"]
+    TripDownload --> Reminder["Refresh the account reminder after a trip commit"]
+    Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Private["Replay pending private names and merge the account list"]
     Private -.-> Pending
     Private --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
@@ -38,7 +41,9 @@ flowchart TD
     CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
-    CatchDownload --> Check["Check pending edits and incomplete private species refresh under lock"]
+    CatchDownload -->|Automatic recovery after a complete batch| Reload["Reload matching visible trip from SQLite on the UI thread"]
+    Reload --> Check
+    CatchDownload -->|Other outcomes| Check["Check pending edits and incomplete private species refresh under lock"]
     Check -->|Private refresh incomplete| Warning["Warn that history may be incomplete"]
     Check -->|Retryable work remains| Backoff["Wait up to 30 seconds"]
     Backoff --> Schedule
@@ -47,7 +52,7 @@ flowchart TD
 
 ## Local metadata
 
-Every synchronized row includes:
+Synchronized trips and catches include the following fields.
 
 | Field | Purpose |
 | --- | --- |
@@ -144,7 +149,12 @@ choice defers the entire catch batch and cursor. If the private list fails or
 a private identity is missing, the trip screens warn that catch history may
 be incomplete. The foreground scheduler retries for this activation even with
 no dirty rows. A subsequent failed catch download keeps recovery pending until
-both the private list and catch batch succeed. Private choices have no cursor,
+both the private list and catch batch succeed. Before clearing the warning, automatic recovery reloads
+the visible trip from SQLite if its account activation and target still match.
+If no trip was visible when the retry began, it can refresh one opened during
+the fetch. Leaving the page detaches its reload callback.
+
+Private choices have no cursor,
 rename or deletion operation. They remain pending even if the catch is cancelled
 and count toward logout preparation.
 
@@ -161,6 +171,13 @@ the distinction between active, unknown and unresolved.
 | false | UTC instant | Ended at that instant |
 | false | null | Ended with unknown time |
 | null | null | Needs review |
+
+Optional UTC `plannedEndTime` travels on POST, full PUT and responses.
+Omission or null means no plan, including on replacement by older clients.
+Existing rows upgrade with null in PostgreSQL and SQLite. An active plan
+must follow the start at microsecond precision and may be in the future.
+It never bounds catches or changes activity. Closing retains the plan for
+history and stops reminders. Downgrading the server drops the plan column.
 
 POST without the flag starts an outing unless it supplies an end. PUT with
 neither value retains the previous activity flag. Clearing a known end keeps

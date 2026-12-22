@@ -328,7 +328,7 @@ public sealed class AuthenticationAndAuthorizationTests
     {
         using var scenario = await ApiScenario.CreateAsync();
         var ownership = await CreateOwnedTripScenarioAsync(scenario.Client, "update");
-        var request = CreateUpdateTripRequest("Unauthorized update");
+        var request = CreateUpdateTripRequest("Unauthorized update") with { PlannedEndTime = DateTime.UtcNow.AddDays(1) };
 
         using var response = await SendAuthorizedJsonAsync(
             scenario.Client,
