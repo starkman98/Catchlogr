@@ -57,6 +57,27 @@ async function selectFish(query, choice, name) {
   await showCatch(name);
 }
 
+let privateLabel;
+
+async function addPrivate(reuse) {
+  await android.click('AddCatchButton');
+  await android.fill('SpeciesSearch', 'gös');
+  await android.waitVisibleText('gös · Sander lucioperca');
+  if (reuse) {
+    await android.waitVisibleText(privateLabel);
+    await android.capture(join(artifacts, 'private-collision'));
+    await android.tapText(privateLabel);
+  } else {
+    await android.click('CreatePrivateSpecies');
+    privateLabel = await waitFor('private selection', async () =>
+      (await android.source()).match(/gös · Private [a-f0-9]{32}/)?.[0]);
+  }
+  await android.waitVisibleText(privateLabel);
+  await android.scrollTo('SaveCatchButton');
+  await android.click('SaveCatchButton');
+  await android.waitText('AddCatchButton');
+}
+
 async function offline() {
   await android.tapText('löja');
   await selectFish('löja', 'siklöja · Coregonus albula', 'siklöja');
@@ -75,6 +96,13 @@ async function offline() {
   await android.waitVisibleText('Original text: löja');
   await android.waitVisibleText('siklöja · Coregonus albula');
   await android.back();
+  await addPrivate(false);
+  await android.restart();
+  await android.tapText(TRIP);
+  await android.waitVisibleText('Catches (4)');
+  await addPrivate(true);
+  await android.waitVisibleText('Catches (5)');
+  await android.capture(join(artifacts, 'private-reused'));
 }
 
 async function airplaneJourney() {
@@ -97,21 +125,30 @@ async function airplaneJourney() {
 
 async function verifyUpload(headers, id) {
   await waitFor('API recovery', async () => (await fetch(API + '/health').catch(() => null))?.ok);
-  const rows = await waitFor('three identified catches', async () => {
+  const rows = await waitFor('five identified catches', async () => {
     const data = await jsonRequest(API + '/api/catches', { headers });
-    return data.length === 3 && data.every(c => c.speciesId) && data;
+    return data.length === 5 && data.every(c => c.speciesId || c.customSpeciesId) && data;
   });
+  await verifyIdentities(headers, rows, id);
+  await android.restart();
+  await android.tapText(TRIP);
+  await android.click('AddCatchButton');
+  await android.fill('SpeciesSearch', 'gös');
+  await android.waitVisibleText(privateLabel);
+  await android.waitVisibleText('gös · Sander lucioperca');
+  await android.capture(join(artifacts, 'reconnected'));
+}
+
+async function verifyIdentities(headers, rows, id) {
+  const choices = await jsonRequest(API + '/api/custom-species', { headers });
+  assert.equal(choices.length, 1);
+  assert.equal(privateLabel, 'gös · Private ' + choices[0].id.replaceAll('-', ''));
+  assert.equal(rows.filter(c => c.customSpeciesId === choices[0].id && !c.speciesId).length, 2);
   for (const [name, taxon] of [['gös', 206199], ['makrill', 206243], ['siklöja', 6000083]])
-    assert.equal(rows.find(c => c.species === name)?.speciesId, `urn:lsid:dyntaxa.se:Taxon:${taxon}`);
+    assert.equal(rows.find(c => c.species === name && !c.customSpeciesId)?.speciesId, `urn:lsid:dyntaxa.se:Taxon:${taxon}`);
   const identified = rows.find(c => c.id === id);
   assert.equal(identified.originalSpecies, 'löja');
   assert.equal(identified.caughtAt, exact);
-  await android.restart();
-  await android.tapText(TRIP);
-  await showCatch('gös');
-  await android.tapText('gös');
-  await android.waitVisibleText('gös · Sander lucioperca');
-  await android.capture(join(artifacts, 'reconnected'));
 }
 
 try {
@@ -125,7 +162,7 @@ try {
   await android.waitVisibleText('löja');
   await step('Identify the ambiguous fish and save inland and coastal catches in airplane mode');
   await airplaneJourney();
-  await step('Reconnect and verify the accepted IDs, original text and timestamp');
+  await step('Reconnect and verify catalogue and private IDs, original text and timestamp');
   await verifyUpload(headers, id);
 } catch (error) {
   console.error(`Catalogue journey failed (${error.name})`);

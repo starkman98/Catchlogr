@@ -44,7 +44,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
     private async Task<AddEditCatchViewModel> EditAsync(int id)
     {
         var form = new AddEditCatchViewModel(Substitute.For<IAppInteraction>(), Substitute.For<IAppNavigator>(),
-            _catches, _trips, Substitute.For<IPhotoCaptureService>());
+            new(_catches, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
         var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         form.PropertyChanged += (_, e) =>
         {
@@ -54,6 +54,79 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = id });
         await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         return form;
+    }
+
+    /// <summary>Even same-name private entries are distinguishable without promoting the text.</summary>
+    [Fact]
+    public async Task PrivateChoice_DistinguishesDuplicatesAndPreservesLegacyOnCorrection()
+    {
+        var id = await SeedAsync();
+        var form = await EditAsync(id);
+        await form.Picker.RefreshCommand.ExecutionTask!;
+        var picker = form.Picker;
+        foreach (var invalid in new[] { "   ", "123 ..", "a\u200bb", new string('a', 101) })
+        {
+            picker.Query = invalid;
+            await picker.CreatePrivateCommand.ExecuteAsync(null);
+            picker.PrivateError.Should().NotBeNull();
+            picker.CustomSpeciesId.Should().BeNull();
+        }
+        picker.Query = "  löja  ";
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        var first = picker.CustomSpeciesId;
+        picker.Query = "löja";
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        picker.Query = "LÖJA";
+        picker.PrivateResults.Select(c => c.Description).Should().HaveCount(2).And.OnlyHaveUniqueItems();
+        picker.Results.Should().NotBeEmpty();
+        picker.SelectPrivateCommand.Execute(picker.PrivateResults.Single(c => c.Entry.Id == first));
+        await form.SaveCommand.ExecuteAsync(null);
+        await RestartAsync();
+        var saved = (await _catches.GetByIdAsync(id, _ct))!;
+        saved.CustomSpeciesId.Should().Be(first);
+        saved.SpeciesId.Should().BeNull();
+        saved.OriginalSpecies.Should().Be(Legacy);
+        var reopened = await EditAsync(id);
+        reopened.Picker.Query = "benlöja";
+        reopened.Picker.SelectCommand.Execute(reopened.Picker.Results.First());
+        await reopened.SaveCommand.ExecuteAsync(null);
+        var corrected = (await _catches.GetByIdAsync(id, _ct))!;
+        corrected.CustomSpeciesId.Should().BeNull();
+        corrected.SpeciesId.Should().EndWith(":206120");
+        corrected.OriginalSpecies.Should().Be(Legacy);
+        corrected.CaughtAt.Should().Be(Exact);
+    }
+
+    /// <summary>Stale pickers cannot create or attach entries in another account or backend.</summary>
+    [Fact]
+    public async Task PrivateChoice_UsesActiveAccountAndBackend()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var store = new CustomSpeciesStore(_db);
+        var picker = new SpeciesPickerViewModel(store);
+        await picker.RefreshCommand.ExecuteAsync(null);
+        picker.Query = "Test fish";
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        var id = picker.CustomSpeciesId;
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        picker.Query = "Test fish";
+        picker.PrivateResults.Should().BeEmpty();
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        (await store.ListAsync(_ct)).Should().BeEmpty();
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = Exact }, _ct);
+        var attach = () => _catches.AddAsync(new()
+            { FishingTripLocalId = trip, CaughtAt = Exact, Species = "Test fish", CustomSpeciesId = id }, _ct);
+        await attach.Should().ThrowAsync<TripValidationException>();
+
+        var other = new LocalDatabase(new() { RootDirectory = _root.FullName, FileName = "other.db3" });
+        try
+        {
+            await other.ActivateAsync(_user, _ct);
+            (await new CustomSpeciesStore(other).ListAsync(_ct)).Should().BeEmpty();
+        }
+        finally { await other.CloseAsync(_ct); }
+        await RestartAsync();
+        (await store.PendingAsync(_ct)).Should().ContainSingle().Which.Id.Should().Be(id!.Value);
     }
 
     /// <summary>Minute-only pickers must not round an unrelated edit or normalize ambiguous text.</summary>
@@ -85,6 +158,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         var before = (await _catches.GetByIdAsync(id, _ct))!;
         var metadata = new SyncMetadataRepository(_db);
         await metadata.CommitCatchesAsync([], Exact, _ct);
+        await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN CustomSpeciesId");
         await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");
         await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN OriginalSpecies");
         await RestartAsync();
@@ -124,7 +198,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         await _db.ActivateAsync(_user, _ct);
         var trip = await _trips.AddAsync(new() { Name = "Coast", StartTime = Exact }, _ct);
         var form = new AddEditCatchViewModel(Substitute.For<IAppInteraction>(), Substitute.For<IAppNavigator>(),
-            _catches, _trips, Substitute.For<IPhotoCaptureService>());
+            new(_catches, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = trip });
         form.Picker.Query = "Atlantic mackerel";
         form.Picker.SelectCommand.Execute(form.Picker.Results.Single());

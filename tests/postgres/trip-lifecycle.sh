@@ -18,6 +18,13 @@ container=$(docker run --rm -d --network none --mount "type=bind,src=$tmp/socket
 "${ef[@]}" 0 "$base" -o "$tmp/base.sql"
 "${ef[@]}" "$base" --no-build -o "$tmp/upgrade.sql"
 query() { docker exec -i "$container" psql -q -U postgres -v ON_ERROR_STOP=1; }
+# Wait for the final server, not the temporary initialization postmaster.
+for attempt in {1..60}; do
+  if docker exec "$container" sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -U postgres'; then
+    break
+  fi
+  sleep 1
+done
 query < "$tmp/base.sql"
 query <<'SQL'
 INSERT INTO "FishingTrips" ("Id","UserId","Name","StartTime","EndTime","CreatedAt","LastModified")
@@ -34,8 +41,22 @@ DO $$
 DECLARE
  violated text;
 BEGIN
- ASSERT (SELECT count(*) FROM "Catches" WHERE "SpeciesId" IS NULL AND "OriginalSpecies" IS NULL
+ ASSERT (SELECT count(*) FROM "Catches" WHERE "CustomSpeciesId" IS NULL AND "SpeciesId" IS NULL AND "OriginalSpecies" IS NULL
          AND "Species"='  löja  ' AND extract(microseconds from "CaughtAt")::int % 1000000 = 123456) = 3;
+ BEGIN
+   UPDATE "Catches" SET "CustomSpeciesId"=gen_random_uuid();
+   RAISE EXCEPTION 'Missing private reference accepted';
+ EXCEPTION WHEN foreign_key_violation THEN
+   GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+   ASSERT violated = 'FK_Catches_CustomSpecies_CustomSpeciesId';
+ END;
+ BEGIN
+   UPDATE "Catches" SET "CustomSpeciesId"=gen_random_uuid(), "SpeciesId"='urn:lsid:dyntaxa.se:Taxon:206139';
+   RAISE EXCEPTION 'Two species identities accepted';
+ EXCEPTION WHEN check_violation THEN
+   GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+   ASSERT violated = 'CK_Catch_Species';
+ END;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive" IS NULL) = 2;
  ASSERT (SELECT NOT "IsActive" AND "EndTime" IS NOT NULL FROM "FishingTrips" WHERE "Name"='Known');
  UPDATE "FishingTrips" SET "IsActive"=true WHERE "Name"='A';

@@ -31,11 +31,22 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddSingleton<IAccountStorageContext>(provider => provider.GetRequiredService<LocalDatabase>());
         services.AddTransient<IFishingTripLocalRepository, FishingTripLocalRepository>();
         services.AddTransient<ICatchLocalRepository, CatchLocalRepository>();
+        services.AddTransient<ICustomSpeciesStore, CustomSpeciesStore>();
+        services.AddTransient<CustomSpeciesSync>();
         services.AddTransient<ISyncMetadataRepository, SyncMetadataRepository>();
         services.AddSingleton<IPhotoCaptureService, PhotoCaptureService>();
         services.AddSingleton<ITokenStore, SecureTokenStore>();
         services.AddTransient<ILogoutService, LogoutService>();
         services.AddSingleton(TimeProvider.System);
+        AddClients(services, settings, apiBaseUri);
+        AddSynchronization(services);
+        services.AddTransient<CatchEditorData>();
+        AddEditors(services);
+        return services;
+    }
+
+    private static void AddClients(IServiceCollection services, AppSettings settings, Uri apiBaseUri)
+    {
         services.AddTransient<AuthenticationMessageHandler>();
         services.AddHttpClient<IAuthenticationService, AuthenticationService>(client =>
         {
@@ -43,6 +54,11 @@ public static class MobileCoreServiceCollectionExtensions
             client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);
         });
         services.AddHttpClient<IFishingTripApiClient, FishingTripApiClient>(client =>
+        {
+            client.BaseAddress = apiBaseUri;
+            client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);
+        }).AddHttpMessageHandler<AuthenticationMessageHandler>();
+        services.AddHttpClient<ICustomSpeciesApi, CustomSpeciesApi>(client =>
         {
             client.BaseAddress = apiBaseUri;
             client.Timeout = TimeSpan.FromSeconds(settings.Api.Timeout);
@@ -67,7 +83,10 @@ public static class MobileCoreServiceCollectionExtensions
             client.BaseAddress = apiBaseUri;
             client.Timeout = TimeSpan.FromSeconds(10);
         });
-        AddSynchronization(services);
+    }
+
+    private static void AddEditors(IServiceCollection services)
+    {
         services.AddTransient<FishingTripsViewModel>();
         services.AddTransient<AddEditFishingTripViewModel>();
         services.AddTransient<FishingTripDetailsViewModel>();
@@ -77,7 +96,6 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddTransient<CheckEmailViewModel>();
         services.AddTransient<ForgotPasswordViewModel>();
         services.AddTransient<ResetPasswordViewModel>();
-        return services;
     }
 
     private static void AddSynchronization(IServiceCollection services)

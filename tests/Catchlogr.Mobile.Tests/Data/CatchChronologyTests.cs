@@ -44,7 +44,7 @@ public sealed class CatchChronologyTests : IAsyncDisposable
         var lookup = Substitute.For<IFishingTripLocalRepository>();
         if (change != "missing")
             lookup.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(stale);
-        var form = new AddEditCatchViewModel(ui, nav, _catches, lookup, Substitute.For<IPhotoCaptureService>());
+        var form = new AddEditCatchViewModel(ui, nav, new(_catches, lookup, Substitute.For<ICustomSpeciesStore>()), Substitute.For<IPhotoCaptureService>());
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = id });
         form.Species = "Pike";
         if (change == "closed")

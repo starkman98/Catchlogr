@@ -30,13 +30,15 @@ flowchart TD
     Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
-    Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
-    Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
+    Weather --> Private["Replay pending private names and merge the account list"]
+    Private -.-> Pending
+    Private --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
+    Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
     Bounds -.-> Pending
     CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
-    CatchDownload --> Check["Recheck both dirty lists under lock"]
+    CatchDownload --> Check["Recheck dirty trips, species and catches under lock"]
     Check -->|Retryable saves remain| Backoff["Wait up to 30 seconds"]
     Backoff --> Schedule
     Check -->|Rejected edit| Problem["Show recovery action"]
@@ -100,7 +102,7 @@ and the display snapshot in `species`. SQLite activation adds the nullable
 columns. Neither upgrade guesses identities. Downgrade drops classification
 and `originalSpecies` on PostgreSQL.
 
-POST and PUT resolve newly selected IDs against the same embedded catalogue as
+POST and PUT resolve newly selected catalogue IDs against the same embedded catalogue as
 the picker and store the preferred Swedish or fallback scientific label.
 The 100-character limit on `species` applies to the display label.
 `originalSpecies` uses PostgreSQL text so an older offline row can retain a
@@ -109,14 +111,37 @@ identification by PUT, meaningful offline text takes precedence over an older
 server label. A missing, empty or whitespace-only snapshot falls back to the
 stored text. Preserve the chosen value verbatim through later corrections.
 An unchanged ID retains its saved label even when the catalogue changes.
-A missing or null ID on PUT keeps any existing identity and rejects a conflicting
-text change. An unrecognized new ID returns 400. Unidentified catches still
+Omitting both identities on PUT keeps any existing identity and rejects a conflicting
+text change. An unrecognized new catalogue ID returns 400. Unidentified catches still
 accept free text.
 
 Create replay and revision guards apply to both fields. An upload reply
 missing the requested ID leaves work pending. A download missing an established
 ID on a clean row defers the batch and cursor. There is no automatic conversion
 from legacy text or a retired ID.
+
+### Private species
+
+Apply the PrivateSpecies migration and API update before upgrading clients.
+The picker writes an immutable name and generated GUID to the active account
+and backend database. The separate nullable catch field `customSpeciesId`
+is mutually exclusive with `speciesId`. Existing rows keep their classification.
+Downgrading drops private choices and references but leaves catch display text.
+
+Authenticated POST `/api/custom-species` accepts an `id` and `name`. The same
+ID and trimmed name replay safely. A different name for that account's ID
+returns 409. GET on the collection returns only the account's entries.
+GET by `/{id}`, conflicting creates from other accounts and attempts to attach
+inaccessible entries on catch POST or PUT return 404. The API resolves the
+saved label from the entry. Choosing another identity clears its predecessor
+while preserving original text. Names never enter the catalogue.
+
+Before catch upload, retry private creates and merge the full account list.
+Only a matching GUID and name confirm a pending choice. Unconfirmed dependencies
+defer catch uploads including photo work. A download referencing a missing
+choice defers the catch batch and cursor. Private choices have no cursor,
+rename or deletion operation. They remain pending even if the catch is cancelled
+and count toward logout preparation.
 
 ### Trip lifecycle
 

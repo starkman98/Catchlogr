@@ -35,7 +35,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     public ObservableCollection<string> BaitTypes { get; } = new(Enum.GetNames<BaitType>());
 
     /// <summary>Offline catalogue search and explicit identification.</summary>
-    public SpeciesPickerViewModel Picker { get; } = new();
+    public SpeciesPickerViewModel Picker { get; }
 
     [RelayCommand]
     private Task ShowCreditAsync() => _interaction.DisplayAlertAsync(
@@ -121,14 +121,14 @@ public partial class AddEditCatchViewModel : BaseViewModel
     public AddEditCatchViewModel(
         IAppInteraction interaction,
         IAppNavigator navigator,
-        ICatchLocalRepository catchRepo,
-        IFishingTripLocalRepository tripRepo,
+        CatchEditorData data,
         IPhotoCaptureService photoCaptureService)
     {
+        Picker = new(data.Choices);
         _interaction = interaction;
         _navigator = navigator;
-        _catchRepo = catchRepo;
-        _tripRepo = tripRepo;
+        _catchRepo = data.Catches;
+        _tripRepo = data.Trips;
         _photoCaptureService = photoCaptureService;
         ResetForm();
     }
@@ -137,6 +137,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         _loadVersion++;
+        _ = Picker.RefreshCommand.ExecuteAsync(null);
         _tripLocalId = GetQueryInt(query, "tripLocalId");
         _catchLocalId = GetQueryInt(query, "catchLocalId");
 

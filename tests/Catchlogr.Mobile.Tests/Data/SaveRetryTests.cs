@@ -50,8 +50,11 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _api.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
         var catches = Substitute.For<ICatchApiClient>();
         catches.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
+        var privateApi = Substitute.For<ICustomSpeciesApi>();
+        privateApi.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
         _services = new ServiceCollection()
             .AddMobileCore(new() { Database = new() { RootDirectory = _root } }, new("https://example.test"))
+            .AddSingleton(privateApi)
             .AddSingleton(clock).AddSingleton(ui).AddSingleton(_api).AddSingleton(catches)
             .AddSingleton(Substitute.For<IPhotoApiClient>()).BuildServiceProvider();
         _retry = _services.GetRequiredService<SaveRetry>();
@@ -115,6 +118,31 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _posted.Should().Equal("Lake", "River");
         (await _trips.GetDirtyAsync(_ct)).Should().BeEmpty();
         visibleProblems.Should().BeEmpty();
+        _retry.HasProblem.Should().BeFalse();
+    }
+
+    /// <summary>A standalone choice retries transient failures and pauses a rejected create.</summary>
+    [Fact]
+    public async Task PrivateCreation_RetriesUntilConfirmedOrRejected()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var store = _services.GetRequiredService<ICustomSpeciesStore>();
+        var api = _services.GetRequiredService<ICustomSpeciesApi>();
+        var choice = new CustomSpeciesDto(Guid.NewGuid(), "Local");
+        await store.AddAsync(choice, _ct);
+        var status = HttpStatusCode.ServiceUnavailable;
+        api.CreateAsync(choice, Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromException<CustomSpeciesDto>(new HttpRequestException("Failed", null, status)));
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        status = HttpStatusCode.Conflict;
+        await AdvanceAsync(2);
+        _retry.HasProblem.Should().BeTrue();
+        _tick.Should().BeNull();
+        (await store.PendingAsync(_ct)).Should().ContainSingle();
+        api.CreateAsync(choice, Arg.Any<CancellationToken>()).Returns(choice);
+        await _services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        (await store.PendingAsync(_ct)).Should().BeEmpty();
         _retry.HasProblem.Should().BeFalse();
     }
 

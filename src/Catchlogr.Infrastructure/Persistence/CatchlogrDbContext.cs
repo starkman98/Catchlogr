@@ -23,6 +23,9 @@ public sealed class CatchlogrDbContext
     /// </summary>
     public DbSet<Catch> Catches => Set<Catch>();
 
+    /// <summary>Account-owned species available for reuse.</summary>
+    public DbSet<CustomSpecies> CustomSpecies => Set<CustomSpecies>();
+
     /// <summary>Gets the private catch-photo metadata set.</summary>
     public DbSet<CatchPhoto> CatchPhotos => Set<CatchPhoto>();
 

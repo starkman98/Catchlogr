@@ -158,7 +158,8 @@ On Linux the script mounts a temporary Unix socket inside the isolated
 container to run the authenticated end-boundary and species correction tests against
 PostgreSQL and real SQLite, including restart and a lost upload reply.
 The upgrade checks that ambiguous species text and fractional seconds survive
-with null identity columns.
+with null identity columns. The fixture rejects unknown private references and
+dual identities and tests private create replay with two dependent catches.
 
 ```powershell
 ./scripts/validate-docs.ps1
@@ -568,10 +569,12 @@ Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
 emulator initially connected. A confirmed account starts with an active trip
 and one unidentified löja. With the API stopped and airplane mode enabled,
 choose *Coregonus albula*, add gös by scientific synonym and makrill by English
-name, and relaunch. Check the three catches and original text. After restoring
-connectivity, check the accepted IDs and unchanged legacy instant via HTTP and
-reopen the saved selection. The journey captures the collision, offline list
-and reconnected editor.
+name, and relaunch. Check the three catches and original text. Save a separate
+private gös, restart offline and select that same private reference for another
+catch. Expect five catches. After restoring connectivity, check accepted IDs,
+one private choice shared by two catches and the unchanged legacy instant via
+HTTP. Reopen search and verify both gös choices. The journey captures collisions,
+offline counts and the reconnected picker.
 
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.

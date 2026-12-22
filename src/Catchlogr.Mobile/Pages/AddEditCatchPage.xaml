@@ -27,6 +27,24 @@
                 Placeholder="Search Swedish, English or scientific names"
                 Text="{Binding Picker.Query}" />
             <Label FontSize="13" Text="{Binding Picker.Hint}" />
+            <Label FontSize="13" Text="{Binding Picker.PrivateError}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.PrivateResults}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PrivateChoice">
+                        <Button
+                            Command="{Binding Source={x:Reference page}, Path=BindingContext.Picker.SelectPrivateCommand}"
+                            CommandParameter="{Binding .}"
+                            LineBreakMode="WordWrap"
+                            Text="{Binding Description}"
+                            TextTransform="None" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Button
+                AutomationId="CreatePrivateSpecies"
+                Command="{Binding Picker.CreatePrivateCommand}"
+                IsVisible="{Binding Picker.ShowCreate}"
+                Text="Save as new private species" />
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="6">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="fish:CatalogueFish">

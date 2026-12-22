@@ -171,9 +171,16 @@ closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and co
 From trip details, choose **Add Catch** or tap a saved catch. Search the
 [embedded Swedish fish catalogue](../catalogue/README.md) in Swedish, English
 or scientific names. Exact terms precede prefixes and substrings. The picker
-shows up to eight candidates at a time. Narrow longer lists by typing more.
+shows up to eight catalogue candidates at a time. Narrow longer lists by typing more.
 Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
+To reuse a missing name, type it in search and choose **Save as new private
+species**. Use a name containing a letter, up to 100 characters after trimming.
+The picker immediately saves and selects it offline. Undo or cancelling the
+catch leaves the choice available. Search again to reuse it. Private results
+show **Private** and a stable reference alongside the name so identical
+labels remain distinct. See [private species sync](SYNC_STRATEGY.md#private-species).
+
 **Catalogue sources** displays the bundled credit without a network request.
 
 If a saved catch is missing or cannot be read, the editor reports that it is

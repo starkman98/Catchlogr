@@ -561,6 +561,48 @@ public sealed class AuthenticationAndAuthorizationTests
         (await replay.Content.ReadFromJsonAsync<FishingTripResponse>(TestContext.Current.CancellationToken)).Should().Be(trip);
     }
 
+    /// <summary>Private names are immutable, owner-only and never looked up by label.</summary>
+    [Fact]
+    public async Task PrivateSpecies_RejectsForeignReadsReplaysAndAttachments()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "private");
+        var second = await CreateTripAsync(client, other.AccessToken, "Other");
+        const string path = "/api/custom-species";
+        var id = Guid.NewGuid();
+        var ct = TestContext.Current.CancellationToken;
+        Task<HttpResponseMessage> Post(string token, string name) =>
+            SendAuthorizedJsonAsync(client, HttpMethod.Post, path, token, new { id, name });
+        (await client.GetAsync(path, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Post(owner.AccessToken, "  ... ")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Post(owner.AccessToken, "  gös ")).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Post(owner.AccessToken, "gös")).EnsureSuccessStatusCode();
+        (await Post(owner.AccessToken, "changed")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Post(other.AccessToken, "changed")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var denied = await SendAuthorizedAsync(client, HttpMethod.Get, $"{path}/{id}", other.AccessToken);
+        denied.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var list = await SendAuthorizedAsync(client, HttpMethod.Get, path, other.AccessToken);
+        (await list.Content.ReadAsStringAsync(ct)).Should().Be("[]");
+
+        var caughtAt = DateTime.UtcNow.AddMinutes(-1);
+        var body = new { species = "spoof", customSpeciesId = id, caughtAt };
+        var nested = $"/api/fishing-trips/{second.Id}/catches";
+        using var attach = await SendAuthorizedJsonAsync(client, HttpMethod.Post, nested, other.AccessToken, body);
+        attach.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var plain = await SendAuthorizedJsonAsync(client, HttpMethod.Post, nested, other.AccessToken,
+            new { species = "old", caughtAt });
+        var fish = (await plain.Content.ReadFromJsonAsync<CatchResponse>(ct))!;
+        using var update = await SendAuthorizedJsonAsync(client, HttpMethod.Put, $"/api/catches/{fish.Id}", other.AccessToken, body);
+        update.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var ownPath = $"/api/fishing-trips/{trip.Id}/catches";
+        using var both = await SendAuthorizedJsonAsync(client, HttpMethod.Post, ownPath, owner.AccessToken,
+            new { species = "gös", caughtAt, customSpeciesId = id, speciesId = "urn:lsid:dyntaxa.se:Taxon:206139" });
+        both.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var saved = await SendAuthorizedJsonAsync(client, HttpMethod.Post, ownPath, owner.AccessToken, body);
+        (await saved.Content.ReadFromJsonAsync<CatchResponse>(ct))!.Species.Should().Be("gös");
+    }
+
     /// <summary>Only accepted identities may enter a catch. Old clients cannot silently detach one.</summary>
     [Theory]
     [InlineData(null)]

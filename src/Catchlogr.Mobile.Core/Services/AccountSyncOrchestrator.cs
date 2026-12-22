@@ -9,7 +9,7 @@ namespace Catchlogr.Mobile.Core.Services;
 /// <summary>Serializes pending saves, page refreshes and logout preparation.</summary>
 internal sealed class AccountSyncOrchestrator(
     AccountSession session, SyncOrchestrator sync,
-    IFishingTripLocalRepository trips, ICatchLocalRepository catches) : ISyncOrchestrator
+    IFishingTripLocalRepository trips, ICatchLocalRepository catches, ICustomSpeciesStore choices) : ISyncOrchestrator
 {
     /// <inheritdoc/>
     public Task SyncAsync(CancellationToken ct = default)
@@ -51,15 +51,22 @@ internal sealed class AccountSyncOrchestrator(
         var parents = await trips.GetDirtyAsync(ct);
         var children = await catches.GetDirtyAsync(ct);
         var rows = parents.Cast<ILocalSyncRow>().Concat(children);
-        var retry = rows.Any(row => saves.CanUpload(row, parents));
+        var retry = rows.Any(row => saves.CanUpload(row, parents)) || await HasPendingChoicesAsync(saves, ct);
         session.NotifyChecked(owner, retry, saves.RecordOutcome(rows, retry));
         return retry;
+    }
+
+    private async Task<bool> HasPendingChoicesAsync(PendingSaves saves, CancellationToken ct)
+    {
+        var pending = await choices.PendingAsync(ct);
+        saves.RejectedChoices.IntersectWith(pending.Select(c => c.Id));
+        return pending.Any(c => !saves.RejectedChoices.Contains(c.Id));
     }
 
     private async Task<bool> HasWorkAsync(PendingSaves saves, CancellationToken ct)
     {
         var parents = await trips.GetDirtyAsync(ct);
-        return parents.Any(row => !saves.IsRejected(row)) ||
+        return await HasPendingChoicesAsync(saves, ct) || parents.Any(row => !saves.IsRejected(row)) ||
                (await catches.GetDirtyAsync(ct)).Any(row => saves.CanUpload(row, parents));
     }
 }
