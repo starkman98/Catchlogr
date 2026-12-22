@@ -89,6 +89,7 @@ async function recoverOffline(android, headers) {
 async function retryInDetails(android, headers) {
   const name = 'Offline E2E trip';
   const species = 'Recovered E2E perch';
+  const original = await verifyUpload(headers, name, 'Offline E2E perch');
   await android.tapText(name);
   apiService('stop');
   try {
@@ -100,6 +101,7 @@ async function retryInDetails(android, headers) {
     await android.restart();
     await android.tapText(name);
     await android.waitVisibleText(species);
+    await android.waitText('FishingTripDetailsSyncProblem');
     await android.capture(`${process.env.E2E_ARTIFACTS}/pending`);
   } finally {
     apiService('start');
@@ -109,8 +111,12 @@ async function retryInDetails(android, headers) {
     catch { return false; }
   });
   // Only authenticated API reads until the foreground scheduler delivers the edit.
-  await verifyUpload(headers, name, species);
+  const recovered = await verifyUpload(headers, name, species);
+  assert.equal(recovered.trip.id, original.trip.id);
+  assert.equal(recovered.caught.id, original.caught.id);
   assert.equal((await records(headers)).catches.length, 2);
+  await waitFor('sync problem cleared without navigation', async () =>
+    !(await android.source()).includes('FishingTripDetailsSyncProblem'));
   await android.waitText('Catches (1)');
   await android.waitVisibleText(species);
   await android.capture(`${process.env.E2E_ARTIFACTS}/automatic`);

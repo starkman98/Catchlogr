@@ -2,6 +2,10 @@ using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Mobile.Core;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
+using Catchlogr.Mobile.Core.Services.Authentication;
+using Catchlogr.Mobile.Core.Services.Navigation;
+using Catchlogr.Mobile.Core.ViewModels;
+using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Contracts.CatchDTOs;
 using FluentAssertions;
@@ -72,6 +76,46 @@ public sealed class SaveRetryTests : IAsyncDisposable
         tick.Should().NotBeNull();
         tick!(null);
         await _retry.CurrentRun.WaitAsync(_ct);
+    }
+
+    /// <summary>Network events wake the visible app. Resuming samples changes missed while stopped.</summary>
+    [Fact]
+    public async Task ReconnectAndResume_IndependentlyRecoverWithoutRoutineFeedback()
+    {
+        var network = Substitute.For<IConnectivityService>();
+        var foreground = new ForegroundSync(network, _retry);
+        var visibleProblems = new List<string>();
+        _retry.PropertyChanged += (_, _) =>
+        {
+            if (_retry.HasProblem) visibleProblems.Add(_retry.Problem);
+        };
+        foreground.Start();
+        await _db.ActivateAsync(_user, _ct);
+        await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(_user, _ct);
+        _tick.Should().BeNull();
+        network.IsInternetAvailable.Returns(true);
+        network.ConnectivityChanged += Raise.Event();
+        await AdvanceAsync(1);
+        _posted.Should().Equal("Lake");
+        (await _trips.GetDirtyAsync(_ct)).Should().BeEmpty();
+
+        network.IsInternetAvailable.Returns(false);
+        network.ConnectivityChanged += Raise.Event();
+        await _trips.AddAsync(new() { Name = "River" }, _ct);
+        _tick.Should().BeNull();
+        foreground.Stop();
+        network.IsInternetAvailable.Returns(true);
+        network.ConnectivityChanged += Raise.Event();
+        _tick.Should().BeNull();
+        foreground.Start();
+        await AdvanceAsync(1);
+        foreground.Stop();
+        _posted.Should().Equal("Lake", "River");
+        (await _trips.GetDirtyAsync(_ct)).Should().BeEmpty();
+        visibleProblems.Should().BeEmpty();
+        _retry.HasProblem.Should().BeFalse();
     }
 
     /// <summary>Reopening offline must rediscover the pending row even without a new edit.</summary>
@@ -155,6 +199,134 @@ public sealed class SaveRetryTests : IAsyncDisposable
         (await local.GetDirtyAsync(_ct)).Should().BeEmpty();
         (await local.GetAllAsync(_ct)).Should().ContainSingle().Which.Species.Should().Be("Pike");
         _retry.HasProblem.Should().BeFalse();
+    }
+
+    /// <summary>Authentication failures during optional work must stop even a clean refresh.</summary>
+    [Theory]
+    [InlineData(true, HttpStatusCode.Unauthorized)]
+    [InlineData(false, HttpStatusCode.Unauthorized)]
+    [InlineData(true, HttpStatusCode.ServiceUnavailable)]
+    [InlineData(false, HttpStatusCode.ServiceUnavailable)]
+    public async Task OptionalRequest_OnlyUnauthorizedRequiresLogin(bool weather, HttpStatusCode status)
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var parent = Guid.NewGuid();
+        await _trips.SaveFromServerAsync(new()
+        {
+            Name = "Lake", ServerId = parent.ToString(), IsDirty = false, Latitude = 1, Longitude = 1
+        }, _ct);
+        var exception = new HttpRequestException("Injected failure", null, status);
+        var remote = _services.GetRequiredService<ICatchApiClient>();
+        var photos = _services.GetRequiredService<IPhotoApiClient>();
+        if (weather)
+            _api.RetryWeatherEnrichmentAsync(parent, Arg.Any<CancellationToken>())
+                .Returns(Task.FromException<FishingTripResponse?>(exception));
+        else
+            FailPhotoDownload(remote, photos, parent, exception);
+
+        var sync = _services.GetRequiredService<ISyncOrchestrator>();
+        await sync.RefreshAsync(_ct);
+        var expired = status == HttpStatusCode.Unauthorized;
+        _retry.HasProblem.Should().Be(expired);
+        _retry.NeedsLogin.Should().Be(expired);
+        if (expired)
+        {
+            _retry.Problem.Should().Contain("sign back in");
+            await sync.RefreshAsync(_ct);
+            await _api.Received(1).GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        }
+        await remote.Received(weather && expired ? 0 : 1)
+            .GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+        if (!weather)
+            await photos.Received(expired ? 1 : 2).DownloadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        (await _trips.GetDirtyAsync(_ct)).Should().BeEmpty();
+    }
+
+    private static void FailPhotoDownload(ICatchApiClient remote, IPhotoApiClient photos, Guid parent, Exception error)
+    {
+        var now = DateTime.UtcNow;
+        var fish = new CatchResponse(Guid.NewGuid(), parent, "Perch", null, null, "/api/photos/1", null,
+            now, now, null, null, null, null);
+        remote.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([fish, fish with { Id = Guid.NewGuid(), PhotoUrl = "/api/photos/2" }]);
+        photos.DownloadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<string>(error));
+    }
+
+    /// <summary>Cancellation before any edit must leave both tables and the scheduler untouched.</summary>
+    [Fact]
+    public async Task CancelledWrites_DoNotMutateOrSchedule()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var catches = _services.GetRequiredService<ICatchLocalRepository>();
+        var trip = new FishingTripLocalEntity { Name = "Lake" };
+        trip.IsDirty = false;
+        await _trips.SaveFromServerAsync(trip, _ct);
+        var fish = new CatchLocalEntity { FishingTripLocalId = trip.Id, Species = "Pike", IsDirty = false };
+        await catches.SaveFromServerAsync(fish, _ct);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        var cancelled = new CancellationToken(true);
+        trip.Name = "Edited";
+        fish.Species = "Edited";
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _trips.AddAsync(new(), cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => catches.AddAsync(new(), cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _trips.UpdateAsync(trip, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => catches.UpdateAsync(fish, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _trips.DeleteAsync(trip.Id, cancelled));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => catches.DeleteAsync(fish.Id, cancelled));
+        (await _trips.GetAllAsync(_ct)).Should().ContainSingle().Which.Name.Should().Be("Lake");
+        (await catches.GetAllAsync(_ct)).Should().ContainSingle().Which.Species.Should().Be("Pike");
+        _tick.Should().BeNull();
+    }
+
+    /// <summary>A cancellation after the insert must not suppress notification of a successful commit.</summary>
+    [Fact]
+    public async Task CancellationAfterInsert_StillSchedulesCommittedWork()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(_ct);
+        await _db.WriteAsync(db =>
+        {
+            db.Insert(new FishingTripLocalEntity
+            {
+                Name = "Committed", ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true
+            });
+            source.Cancel();
+        }, source.Token);
+        await AdvanceAsync(1);
+        _posted.Should().Equal("Committed");
+        (await _trips.GetDirtyAsync(_ct)).Should().BeEmpty();
+    }
+
+    /// <summary>A failed health probe explains why retry did not run. The next retry can succeed.</summary>
+    [Fact]
+    public async Task RetryRejectedEdit_UnhealthyThenHealthy_ExplainsAndClears()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        _errors["Lake"] = HttpStatusCode.BadRequest;
+        await _trips.AddAsync(new() { Name = "Lake" }, _ct);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        _errors.Clear();
+        var ui = _services.GetRequiredService<IAppInteraction>();
+        var health = Substitute.For<IApiHealthClient>();
+        health.IsHealthyAsync(Arg.Any<CancellationToken>()).Returns(false, true);
+        var network = Substitute.For<IConnectivityService>();
+        network.IsInternetAvailable.Returns(true);
+        var page = new FishingTripsViewModel(network, ui, _trips, _services.GetRequiredService<ISyncOrchestrator>(),
+            health, Substitute.For<ILogoutService>(), Substitute.For<ILogoutDialogService>(),
+            Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance, _retry);
+        await page.SyncCommand.ExecuteAsync(null);
+        await ui.Received(1).DisplayAlertAsync("Sync unavailable", Arg.Any<string>(), "OK");
+        page.Retry!.HasProblem.Should().BeTrue();
+        _posted.Should().Equal("Lake");
+        await page.SyncCommand.ExecuteAsync(null);
+        page.Retry.HasProblem.Should().BeFalse();
+        _posted.Should().Equal("Lake", "Lake");
+        await ui.Received(1).DisplayAlertAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
     }
 
     /// <summary>Sign-in failure stops further attempts and leaves both saves intact.</summary>

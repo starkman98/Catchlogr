@@ -5,15 +5,13 @@ namespace Catchlogr.Mobile;
 /// <summary>Represents the Catchlogr MAUI application.</summary>
 public partial class App : Microsoft.Maui.Controls.Application
 {
-    private readonly SaveRetry _retry;
-    private readonly IConnectivityService _network;
+    private readonly ForegroundSync _sync;
 
     /// <summary>Initializes the application resources and foreground retry controller.</summary>
-    public App(SaveRetry retry, IConnectivityService network)
+    public App(ForegroundSync sync)
     {
         InitializeComponent();
-        _retry = retry;
-        _network = network;
+        _sync = sync;
     }
 
     /// <inheritdoc/>
@@ -27,19 +25,7 @@ public partial class App : Microsoft.Maui.Controls.Application
         return window;
     }
 
-    private void Start(object? sender, EventArgs args)
-    {
-        Connectivity.Current.ConnectivityChanged -= NetworkChanged;
-        Connectivity.Current.ConnectivityChanged += NetworkChanged;
-        _retry.SetAvailable(_network.IsInternetAvailable);
-    }
+    private void Start(object? sender, EventArgs args) => _sync.Start();
 
-    private void Stop(object? sender, EventArgs args)
-    {
-        Connectivity.Current.ConnectivityChanged -= NetworkChanged;
-        _retry.SetAvailable(false);
-    }
-
-    private void NetworkChanged(object? sender, ConnectivityChangedEventArgs args)
-        => _retry.SetAvailable(_network.IsInternetAvailable);
+    private void Stop(object? sender, EventArgs args) => _sync.Stop();
 }

@@ -25,7 +25,8 @@ flowchart TD
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
     Repositories --> SQLite
-    Pages -->|Window and connectivity events| Retry["Mobile.Core: SaveRetry"]
+    Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
+    Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
     Repositories -->|Local edit committed| Retry
     Retry --> Gate["Mobile.Core: account sync lock"]
     ViewModels -->|Request synchronization| Gate

@@ -63,21 +63,22 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         trip.ClientCreateId = Guid.NewGuid();
         trip.LocalRevision = 1;
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.WriteAsync(db => db.Insert(trip));
+        await _localDatabase.WriteAsync(db => db.Insert(trip), ct);
         return trip.Id;
     }
 
     /// <inheritdoc/>
     public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, trip));
+        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, trip), ct);
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db => LocalWrites.Delete<FishingTripLocalEntity>(db, id));
+        => _localDatabase.WriteAsync(db => LocalWrites.Delete<FishingTripLocalEntity>(db, id), ct);
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)

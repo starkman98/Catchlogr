@@ -118,10 +118,16 @@ public sealed class LocalDatabase : ILocalDatabase
     }
 
     /// <inheritdoc/>
-    public async Task WriteAsync(Action<SQLiteConnection> edit)
+    public async Task WriteAsync(Action<SQLiteConnection> edit, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         var account = _session.Active ?? throw new InvalidOperationException("No active database.");
-        await account.Connection.RunInTransactionAsync(edit);
+        await account.Connection.RunInTransactionAsync(db =>
+        {
+            ct.ThrowIfCancellationRequested();
+            edit(db);
+        });
+        // Once committed, even a late cancellation must leave the scheduler informed.
         _session.NotifyEdit(account);
     }
 

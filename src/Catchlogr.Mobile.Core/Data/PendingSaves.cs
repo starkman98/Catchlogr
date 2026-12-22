@@ -24,7 +24,7 @@ internal sealed class PendingSaves
         return !trips.Any(t => t.Id == fish.FishingTripLocalId && t.ServerId is null && IsRejected(t));
     }
 
-    internal string Describe(IEnumerable<ILocalSyncRow> rows, bool retry)
+    internal string RecordOutcome(IEnumerable<ILocalSyncRow> rows, bool retry)
     {
         Attempts = retry ? Math.Min(Attempts + 1, 5) : 0;
         if (NeedsLogin)

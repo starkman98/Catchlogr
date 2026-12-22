@@ -80,10 +80,9 @@ public class FishingTripSyncService : IFishingTripSyncService
                     await UpdateTripOnServerAsync(trip, ct);
                 }
             }
-            catch (Exception ex) when (UploadFailure.CanContinue(ex, ct))
+            catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
-                _policy?.RecordFailure(trip, ex);
-                _logger.LogWarning("Upload failed for LocalId={Id} ({ErrorType}).", trip.Id, ex.GetType().Name);
+                SyncFailure.RecordUpload(_policy, _logger, trip, ex);
             }
         }
     }
@@ -152,7 +151,7 @@ public class FishingTripSyncService : IFishingTripSyncService
             remoteTrips = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote trip(s).", remoteTrips.Count);
         }
-        catch (Exception ex) when (!UploadFailure.CanContinue(ex, ct))
+        catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
         {
             throw;
         }
@@ -252,7 +251,7 @@ public class FishingTripSyncService : IFishingTripSyncService
                 ApplyRemoteToLocal(localTrip, response);
                 await _localRepository.SaveFromServerAsync(localTrip, ct);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
             {
                 throw;
             }

@@ -56,7 +56,7 @@ public sealed class SaveRetry : ObservableObject
     public bool CanRetry => !NeedsLogin;
 
     /// <summary>Updates foreground and Internet availability from host lifecycle events.</summary>
-    public void SetAvailable(bool available)
+    internal void SetAvailable(bool available)
     {
         lock (_gate)
         {

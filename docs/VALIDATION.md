@@ -476,11 +476,24 @@ and their catches download into fresh local storage. A SHA-256 comparison agains
 the private photo cache proves image bytes were downloaded. Another sync must
 leave exactly two trips and two catches. The journey stops the API again, edits
 the offline perch to **Recovered E2E perch**, restarts offline and leaves its
-trip details open. After restoring the API it waits for authenticated readback
-without navigation or refresh, checks **Catches (1)** and two server catches,
-and requests captures in `pending/` and `automatic/`. This exercises service
-recovery with Android networking enabled. The portable tests exercise the
-connectivity and lifecycle signals separately.
+trip details open until the persistent sync problem appears. After restoring
+the API it waits for authenticated readback
+without navigation or refresh, checks unchanged trip and catch IDs, the absence
+of a sync problem, **Catches (1)** and two server catches, and requests captures
+in `pending/` and `automatic/`. This exercises service recovery with Android
+networking enabled. Portable tests drive a simulated connectivity event and
+portable stop/start entry points separately. Neither proves native callbacks.
+
+For separate device acceptance, use an isolated emulator with the API running
+and a seeded trip containing one of two server catches. Record original IDs
+and network settings. Disable Internet access on the emulator, edit that catch,
+restart offline, reopen details and capture the local edit. Confirm the API
+still has the original species. Restore connectivity with details open. Without
+refresh or navigation, verify authenticated readback of the edit, unchanged IDs,
+two server catches, **Catches (1)** locally and no sync problem. Capture recovery.
+Repeat with a distinct edit and background the app before reconnecting. Verify
+the server still has the previous value while stopped. Resume the same process
+and repeat the checks. Restore original network settings even on failure.
 
 A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,

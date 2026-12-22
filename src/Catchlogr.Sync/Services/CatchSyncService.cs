@@ -78,10 +78,9 @@ public class CatchSyncService : ICatchSyncService
                     await UpdateCatchOnServerAsync(dirtyCatch, ct);
                 }
             }
-            catch (Exception ex) when (UploadFailure.CanContinue(ex, ct))
+            catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
-                _policy?.RecordFailure(dirtyCatch, ex);
-                _logger.LogWarning("Upload failed for LocalId={Id} ({ErrorType}).", dirtyCatch.Id, ex.GetType().Name);
+                SyncFailure.RecordUpload(_policy, _logger, dirtyCatch, ex);
             }
         }
     }
@@ -193,7 +192,7 @@ public class CatchSyncService : ICatchSyncService
             remoteCatches = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote catch(es).", remoteCatches.Count);
         }
-        catch (Exception ex) when (!UploadFailure.CanContinue(ex, ct))
+        catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
         {
             throw;
         }
@@ -467,7 +466,7 @@ public class CatchSyncService : ICatchSyncService
         {
             return await _photoApiClient.DownloadAsync(photoUrl, ct);
         }
-        catch (HttpRequestException exception)
+        catch (HttpRequestException exception) when (SyncFailure.CanContinue(exception, ct))
         {
             _logger.LogWarning(
                 exception,

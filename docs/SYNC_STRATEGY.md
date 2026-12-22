@@ -210,10 +210,13 @@ uploads failed and the overall run returned normally. Retry delays are 2, 4, 8,
 eligible. After three incomplete checks, the list and details show a Retry
 action. Other 4xx responses except 401 flag the specific trip or catch for
 review. That revision waits for an edit or explicit retry while independent
-rows can proceed. A rejected parent can also block an unlinked catch. A 401 or
-expired refresh stops sync until sign-out and sign-in. The existing sign-out
-warning still protects unsent work. The problem clears after recovery without
-a success prompt. Retry state is in memory per activation. The pending rows
+rows can proceed. A rejected parent can also block an unlinked catch. If the
+trip list cannot reach the server for an explicit Retry, it explains that
+the user should retry again when connected. A 401, including during weather
+enrichment or private photo caching, or an expired refresh stops sync until
+sign-out and sign-in. The existing sign-out warning still protects unsent
+work. Both trip screens show problems only. The banner clears after recovery
+without a success prompt or per-row pending indicators. Retry state is in memory per activation. The pending rows
 themselves survive restart.
 
 Full synchronization also occurs from:

@@ -42,7 +42,7 @@ internal sealed class AccountSyncOrchestrator(
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
             saves.NeedsLogin = true;
-            session.NotifyChecked(owner, false, saves.Describe([], false));
+            session.NotifyChecked(owner, false, saves.RecordOutcome([], false));
             ct.ThrowIfCancellationRequested();
             return false;
         }
@@ -52,7 +52,7 @@ internal sealed class AccountSyncOrchestrator(
         var children = await catches.GetDirtyAsync(ct);
         var rows = parents.Cast<ILocalSyncRow>().Concat(children);
         var retry = rows.Any(row => saves.CanUpload(row, parents));
-        session.NotifyChecked(owner, retry, saves.Describe(rows, retry));
+        session.NotifyChecked(owner, retry, saves.RecordOutcome(rows, retry));
         return retry;
     }
 

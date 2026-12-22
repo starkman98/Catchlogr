@@ -16,7 +16,7 @@
     <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="16">
         <VerticalStackLayout Grid.Row="0" Spacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
-                <Label Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
+                <Label AutomationId="FishingTripDetailsSyncProblem" Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
                 <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
                 <Button Grid.Column="1" Text="Trips" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding ReturnToTripsCommand}" />
             </Grid>
@@ -205,7 +205,7 @@
                                 </SwipeItems>
                             </SwipeView.RightItems>
 
-                            <Grid Padding="0,12" ColumnDefinitions="72,*,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
+                            <Grid Padding="0,12" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectCatchCommand}"
@@ -249,17 +249,6 @@
                                     FontSize="13"
                                     Text="{Binding BaitName}"
                                     TextColor="Gray" />
-
-                                <BoxView
-                                    Grid.Row="0"
-                                    Grid.Column="2"
-                                    Grid.RowSpan="3"
-                                    WidthRequest="8"
-                                    HeightRequest="8"
-                                    CornerRadius="4"
-                                    Color="Orange"
-                                    IsVisible="{Binding IsDirty}"
-                                    VerticalOptions="Center" />
                             </Grid>
                         </SwipeView>
                     </DataTemplate>

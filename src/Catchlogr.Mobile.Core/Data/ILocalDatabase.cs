@@ -22,7 +22,7 @@ public interface ILocalDatabase : IAccountStorageContext
     Task ActivateAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>Commits a local edit and signals pending work for its activation.</summary>
-    Task WriteAsync(Action<SQLiteConnection> edit);
+    Task WriteAsync(Action<SQLiteConnection> edit, CancellationToken ct = default);
 
     /// <summary>Closes the active account database.</summary>
     /// <param name="ct">A token that can cancel the operation.</param>

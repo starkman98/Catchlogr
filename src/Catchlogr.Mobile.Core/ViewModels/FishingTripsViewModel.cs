@@ -123,7 +123,7 @@ public partial class FishingTripsViewModel : BaseViewModel
             var localTrips = await _tripRepo.GetAllAsync();
             Trips = new ObservableCollection<FishingTripLocalEntity>(localTrips);
 
-            if (!_connectivity.IsInternetAvailable || !await _healthClient.IsHealthyAsync())
+            if (!await CanSyncAsync(showRefreshSpinner))
                 return;
 
             if (showRefreshSpinner)
@@ -149,6 +149,17 @@ public partial class FishingTripsViewModel : BaseViewModel
             _syncLock.Release();
             _logger.LogInformation("[VM] SyncCommand finally. IsRefreshing reset to false.");
         }
+    }
+
+    private async Task<bool> CanSyncAsync(bool requested)
+    {
+        if (_connectivity.IsInternetAvailable && await _healthClient.IsHealthyAsync())
+            return true;
+
+        if (requested && Retry?.HasProblem == true)
+            await _interaction.DisplayAlertAsync("Sync unavailable",
+                "Couldn’t reach the server. Your changes are saved locally. Tap Retry again when connected.", "OK");
+        return false;
     }
 
     /// <summary>Navigates to the add trip page.</summary>
