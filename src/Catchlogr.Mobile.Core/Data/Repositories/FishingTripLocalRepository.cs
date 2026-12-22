@@ -57,6 +57,7 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     public async Task<int> AddAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
     {
         trip.ClientCreateId = Guid.NewGuid();
+        trip.LocalRevision = 1;
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
         await _localDatabase.Connection.InsertAsync(trip);
@@ -64,37 +65,22 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     }
 
     /// <inheritdoc/>
-    public async Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-    {
-        trip.IsDirty = true;
-        trip.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.UpdateAsync(trip);
-    }
+    public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
+        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Edit(db, trip));
 
     /// <inheritdoc/>
-    public async Task DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var trip = await GetByIdAsync(id, ct);
-        if (trip is null)
-            return;
-
-        trip.IsDeleted = true;
-        trip.IsDirty = true;
-        trip.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.UpdateAsync(trip);
-    }
+    public Task DeleteAsync(int id, CancellationToken ct = default)
+        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Delete<FishingTripLocalEntity>(db, id));
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)
-        => _localDatabase.Connection.DeleteAsync<FishingTripLocalEntity>(id);
+        => _localDatabase.Connection.RunInTransactionAsync(db =>
+        {
+            db.Execute("DELETE FROM CatchLocalEntity WHERE FishingTripLocalId = ?", id);
+            db.Delete<FishingTripLocalEntity>(id);
+        });
 
     /// <inheritdoc/>
-    public async Task SaveFromServerAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-    {
-        // Id == 0 means sqlite-net-pcl has not assigned a local key yet → new record
-        if (trip.Id == 0)
-            await _localDatabase.Connection.InsertAsync(trip);
-        else
-            await _localDatabase.Connection.UpdateAsync(trip);
-    }
+    public Task SaveFromServerAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
+        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Apply(db, trip));
 }

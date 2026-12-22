@@ -42,8 +42,12 @@ public interface ICatchLocalRepository
 
     /// <summary>
     /// Inserts or updates a record that came from the server.
-    /// Does NOT touch IsDirty or LastModifiedUtc — the entity's values are saved as-is.
+    /// Only link missing IDs if another local write has advanced the revision.
     /// Used during the download step of sync.
     /// </summary>
-    Task SaveFromServerAsync(CatchLocalEntity localCatch, CancellationToken ct = default);
+    /// <returns>True when the entire response was applied.</returns>
+    Task<bool> SaveFromServerAsync(CatchLocalEntity localCatch, CancellationToken ct = default);
+
+    /// <summary>Records an attached photo while preserving intervening edits. False stops stale follow-up requests.</summary>
+    Task<bool> SavePhotoUploadAsync(CatchLocalEntity uploaded, CancellationToken ct);
 }

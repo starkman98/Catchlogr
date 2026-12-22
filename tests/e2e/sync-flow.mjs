@@ -1,3 +1,4 @@
+import { pauseCatchCreate, editDuringCreate } from './edit-race.mjs';
 import { dropTripReply, recoverReplies } from './replay.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -100,7 +101,7 @@ async function freshDownload(android, email, password) {
   await android.waitText('Online E2E trip');
   await android.waitText('Offline E2E trip');
   await android.tapText('Online E2E trip');
-  await android.waitText('Online E2E pike');
+  await android.waitText('Edited E2E pike');
   await android.back();
   await android.tapText('Offline E2E trip');
   await android.waitText('Offline E2E perch');
@@ -112,8 +113,10 @@ export async function syncFlow(android, tokens, email, password) {
   const headers = { Authorization: `Bearer ${tokens.accessToken}` };
   console.log('STEP: online trip and catch upload');
   await createTrip(android, 'Online E2E trip');
+  pauseCatchCreate();
   await createCatch(android, 'Online E2E pike', true);
-  const { caught } = await verifyUpload(headers, 'Online E2E trip', 'Online E2E pike', true);
+  await editDuringCreate(android);
+  const { caught } = await verifyUpload(headers, 'Online E2E trip', 'Edited E2E pike', true);
   const photo = await verifyPhoto(caught, headers);
   console.log('PASS: online trip and catch upload');
   console.log('STEP: API outage, local persistence and recovery');
@@ -123,7 +126,7 @@ export async function syncFlow(android, tokens, email, password) {
   await freshDownload(android, email, password);
   await verifyCachedPhoto(photo.hash);
   await android.refresh();
-  await verifyUpload(headers, 'Online E2E trip', 'Online E2E pike');
+  await verifyUpload(headers, 'Online E2E trip', 'Edited E2E pike');
   await verifyUpload(headers, 'Offline E2E trip', 'Offline E2E perch');
   const result = await records(headers);
   assert.equal(result.trips.length, 2);

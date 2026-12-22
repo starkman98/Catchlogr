@@ -39,7 +39,7 @@ public interface IFishingTripLocalRepository
 
     /// <summary>
     /// Inserts or updates a record that came from the server.
-    /// Does NOT touch IsDirty or LastModifiedUtc — the entity's values are saved as-is.
+    /// Only link missing IDs if another local write has advanced the revision.
     /// Used during the download step of sync.
     /// </summary>
     Task SaveFromServerAsync(FishingTripLocalEntity trip, CancellationToken ct = default);

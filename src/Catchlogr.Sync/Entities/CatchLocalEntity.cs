@@ -5,7 +5,7 @@ namespace Catchlogr.Sync.Entities;
 /// <summary>
 /// Represents an offline-first catch stored in the mobile SQLite database.
 /// </summary>
-public class CatchLocalEntity
+public class CatchLocalEntity : ILocalSyncRow
 {
     /// <summary>Local auto-increment primary key. Never sent to the server.</summary>
     [PrimaryKey, AutoIncrement]
@@ -18,6 +18,9 @@ public class CatchLocalEntity
     /// </summary>
     [Indexed]
     public string? ServerId { get; set; }
+
+    /// <inheritdoc/>
+    public long? LocalRevision { get; set; }
 
     /// <summary>Stable create key, independent of the local and server primary keys.</summary>
     [Indexed(Unique = true)]

@@ -12,19 +12,21 @@ public sealed class LocalDatabase : ILocalDatabase
 {
     private readonly DatabaseSettings _settings;
     private readonly SemaphoreSlim _activationLock = new(1, 1);
-    private SQLiteAsyncConnection? _connection;
-    private string? _activeAccountDirectory;
+    private readonly AccountSession _session;
 
     /// <inheritdoc/>
-    public SQLiteAsyncConnection Connection => _connection
+    public SQLiteAsyncConnection Connection => _session.Active?.Connection
         ?? throw new InvalidOperationException(
             "No account database is active. Sign in before accessing local data.");
 
     /// <inheritdoc/>
-    public Guid? ActiveUserId { get; private set; }
+    public Guid? ActiveUserId => _session.Active?.UserId;
 
     /// <inheritdoc/>
-    public string ActiveAccountDirectory => _activeAccountDirectory
+    public string PhotoCachePartition => Path.GetFileName(_settings.FileName);
+
+    /// <inheritdoc/>
+    public string ActiveAccountDirectory => _session.Active?.Directory
         ?? throw new InvalidOperationException(
             "No account storage is active. Sign in before accessing local files.");
 
@@ -33,9 +35,10 @@ public sealed class LocalDatabase : ILocalDatabase
     /// The database filename comes from <see cref="DatabaseSettings"/>;
     /// the account directory is selected during activation.
     /// </summary>
-    public LocalDatabase(DatabaseSettings settings)
+    public LocalDatabase(DatabaseSettings settings, AccountSession? session = null)
     {
         _settings = settings;
+        _session = session ?? new();
     }
 
     /// <inheritdoc/>
@@ -51,7 +54,7 @@ public sealed class LocalDatabase : ILocalDatabase
         await _activationLock.WaitAsync(ct);
         try
         {
-            if (ActiveUserId == userId && _connection is not null)
+            if (ActiveUserId == userId)
                 return;
 
             await CloseConnectionAsync();
@@ -91,9 +94,7 @@ public sealed class LocalDatabase : ILocalDatabase
                 throw;
             }
 
-            _connection = connection;
-            _activeAccountDirectory = accountDirectory;
-            ActiveUserId = userId;
+            _session.Active = new(userId, connection, accountDirectory);
         }
         finally
         {
@@ -117,6 +118,8 @@ public sealed class LocalDatabase : ILocalDatabase
 
     private static void AssignPendingKeys(SQLiteConnection db, string table)
     {
+        // A pre-upgrade dirty row may already have been submitted before its last edit.
+        db.Execute($"UPDATE {table} SET LocalRevision = 2 WHERE LocalRevision IS NULL AND IsDirty = 1");
         var ids = db.QueryScalars<int>(
             $"SELECT Id FROM {table} WHERE ServerId IS NULL AND ClientCreateId IS NULL AND IsDirty = 1");
         foreach (var id in ids)
@@ -125,10 +128,8 @@ public sealed class LocalDatabase : ILocalDatabase
 
     private async Task CloseConnectionAsync()
     {
-        var connection = _connection;
-        _connection = null;
-        _activeAccountDirectory = null;
-        ActiveUserId = null;
+        var connection = _session.Active?.Connection;
+        _session.Active = null;
 
         if (connection is not null)
             await connection.CloseAsync();

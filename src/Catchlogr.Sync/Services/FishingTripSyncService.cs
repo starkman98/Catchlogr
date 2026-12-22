@@ -7,11 +7,7 @@ namespace Catchlogr.Sync.Services;
 
 /// <summary>
 /// Two-way sync between the local SQLite database and the Catchlogr REST API.
-/// <para>
-/// Conflict resolution: last-write-wins based on <c>LastModified</c> timestamp.
-/// If a local record is dirty and newer than the server version, local wins.
-/// If the server version is newer, the server wins.
-/// </para>
+/// Revisioned pending writes survive late responses regardless of clock skew.
 /// </summary>
 public class FishingTripSyncService : IFishingTripSyncService
 {
@@ -63,7 +59,7 @@ public class FishingTripSyncService : IFishingTripSyncService
 
             try
             {
-                if (trip.ServerId is null)
+                if (trip.ServerId is null && !trip.IsDeleted)
                 {
                     _logger.LogInformation("[Sync] Uploading new trip LocalId={Id} Name={Name}", trip.Id, trip.Name);
                     await UploadNewTripAsync(trip, ct);
@@ -103,8 +99,7 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private Task AcceptCreateAsync(FishingTripLocalEntity trip, FishingTripResponse response, CancellationToken ct)
     {
-        var editedAfterCreate = response.ClientCreateId.HasValue && trip.LastModifiedUtc > response.LastModified;
-        if (trip.IsDeleted || editedAfterCreate)
+        if (LocalIntent.KeepOnCreate(trip, response.ClientCreateId, response.LastModified))
             trip.ServerId = response.Id.ToString();
         else
             ApplyRemoteToLocal(trip, response);
@@ -127,14 +122,16 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private async Task DeleteTripOnServerAsync(FishingTripLocalEntity trip, CancellationToken ct)
     {
-        if (!Guid.TryParse(trip.ServerId, out var serverId))
-        {
-            await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
-            return;
-        }
-
+        if (Guid.TryParse(trip.ServerId, out var serverId))
             await _apiClient.DeleteAsync(serverId, ct);
-            await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
+        else if (trip.ClientCreateId is Guid key)
+        {
+            // A previous POST may have committed despite losing its reply and download.
+            var remote = (await _apiClient.GetAllAsync(ct)).SingleOrDefault(t => t.ClientCreateId == key);
+            if (remote is not null)
+                await _apiClient.DeleteAsync(remote.Id, ct);
+        }
+        await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
     }
 
     // -------------------------------------------------------------------------
@@ -184,9 +181,6 @@ public class FishingTripSyncService : IFishingTripSyncService
             await _syncMetadata.SetLastSyncAsync(SyncEntityType.FishingTrip, remoteTrips.Max(t => t.LastModified), ct);
     }
 
-    private static bool HasPendingChange(FishingTripLocalEntity local, FishingTripResponse remote)
-        => local.IsDeleted || local.LastModifiedUtc > remote.LastModified;
-
     private async Task UpsertRemoteTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
     {
         var existing = await _localRepository.GetByServerIdAsync(remoteTrip.Id, ct);
@@ -206,14 +200,8 @@ public class FishingTripSyncService : IFishingTripSyncService
             // Not in local DB at all — insert as a clean record
             await _localRepository.SaveFromServerAsync(MapToLocalEntity(remoteTrip), ct);
         }
-        else if (existing.IsDirty && HasPendingChange(existing, remoteTrip))
+        else if (!LocalIntent.KeepOnDownload(existing, remoteTrip.LastModified))
         {
-            // Local is dirty and newer — local wins, skip
-            // The upload step above will push local changes to the server
-        }
-        else
-        {
-            // Server is newer, or local is clean — apply server changes
             ApplyRemoteToLocal(existing, remoteTrip);
             await _localRepository.SaveFromServerAsync(existing, ct);
         }

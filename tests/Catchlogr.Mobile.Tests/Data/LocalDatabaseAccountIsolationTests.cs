@@ -118,6 +118,7 @@ public sealed class LocalDatabaseAccountIsolationTests
             {
                 await connection.ExecuteAsync($"DROP INDEX {table}_ClientCreateId");
                 await connection.ExecuteAsync($"ALTER TABLE {table} DROP COLUMN ClientCreateId");
+                await connection.ExecuteAsync($"ALTER TABLE {table} DROP COLUMN LocalRevision");
             }
             await connection.ExecuteAsync("INSERT INTO FishingTripLocalEntity (Id,Name,IsDirty,IsDeleted) VALUES (7,'Lake',1,0)");
             await connection.ExecuteAsync("INSERT INTO FishingTripLocalEntity (Id,ServerId,IsDirty,IsDeleted) VALUES (8,?,0,0)", linked);

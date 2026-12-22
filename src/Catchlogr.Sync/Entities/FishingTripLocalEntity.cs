@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Catchlogr.Sync.Entities;
 
-public class FishingTripLocalEntity
+public class FishingTripLocalEntity : ILocalSyncRow
 {
     // -------------------------
     // Local database identity
@@ -24,6 +24,9 @@ public class FishingTripLocalEntity
     /// </summary>
     [Indexed]
     public string? ServerId { get; set; }
+
+    /// <inheritdoc/>
+    public long? LocalRevision { get; set; }
 
     /// <summary>Stable create key, independent of the local and server primary keys.</summary>
     [Indexed(Unique = true)]

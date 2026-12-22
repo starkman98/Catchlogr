@@ -65,7 +65,8 @@ public sealed class PhotoApiClient : IPhotoApiClient
         var directory = Path.Combine(
             _accountStorage.ActiveAccountDirectory,
             "photos",
-            "server");
+            "server",
+            _accountStorage.PhotoCachePartition);
         Directory.CreateDirectory(directory);
 
         using var response = await _httpClient.GetAsync(

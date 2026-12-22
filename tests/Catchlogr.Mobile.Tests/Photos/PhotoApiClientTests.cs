@@ -42,4 +42,38 @@ public sealed class PhotoApiClientTests
                 Directory.Delete(directory, recursive: true);
         }
     }
+
+    /// <summary>Two backends can issue the same account and photo IDs without sharing a cache file.</summary>
+    [Fact]
+    public async Task DownloadAsync_SameIdsOnDifferentBackends_StoresSeparateBytes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var directory = Directory.CreateTempSubdirectory();
+        var user = Guid.NewGuid();
+        var photo = $"/api/photos/{Guid.NewGuid()}";
+        async Task<string> DownloadAsync(string name, byte value)
+        {
+            var settings = new Core.Configuration.DatabaseSettings { RootDirectory = directory.FullName, FileName = name };
+            var database = new LocalDatabase(settings);
+            await database.ActivateAsync(user, ct);
+            try
+            {
+                using var handler = new StubHttpMessageHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent([value])
+                }));
+                using var client = new HttpClient(handler) { BaseAddress = new Uri("http://localhost/") };
+                return await new PhotoApiClient(client, database).DownloadAsync(photo, ct);
+            }
+            finally { await database.CloseAsync(ct); }
+        }
+        try
+        {
+            var local = await DownloadAsync("local.db3", 1);
+            var dev = await DownloadAsync("dev.db3", 2);
+            (await File.ReadAllBytesAsync(local, ct)).Should().Equal((byte)1);
+            (await File.ReadAllBytesAsync(dev, ct)).Should().Equal((byte)2);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
 }

@@ -1,3 +1,4 @@
+import { observeResponse } from './edit-race.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer, request } from 'node:http';
@@ -24,6 +25,7 @@ const proxy = createServer((incoming, outgoing) => {
     return;
   }
   const upstream = request({ hostname: '127.0.0.1', port: 15002, method, path: url, headers }, response => {
+    if (observeResponse(method, url, response, outgoing)) return;
     if (method !== 'POST' || response.statusCode !== 201) return forward(outgoing, response);
     if (target?.test(url)) {
       response.resume();

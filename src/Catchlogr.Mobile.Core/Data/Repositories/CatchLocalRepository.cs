@@ -60,6 +60,7 @@ public class CatchLocalRepository : ICatchLocalRepository
     public async Task<int> AddAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
         localCatch.ClientCreateId = Guid.NewGuid();
+        localCatch.LocalRevision = 1;
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
         await _localDatabase.Connection.InsertAsync(localCatch);
@@ -67,37 +68,47 @@ public class CatchLocalRepository : ICatchLocalRepository
     }
 
     /// <inheritdoc/>
-    public async Task UpdateAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
-    {
-        localCatch.IsDirty = true;
-        localCatch.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.UpdateAsync(localCatch);
-    }
+    public Task UpdateAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
+        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Edit(db, localCatch));
 
     /// <inheritdoc/>
-    public async Task DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var localCatch = await GetByIdAsync(id, ct);
-        if (localCatch is null)
-            return;
-
-        localCatch.IsDeleted = true;
-        localCatch.IsDirty = true;
-        localCatch.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.UpdateAsync(localCatch);
-    }
+    public Task DeleteAsync(int id, CancellationToken ct = default)
+        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Delete<CatchLocalEntity>(db, id));
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)
         => _localDatabase.Connection.DeleteAsync<CatchLocalEntity>(id);
 
     /// <inheritdoc/>
-    public async Task SaveFromServerAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
+    public async Task<bool> SaveFromServerAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
-        // Id == 0 means sqlite-net-pcl has not assigned a local key yet → new record
-        if (localCatch.Id == 0)
-            await _localDatabase.Connection.InsertAsync(localCatch);
-        else
-            await _localDatabase.Connection.UpdateAsync(localCatch);
+        var applied = false;
+        await _localDatabase.Connection.RunInTransactionAsync(db => applied = LocalWrites.Apply(db, localCatch));
+        return applied;
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> SavePhotoUploadAsync(CatchLocalEntity uploaded, CancellationToken ct)
+    {
+        var applied = false;
+        await _localDatabase.Connection.RunInTransactionAsync(db =>
+        {
+            var current = db.Find<CatchLocalEntity>(uploaded.Id);
+            if (current is null)
+                return;
+
+            // Upload replaces the old attachment on the API. A newer removal or
+            // replacement must target that new URL, even if the form saw the old one.
+            if (current.LocalPhotoPath == uploaded.LocalPhotoPath && current.IsPhotoUploadPending)
+            {
+                current.PhotoUrl = uploaded.PhotoUrl;
+                current.IsPhotoUploadPending = false;
+            }
+            else
+                current.PhotoUrlPendingDeletion = uploaded.PhotoUrl;
+            db.Update(current);
+            applied = current.LocalRevision == uploaded.LocalRevision;
+        });
+        return applied;
     }
 }

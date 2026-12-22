@@ -23,13 +23,14 @@ It does not imply an atomic transaction or that every pending row succeeds.
 flowchart TD
     Edit["User saves an edit"] --> Local["Persist create key and dirty row in account SQLite"]
     Local --> Trigger["Sync requested: page refresh or logout preparation"]
-    Trigger --> Candidates["Capture eligible existing trip weather-retry candidates"]
+    Trigger --> Gate["Wait for the active account and backend sync lock"]
+    Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload dirty trips: create, update or delete"]
     TripUpload --> TripDownload["Match trips by server ID or create key, then store cursor"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> CatchUpload["Upload dirty catches and pending photo changes"]
     CatchUpload --> CatchDownload["Match catches by server ID or create key, reconcile photos, then store cursor"]
-    TripUpload -.-> Pending["Failed uploads stay pending for a later sync"]
+    TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
 ```
 
@@ -42,7 +43,8 @@ Every synchronized row includes:
 | `Id` | Local auto-increment primary key; never sent to the API |
 | `ClientCreateId` | Stable GUID per logical create, nullable on older linked records |
 | `ServerId` | Server GUID stored as a string; null before first upload |
-| `LastModifiedUtc` | UTC conflict timestamp |
+| `LocalRevision` | Device write counter, independent of server timestamps |
+| `LastModifiedUtc` | UTC modification timestamp |
 | `IsDirty` | Local work still needs upload |
 | `IsDeleted` | Local soft deletion still needs propagation |
 
@@ -71,25 +73,35 @@ Keys live with the records and disappear on hard deletion.
 Create and download responses include the key. If a reply is lost, the next
 POST can recover the GUID, or a download can match the original SQLite row
 by key when no server ID matches. This preserves the local parent and photo
-path. A newer dirty edit saved before retry keeps its values for a later update.
-This uses modification timestamps and does not guard edits during a request.
+path. A local insert starts at revision one. An edit or soft deletion increments
+the revision in a SQLite transaction. Existing dirty rows without a revision
+start at two because an earlier request may already have reached the API.
+A replay for an edited create links the IDs and leaves the fields pending
+for a subsequent PUT. This may require an extra sync even if the first POST
+already carried the latest fields.
 Deploy the API and migration before relying on replay in the client.
 
 ### Upload
 
-- A row without `ServerId` is created on the API.
+- A live row without `ServerId` is created on the API.
 - An existing non-deleted row is updated on the API.
-- A deleted row is deleted remotely and then permanently removed locally.
+- A deletion with no server ID checks the authenticated collection for its
+  create key, including records before the cursor. A failed lookup leaves the
+  deletion pending. A matching catch must have the expected parent.
+- After remote deletion or confirmed absence, sync removes the local row.
+  Removing a trip also removes its local child rows in the same transaction.
 - A newly created catch waits until its parent trip has a server ID.
-- Successful responses are applied in full, including server timestamps and
-  server-owned enrichment fields.
+- SQLite compares the response snapshot's revision to the stored row in the
+  same transaction as the write. A match accepts server fields, including
+  enrichment. A stale response can link missing create IDs without changing
+  newer values or clearing pending work. This also covers weather retries.
 - Network or timeout failures are logged and leave the row pending for a later sync.
 
 ### Download
 
 - The client calls the entity collection endpoint with `modifiedSince=<cursor>`.
 - A missing local row is inserted clean.
-- A newer dirty row, a pending local deletion or pending catch photo work is retained.
+- Pending local edits, deletions and photo work survive downloads, even with a slow device clock.
 - Otherwise the server response replaces the local synchronized fields.
 - When results exist, the cursor advances to the maximum server
   `LastModified` value in that response. It does not advance to the device clock.
@@ -99,8 +111,8 @@ Downloaded rows and the cursor are saved separately, without a shared SQLite
 transaction. Cancellation can interrupt row application before the cursor write;
 atomic reconciliation is not currently guaranteed.
 
-The current conflict rule is last-write-wins by UTC modification timestamp.
-Clock skew and whole-record overwrites remain known trade-offs.
+Local revisions order writes on one device. They do not compare edits from
+multiple devices or provide server-side concurrency control.
 
 ## Weather retry
 
@@ -125,7 +137,10 @@ an upload-pending flag, and an optional old URL pending deletion.
 - Pending files upload to `POST /api/catches/{catchId}/photos`.
 - The returned authenticated photo URL is persisted before the catch update so a
   retry can reuse it.
-- Remote photos are downloaded through the authenticated API for offline display.
+- A delayed upload records the attachment URL against the same file or queues
+  the new URL for removal if the user replaced or removed that file.
+- Authenticated photo downloads use a cache under the account directory
+  partitioned by database filename. Existing stored paths remain readable.
 - For replacement, old photos are removed after the catch update succeeds.
 - For catch deletion, sync removes remote photos before deleting the catch, then
   permanently removes the local row.
@@ -160,9 +175,20 @@ Full synchronization currently occurs from:
 - refresh on the trip-details page; and
 - logout preparation, when pending work exists and connectivity permits.
 
+Mobile serializes full sync and logout preparation per database activation.
+Preparation waits for any running refresh before counting pending changes and
+checks again after its own sync. Credentials are read under a backend-specific
+lock shared with login, refresh and sign-out. Sync checks the token owner before
+acquiring a bearer token. Closing or switching accounts invalidates the run and
+its queued callers, including when the same account reopens. Requests already
+sent can still commit under the original identity.
+
 ## Known limitations
 
-- Conflict resolution is whole-record last-write-wins, without a conflict UI.
+- Updates still replace whole records without a conflict UI.
+- Deletion recovery requires a key-aware server and a committed record visible
+  during lookup. A create still processing on the server after a lost connection
+  can commit after an absence check. There are no durable server tombstones.
 - Cursors are timestamps rather than opaque server-issued tokens.
 - Deletions are permanent after successful propagation; there is no recycle bin.
 - The API hard-deletes rows and exposes no deletion tombstones, so a deletion

@@ -16,6 +16,7 @@ public sealed class LogoutService : ILogoutService
     private readonly IApiHealthClient _healthClient;
     private readonly ILocalDatabase _localDatabase;
     private readonly IAuthenticationService _authenticationService;
+    private readonly AccountSession? _session;
     private readonly ILogger<LogoutService> _logger;
 
     /// <summary>Initializes a logout service with local-data and session dependencies.</summary>
@@ -27,7 +28,8 @@ public sealed class LogoutService : ILogoutService
         IApiHealthClient healthClient,
         ILocalDatabase localDatabase,
         IAuthenticationService authenticationService,
-        ILogger<LogoutService> logger)
+        ILogger<LogoutService> logger,
+        AccountSession? session = null)
     {
         _tripRepository = tripRepository;
         _catchRepository = catchRepository;
@@ -37,11 +39,14 @@ public sealed class LogoutService : ILogoutService
         _localDatabase = localDatabase;
         _authenticationService = authenticationService;
         _logger = logger;
+        _session = session;
     }
 
     /// <inheritdoc/>
-    public async Task<LogoutPreparationResult> PrepareAsync(
-        CancellationToken ct = default)
+    public Task<LogoutPreparationResult> PrepareAsync(CancellationToken ct = default)
+        => _session?.RunAsync(PrepareCoreAsync, ct) ?? PrepareCoreAsync(ct);
+
+    private async Task<LogoutPreparationResult> PrepareCoreAsync(CancellationToken ct)
     {
         var pendingCount = await CountPendingChangesAsync(ct);
         if (pendingCount == 0)
@@ -86,13 +91,16 @@ public sealed class LogoutService : ILogoutService
     /// <inheritdoc/>
     public async Task CompleteAsync(CancellationToken ct = default)
     {
+        if (_session is not null)
+            await _session.Credentials.WaitAsync(ct);
         try
         {
             await _localDatabase.CloseAsync(ct);
         }
         finally
         {
-            _authenticationService.Logout();
+            try { _authenticationService.Logout(); }
+            finally { _session?.Credentials.Release(); }
         }
     }
 

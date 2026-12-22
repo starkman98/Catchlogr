@@ -24,6 +24,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private int _tripLocalId;
     private int _catchLocalId;
+    private bool _photoChanged;
     private string? _originalLocalPhotoPath;
     private string? _localPhotoPathPendingDeletion;
 
@@ -188,6 +189,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
             if (!string.IsNullOrWhiteSpace(PhotoUrl))
                 PhotoUrlPendingDeletion ??= PhotoUrl;
 
+            _photoChanged = true;
             LocalPhotoPath = capturedPath;
             IsPhotoUploadPending = true;
         }
@@ -219,6 +221,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         if (!string.IsNullOrWhiteSpace(PhotoUrl))
             PhotoUrlPendingDeletion ??= PhotoUrl;
 
+        _photoChanged = true;
         LocalPhotoPath = null;
         PhotoUrl = null;
         IsPhotoUploadPending = false;
@@ -238,6 +241,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         PhotoUrl = localCatch.PhotoUrl;
         IsPhotoUploadPending = localCatch.IsPhotoUploadPending;
         PhotoUrlPendingDeletion = localCatch.PhotoUrlPendingDeletion;
+        _photoChanged = false;
         _originalLocalPhotoPath = localCatch.LocalPhotoPath;
         Note = localCatch.Note;
         Depth = localCatch.Depth;
@@ -299,10 +303,14 @@ public partial class AddEditCatchViewModel : BaseViewModel
         localCatch.Species = Species.Trim();
         localCatch.Length = Length;
         localCatch.Weight = Weight;
-        localCatch.LocalPhotoPath = LocalPhotoPath;
-        localCatch.PhotoUrl = PhotoUrl;
-        localCatch.IsPhotoUploadPending = IsPhotoUploadPending;
-        localCatch.PhotoUrlPendingDeletion = PhotoUrlPendingDeletion;
+        // An upload may have completed while this form was open.
+        if (_photoChanged)
+        {
+            localCatch.PhotoUrlPendingDeletion = localCatch.PhotoUrl ?? localCatch.PhotoUrlPendingDeletion;
+            localCatch.LocalPhotoPath = LocalPhotoPath;
+            localCatch.PhotoUrl = null;
+            localCatch.IsPhotoUploadPending = IsPhotoUploadPending;
+        }
         localCatch.Note = Note;
         localCatch.CaughtAt = caughtAtUtc;
         localCatch.Depth = Depth;
@@ -327,6 +335,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         PhotoUrl = null;
         IsPhotoUploadPending = false;
         PhotoUrlPendingDeletion = null;
+        _photoChanged = false;
         _originalLocalPhotoPath = null;
         _localPhotoPathPendingDeletion = null;
         Note = null;

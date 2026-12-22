@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Catchlogr.Api.IntegrationTests;
 
 /// <summary>Exercises the composed DevHost against the real authenticated API with temporary SQLite.</summary>
-public sealed class DevHostScenarioTests
+public sealed partial class DevHostScenarioTests
 {
     private const string Password = "reeds beside quiet water";
 

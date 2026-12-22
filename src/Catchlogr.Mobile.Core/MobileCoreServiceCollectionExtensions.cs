@@ -25,6 +25,7 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddSingleton(settings.Api);
         services.AddSingleton(settings.Sync);
         services.AddSingleton(settings.Database);
+        services.AddSingleton<AccountSession>();
         services.AddSingleton<LocalDatabase>();
         services.AddSingleton<ILocalDatabase>(provider => provider.GetRequiredService<LocalDatabase>());
         services.AddSingleton<IAccountStorageContext>(provider => provider.GetRequiredService<LocalDatabase>());
@@ -68,7 +69,8 @@ public static class MobileCoreServiceCollectionExtensions
         });
         services.AddTransient<IFishingTripSyncService, FishingTripSyncService>();
         services.AddTransient<ICatchSyncService, CatchSyncService>();
-        services.AddTransient<ISyncOrchestrator, SyncOrchestrator>();
+        services.AddTransient<SyncOrchestrator>();
+        services.AddTransient<ISyncOrchestrator, AccountSyncOrchestrator>();
         services.AddTransient<FishingTripsViewModel>();
         services.AddTransient<AddEditFishingTripViewModel>();
         services.AddTransient<FishingTripDetailsViewModel>();

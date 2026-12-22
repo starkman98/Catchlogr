@@ -15,4 +15,7 @@ public interface IAccountStorageContext
     /// Thrown when no account storage has been activated.
     /// </exception>
     string ActiveAccountDirectory { get; }
+
+    /// <summary>Backend partition for cached server photos in this account.</summary>
+    string PhotoCachePartition { get; }
 }

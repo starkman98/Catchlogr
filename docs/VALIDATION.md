@@ -444,8 +444,12 @@ synthetic test UI data. Keep raw Appium logs local because they can contain
 entered credentials and confirmation URLs.
 
 After authentication, the Android scenario creates a trip and catch through
-MAUI, captures the emulator camera scene, and checks the uploaded API records,
-parent GUID, fields, image bytes, and anonymous photo rejection. It then stops
+MAUI and captures the emulator camera scene. The proxy holds the successful
+catch create response while the tester changes the species to **Edited E2E pike**.
+The journey releases the response, restarts and reconciles twice, checks the
+edited fish and **Catches (1)**, and requests a capture in `edited/`. It verifies
+the authenticated API records, parent GUID, fields, image bytes and anonymous
+photo rejection. It then stops
 only the generated Compose project's API, creates another trip and catch,
 relaunches the app while the API is stopped to verify SQLite persistence, restores
 the API, and returns to the trip list to run the ordinary synchronization flow.

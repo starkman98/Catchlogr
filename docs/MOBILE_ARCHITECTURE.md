@@ -46,8 +46,8 @@ shell references Core; Core and Sync have no MAUI dependencies.
 - `CatchLocalEntity`; and
 - `SyncMetadataEntity`.
 
-Synced rows have a local integer `Id`, nullable server GUID string `ServerId`,
-UTC `LastModifiedUtc`, `IsDirty`, and `IsDeleted`. Catches also retain parent
+See [local metadata](SYNC_STRATEGY.md#local-metadata) for identity and
+revision fields. Catches also retain parent
 trip identifiers and private-photo synchronization state.
 
 Database files differ by backend configuration. Authentication keys are also
@@ -58,6 +58,7 @@ offline files remain isolated on the device for the next login.
 
 ## Synchronization
 
+Mobile coordinates full runs per account activation. The underlying
 `SyncOrchestrator` runs services in dependency order:
 
 1. `FishingTripSyncService` uploads and downloads trips, then retries missing
@@ -65,7 +66,7 @@ offline files remain isolated on the device for the next login.
 2. `CatchSyncService` uploads and downloads catches and synchronizes private
    photos.
 
-This order guarantees a new catch can obtain its parent's server ID. See
+A new catch waits when the trip still lacks a server ID. See
 [Sync Strategy](SYNC_STRATEGY.md) for reconciliation and failure behavior.
 
 Sync can be triggered from pull-to-refresh, page appearance, trip details, and

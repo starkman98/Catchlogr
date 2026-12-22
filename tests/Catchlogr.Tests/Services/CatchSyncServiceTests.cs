@@ -42,6 +42,8 @@ public class CatchSyncServiceTests
             NullLogger<CatchSyncService>.Instance);
 
         _localRepository.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _localRepository.SaveFromServerAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);
+        _localRepository.SavePhotoUploadAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);
         _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
         _syncMetadata.GetLastSyncAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((DateTime?)null);
