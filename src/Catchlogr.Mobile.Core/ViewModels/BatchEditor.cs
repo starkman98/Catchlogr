@@ -95,8 +95,6 @@ public sealed partial class BatchEditor : ObservableObject
         if (!TimeOnly.TryParseExact(text, "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
             throw new TripValidationException("Enter both local times in 24-hour format (HH:mm).");
         var local = DateOnly.FromDateTime(day).ToDateTime(time);
-        if (TimeZoneInfo.Local.IsInvalidTime(local) || TimeZoneInfo.Local.IsAmbiguousTime(local))
-            throw new TripValidationException("Choose unambiguous local times outside the clock change.");
-        return TimeZoneInfo.ConvertTimeToUtc(local);
+        return LocalCatchTime.ToUtc(local, TimeZoneInfo.Local);
     }
 }

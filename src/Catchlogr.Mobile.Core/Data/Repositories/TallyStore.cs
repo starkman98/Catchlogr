@@ -98,15 +98,8 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         var source = QuickFish.Remaining(taps).SingleOrDefault(t => t.Id == fish.DetailOf);
         if (source.Id == Guid.Empty || taps.Any(t => t.Id == fish.ClientCreateId))
             throw new TripValidationException("This fish is no longer available.");
-        ValidateTiming(fish.ToCreateRequest(), source);
-    }
-
-    private static void ValidateTiming(CreateCatchRequest request, QuickTap source)
-    {
-        if (request.Timing is not null && request.Timing != CatchTiming.From(source.Batch))
-            throw new TripValidationException("Keep the original timing or choose an exact time.");
-        var validation = new CreateCatchRequestValidator().Validate(request);
-        if (!validation.IsValid) throw new TripValidationException(validation.Errors[0].ErrorMessage);
+        if (CreateCatchRequestValidator.DetailError(fish.ToCreateRequest(), source) is string error)
+            throw new TripValidationException(error);
     }
 
     // A later trip correction may exclude an earlier draft time. Advance the tally revision
@@ -193,11 +186,35 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
             AdoptIdentity(db, row, remote);
             return;
         }
-        else if (row.LocalRevision > remote.Revision) return;
+        else if (row.LocalRevision > remote.Revision)
+        {
+            AcknowledgePrefix(db, row, remote);
+            return;
+        }
         else if (row.IsDirty && !row.Matches(remote))
             return;
 
         Accept(db, row, remote);
+    }
+
+    // Apply has matched the account, parent, species and tally GUID. Only retire drafts
+    // whose markers occur in an unchanged prefix, leaving the full local history intact.
+    private static void AcknowledgePrefix(SQLiteConnection db, TallyLocalEntity row, TallyDto remote)
+    {
+        if (!row.IsDirty || row.PendingDetails is null) return;
+        if (remote.Taps is not { Length: > 0 } prefix || remote.Revision <= 0) return;
+        if (!QuickTap.Read(row.TapHistory).AsSpan().StartsWith(prefix)) return;
+        var keys = prefix.Where(t => t.DetailOf.HasValue).Select(t => t.Id).ToHashSet();
+        var drafts = row.Drafts();
+        var remaining = drafts.Where(d => !keys.Contains(d.Fish.ClientCreateId!.Value)).ToArray();
+        if (remaining.Length == drafts.Length) return;
+
+        QuickFish.Validate(remote, null);
+        ReleaseDeletions(db, drafts.Except(remaining));
+        row.PendingDetails = remaining.Length == 0 ? null : JsonSerializer.Serialize(remaining);
+        // A 409 parks the attempted revision. Only real progress makes a new revision
+        // eligible for foreground retry, even if the same snapshot arrives repeatedly.
+        SaveEdit(db, row, !row.IsDeleted);
     }
 
     // A previous download may have delivered the trip without its memberships.
@@ -225,13 +242,18 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         row.IsDeleted = remote.Removed;
         row.LocalRevision = remote.Revision;
         row.ServerId = remote.Id.ToString();
-        // Once the cancellation is durable, normal deletion can look up an earlier lost reply.
-        foreach (var draft in row.Drafts().Where(d => d.Deleted))
-            db.Execute("UPDATE CatchLocalEntity SET DetailOf = NULL WHERE ClientCreateId = ? AND IsDeleted = 1",
-                draft.Fish.ClientCreateId);
+        ReleaseDeletions(db, row.Drafts());
         row.PendingDetails = null;
         row.IsDirty = false;
         Persist(db, row);
+    }
+
+    // Once the consumption is durable, normal deletion can look up an earlier lost reply.
+    private static void ReleaseDeletions(SQLiteConnection db, IEnumerable<CountedDetail> confirmed)
+    {
+        foreach (var draft in confirmed.Where(d => d.Deleted))
+            db.Execute("UPDATE CatchLocalEntity SET DetailOf = NULL WHERE ClientCreateId = ? AND IsDeleted = 1",
+                draft.Fish.ClientCreateId);
     }
 
     private static void Persist(SQLiteConnection db, TallyLocalEntity row)

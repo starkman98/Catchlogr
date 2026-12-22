@@ -201,7 +201,14 @@ create catches. Retrying a saved prefix cannot recreate a deleted detail.
 A timing correction or deletion before acknowledgement revises the queued
 draft. A draft marked deleted skips the insert and still consumes its unit.
 
-A matching acknowledgement clears the pending drafts. Before ordinary catch
+A matching acknowledgement clears the pending drafts. If overlapping PUTs
+conflict, an older snapshot for the same tally can confirm part of the work.
+Its operations must exactly match the beginning of the local history. Only
+newly confirmed drafts are cleared. This advances the dirty revision once
+so foreground sync can retry the remaining work after a conflict. Repeated
+snapshots and divergent histories do not trigger this retry.
+
+Before ordinary catch
 updates, sync looks up unlinked conversions in the authenticated catch list
 once per pass. It never submits a separate create for them. A lost reply can
 also link through catch download. After a confirmed cancellation the usual

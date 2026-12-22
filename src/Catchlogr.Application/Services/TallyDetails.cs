@@ -18,9 +18,7 @@ internal sealed class TallyDetails(Guid owner, string name)
         foreach (var tap in taps.Skip(QuickTap.Read(previous?.TapHistory).Length))
         {
             if (tap.DetailOf is not Guid source) continue;
-            if (!drafts.TryGetValue(tap.Id, out var draft))
-                throw new BusinessRuleException("A counted fish requires its detail.");
-            Validate(draft.Fish, additions[source]);
+            var draft = RequiredDraft(drafts, tap.Id, additions[source]);
             if (draft.Deleted) continue;
             CatchService.ValidateCatchTime(draft.Fish.CaughtAt, trip);
             var fish = CatchService.MapFromCreateToCatch(draft.Fish, request.TripId, owner);
@@ -28,6 +26,15 @@ internal sealed class TallyDetails(Guid owner, string name)
             result.Add(fish);
         }
         return result;
+    }
+
+    private static CountedDetail RequiredDraft(Dictionary<Guid, CountedDetail> drafts, Guid key, QuickTap source)
+    {
+        if (!drafts.TryGetValue(key, out var draft))
+            throw new BusinessRuleException("A counted fish requires its detail.");
+        if (CreateCatchRequestValidator.DetailError(draft.Fish, source) is string error)
+            throw new BusinessRuleException(error);
+        return draft;
     }
 
     private static Dictionary<Guid, CountedDetail> Drafts(TallyDto request, Dictionary<Guid, QuickTap> markers)
@@ -43,13 +50,5 @@ internal sealed class TallyDetails(Guid owner, string name)
                 throw new BusinessRuleException("Use the selected tally species.");
         }
         return drafts;
-    }
-
-    private static void Validate(CreateCatchRequest draft, QuickTap source)
-    {
-        var validation = new CreateCatchRequestValidator().Validate(draft);
-        if (!validation.IsValid) throw new BusinessRuleException(validation.Errors[0].ErrorMessage);
-        if (draft.Timing is not null && draft.Timing != CatchTiming.From(source.Batch))
-            throw new BusinessRuleException("Keep the original timing or choose an exact time.");
     }
 }

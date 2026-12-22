@@ -54,7 +54,7 @@ public sealed partial class TallyRow : ObservableObject
         return rows.Select(row =>
         {
             var live = QuickFish.Remaining(QuickTap.Read(row.TapHistory));
-            var quick = live.Sum(t => (long)(t.Batch?.Quantity ?? 1));
+            var quick = QuickFish.Count(live);
             return new TallyRow
             {
                 Sources = live.Select((tap, i) => DetailSource.For(row.ClientCreateId!.Value, tap, i)).ToArray(),

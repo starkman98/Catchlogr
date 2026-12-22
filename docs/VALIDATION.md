@@ -171,7 +171,10 @@ download including device ticks and remove only after undoing the rest.
 The same lost-reply test repeats with one tap, six earlier fish in an
 approximate interval and three with unknown timing. It checks all ten
 correction targets and the original metadata after a fresh download.
-It exercises authenticated cross-account requests and commits a competing
+The overlap test pauses two conversion PUTs after reading the same tally,
+discards the first reply and checks that foreground sync resolves the conflict
+with two distinct details, no quick fish and no pending writes.
+The fixture exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean
 account and verify that the visible trip shows both catches before the warning

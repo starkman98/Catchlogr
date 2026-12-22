@@ -23,7 +23,7 @@ public sealed class UpdateCatchRequestValidator : AbstractValidator<UpdateCatchR
         RuleFor(c => c.SpeciesId).MaximumLength(200);
 
         RuleFor(c => c.CaughtAt)
-            .Must((c, instant) => CatchTiming.Valid(instant, c.Timing))
+            .Must((c, instant) => CatchTimingRules.Valid(instant, c.Timing))
             .WithMessage("Choose an exact UTC instant, increasing UTC interval or unknown timing.");
 
         RuleFor(c => c.Length)

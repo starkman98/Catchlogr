@@ -201,7 +201,12 @@ time, interval or unknown timing. The list shows newest first, numbered
 with the remaining quantity. **Detail a counted fish** opens the catch form
 with the species fixed. Save moves one quick fish into the detail list.
 Cancel leaves the count unchanged. Uncertain timing stays visible until
-the angler checks **Set an exact time**. Editing a saved detail can change
+the angler checks **Set an exact time**. When choosing a new exact time,
+the angler must avoid skipped or repeated local times during clock changes.
+Leaving an existing exact minute unchanged preserves the original UTC instant,
+including seconds and fractional seconds.
+
+Editing a saved detail can change
 species. Both species totals refresh on return. Deleting a detail removes
 that fish without restoring a quick unit. **Log detailed catch** opens a
 separate draft that adds one fish, even without a tally.

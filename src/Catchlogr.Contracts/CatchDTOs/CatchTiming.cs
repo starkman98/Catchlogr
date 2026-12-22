@@ -18,16 +18,6 @@ public sealed record CatchTiming(string Precision, DateTime? FromUtc = null, Dat
     public static CatchTiming? From(QuickBatch? batch) =>
         batch is null ? null : new(batch.Precision, batch.FromUtc, batch.ToUtc);
 
-    /// <summary>Exactly one timing representation is required.</summary>
-    public static bool Valid(DateTime? instant, CatchTiming? timing) => timing switch
-    {
-        null => instant is { Kind: DateTimeKind.Utc } && instant != DateTime.MinValue,
-        { Precision: QuickBatch.Unknown, FromUtc: null, ToUtc: null } => instant is null,
-        { Precision: QuickBatch.Approximate, FromUtc.Kind: DateTimeKind.Utc, ToUtc.Kind: DateTimeKind.Utc }
-            => instant is null && timing.FromUtc < timing.ToUtc,
-        _ => false
-    };
-
     /// <summary>Restore uncertain timing, leaving legacy exact rows unchanged.</summary>
     public static CatchTiming? Read(string? json) =>
         json is null ? null : JsonSerializer.Deserialize<CatchTiming>(json) ?? throw new InvalidDataException();

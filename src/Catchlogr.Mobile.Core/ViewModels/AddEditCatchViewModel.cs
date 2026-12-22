@@ -49,6 +49,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private bool _saved;
     private int _tripLocalId;
     private int _catchLocalId;
+    internal TimeZoneInfo DeviceZone { get; init; } = TimeZoneInfo.Local;
+    private CancellationTokenSource? _activeLoad;
     private int _loadVersion;
     private DateTime _loadedLocal;
     private bool _photoChanged;
@@ -163,7 +165,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <inheritdoc/>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        _loadVersion++;
+        SupersedeLoad();
         _scope = _data.Choices.Scope;
         _selected = null;
         _saved = false;
@@ -318,13 +320,23 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IsPhotoUploadPending = false;
     }
 
+    private void SupersedeLoad()
+    {
+        _loadVersion++;
+        var previous = _activeLoad;
+        _activeLoad = null;
+        previous?.Cancel();
+    }
+
     private async Task LoadCatchAsync(int id, int version)
     {
+        using var load = new CancellationTokenSource();
+        _activeLoad = load;
         CanSave = false;
         IsBusy = true;
         try
         {
-            var row = await ReadCatchAsync(id);
+            var row = await ReadCatchAsync(id, load.Token);
             if (version != _loadVersion)
                 return;
             if (row is not null && _scope == _data.Choices.Scope)
@@ -337,7 +349,10 @@ public partial class AddEditCatchViewModel : BaseViewModel
         finally
         {
             if (version == _loadVersion)
+            {
+                _activeLoad = null;
                 IsBusy = false;
+            }
         }
 
         if (!CanSave)
@@ -346,12 +361,12 @@ public partial class AddEditCatchViewModel : BaseViewModel
         OnPropertyChanged(nameof(IsEditMode));
     }
 
-    private async Task<CatchLocalEntity?> ReadCatchAsync(int id)
+    private async Task<CatchLocalEntity?> ReadCatchAsync(int id, CancellationToken ct)
     {
         try
         {
-            if (id == 0) return await _data.Counted!.SourceAsync(_tripLocalId, _tally, _source);
-            return await _catchRepo.GetByIdAsync(id);
+            if (id == 0) return await _data.Counted!.SourceAsync(_tripLocalId, _tally, _source, ct);
+            return await _catchRepo.GetByIdAsync(id, ct);
         }
         catch (Exception)
         {
@@ -394,7 +409,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         CanRefine = _timing is not null;
         ExactTime = !CanRefine;
         InheritedTiming = CanRefine ? localCatch.TimingLabel : null;
-        _loadedLocal = DateTime.SpecifyKind(localCatch.CaughtAt ?? DateTime.UtcNow, DateTimeKind.Utc).ToLocalTime();
+        _loadedLocal = TimeZoneInfo.ConvertTimeFromUtc(localCatch.CaughtAt ?? DateTime.UtcNow, DeviceZone);
         CaughtDate = _loadedLocal.Date;
         CaughtTimeOfDay = _loadedLocal.TimeOfDay;
     }
@@ -510,7 +525,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private void DiscardAccount()
     {
-        _loadVersion++;
+        SupersedeLoad();
         _tripLocalId = 0;
         ResetForm();
         CanSave = false;
@@ -574,6 +589,6 @@ public partial class AddEditCatchViewModel : BaseViewModel
         if (current is DateTime original && local.Ticks / TimeSpan.TicksPerMinute ==
             _loadedLocal.Ticks / TimeSpan.TicksPerMinute)
             return DateTime.SpecifyKind(original, DateTimeKind.Utc);
-        return DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime();
+        return LocalCatchTime.ToUtc(local, DeviceZone);
     }
 }

@@ -9,16 +9,17 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// <summary>Resolve a selected addition and serialize its save with other tally operations.</summary>
 public sealed class CountedFishEditor(ITallyStore tallies, TripRefresh refresh, ICustomSpeciesStore choices)
 {
-    internal async Task<CatchLocalEntity?> SourceAsync(int trip, Guid tally, Guid source)
+    internal async Task<CatchLocalEntity?> SourceAsync(int trip, Guid tally, Guid source, CancellationToken ct)
     {
         if (source == Guid.Empty || tally == Guid.Empty) return null;
-        var rows = await tallies.ListAsync(trip, default);
+        var rows = await tallies.ListAsync(trip, ct);
+        ct.ThrowIfCancellationRequested();
         var row = rows.SingleOrDefault(r => r.ClientCreateId == tally);
         if (row is null) return null;
         var tap = QuickFish.Remaining(QuickTap.Read(row.TapHistory)).SingleOrDefault(t => t.Id == source);
         if (tap.Id == Guid.Empty) return null;
         var name = row.CustomSpeciesId is Guid custom
-            ? (await choices.ListAsync(default)).Single(c => c.Id == custom).Name
+            ? (await choices.ListAsync(ct)).Single(c => c.Id == custom).Name
             : FishCatalogue.Find(row.SpeciesId!)!.Name;
         return new()
         {

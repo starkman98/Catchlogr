@@ -1,3 +1,4 @@
+using Catchlogr.Application.Validators;
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Contracts.CatchDTOs;
 
@@ -7,7 +8,10 @@ namespace Catchlogr.Application.Services;
 public static class QuickFish
 {
     /// <summary>Count live quick additions for both trip and species totals.</summary>
-    public static long Count(string? history) => Remaining(QuickTap.Read(history)).Sum(t => (long)(t.Batch?.Quantity ?? 1));
+    public static long Count(string? history) => Count(Remaining(QuickTap.Read(history)));
+
+    /// <summary>Count units after replay, including the remaining quantity of partial groups.</summary>
+    public static long Count(IEnumerable<QuickTap> remaining) => remaining.Sum(t => (long)(t.Batch?.Quantity ?? 1));
 
     /// <summary>Removing a tally must never hide quick fish.</summary>
     public static bool CanRemove(long quickCount) => quickCount == 0;
@@ -78,7 +82,7 @@ public static class QuickFish
 
     private static void ValidateAddition(QuickTap tap)
     {
-        if (tap.Batch is { Quantity: <= 0 } || !CatchTiming.Valid(tap.CaughtAt, CatchTiming.From(tap.Batch)))
+        if (tap.Batch is { Quantity: <= 0 } || !CatchTimingRules.Valid(tap.CaughtAt, CatchTiming.From(tap.Batch)))
             throw new BusinessRuleException("Supply an exact UTC instant or a positive group with valid timing.");
     }
 

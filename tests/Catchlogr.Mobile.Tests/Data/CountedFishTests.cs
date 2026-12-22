@@ -6,6 +6,7 @@ using Catchlogr.Mobile.Core.Services.Navigation;
 using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Mobile.Core.ViewModels;
 using Catchlogr.Sync.Entities;
+using Catchlogr.Sync.Abstractions;
 using FluentAssertions;
 using NSubstitute;
 
@@ -52,6 +53,7 @@ public sealed class CountedFishTests : IAsyncDisposable
     public async Task DetailFormPreservesPrecisionAcrossRestart(string precision)
     {
         await _db.ActivateAsync(_user, _ct);
+        _zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
         var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = Exact.AddHours(-1) }, _ct);
         var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206139", null);
         var store = new TallyStore(_db);
@@ -67,6 +69,11 @@ public sealed class CountedFishTests : IAsyncDisposable
         await store.TapAsync(_db.Connection, key, new(source, instant, batch), _ct);
         var tally = (await store.ListAsync(trip, _ct)).Single();
         var form = await OpenAsync(store, trip, tally.ClientCreateId!.Value, source);
+        if (instant.HasValue)
+        {
+            form.CaughtTimeOfDay.Hours.Should().Be(2);
+            form.CaughtTimeOfDay = new TimeSpan(2, 30, 0);
+        }
         form.Note = "Bank";
         var queue = _session.Active!.Taps;
         queue.TryStopInput(trip).Should().BeTrue();
@@ -79,6 +86,13 @@ public sealed class CountedFishTests : IAsyncDisposable
         var saved = (await _catches.GetAllAsync(_ct)).Should().ContainSingle().Which;
         saved.SpeciesId.Should().Be(key.SpeciesId);
         saved.Note.Should().Be("Bank");
+        var edit = NewForm(store);
+        edit.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = saved.Id });
+        await WaitForLoadAsync(edit);
+        edit.Note = "Updated";
+        await edit.SaveCommand.ExecuteAsync(null);
+        saved = (await _catches.GetAllAsync(_ct)).Single();
+        saved.Note.Should().Be("Updated");
         saved.CaughtAt.Should().Be(instant);
         CatchTiming.Read(saved.TimingJson).Should().Be(CatchTiming.From(batch));
         (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(batch?.Quantity ?? 1);
@@ -122,17 +136,33 @@ public sealed class CountedFishTests : IAsyncDisposable
 
     private async Task<AddEditCatchViewModel> OpenAsync(TallyStore store, int trip, Guid tally, Guid source)
     {
-        var form = new AddEditCatchViewModel(Substitute.For<IAppInteraction>(), Substitute.For<IAppNavigator>(),
-            new(_catches, _trips, new CustomSpeciesStore(_db)) { Counted = new(store, new(_session), new CustomSpeciesStore(_db)) }, Substitute.For<IPhotoCaptureService>());
+        var form = NewForm(store);
         form.ApplyQueryAttributes(new Dictionary<string, object>
         {
             ["tripLocalId"] = trip, ["tally"] = tally.ToString(), ["source"] = source.ToString()
         });
+        await WaitForLoadAsync(form);
+        return form;
+    }
+
+    private TimeZoneInfo _zone = TimeZoneInfo.Local;
+
+    private AddEditCatchViewModel NewForm(ITallyStore store)
+    {
+        var choices = new CustomSpeciesStore(_db);
+        return new(_ui, Substitute.For<IAppNavigator>(),
+            new(_catches, _trips, choices) { Counted = new(store, new(_session), choices) },
+            Substitute.For<IPhotoCaptureService>()) { DeviceZone = _zone };
+    }
+
+    private readonly IAppInteraction _ui = Substitute.For<IAppInteraction>();
+
+    private async Task WaitForLoadAsync(AddEditCatchViewModel form)
+    {
         await form.Picker.RefreshCommand.ExecutionTask!;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         while (form.IsBusy) await Task.Delay(10, timeout.Token);
-        return form;
     }
 
     /// <summary>Cancel leaves the group intact. An explicit refinement changes only the selected fish.</summary>
@@ -165,5 +195,108 @@ public sealed class CountedFishTests : IAsyncDisposable
         var remaining = (await store.ListAsync(trip, _ct)).Single();
         Application.Services.QuickFish.Remaining(QuickTap.Read(remaining.TapHistory)).Single()
             .Batch.Should().Be(new QuickBatch(1, QuickBatch.Unknown));
+    }
+
+    /// <summary>Stockholm skips 02:30 in March and repeats it in October. Neither choice is an instant.</summary>
+    [Theory]
+    [InlineData(3, 29)]
+    [InlineData(10, 25)]
+    public async Task ClockChangeDoesNotConsumeOrRefine(int month, int day)
+    {
+        await _db.ActivateAsync(_user, _ct);
+        _zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+        var date = new DateTime(2026, month, day, 0, 0, 0, DateTimeKind.Local);
+        var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = Exact.AddDays(-1) }, _ct);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206139", null);
+        var store = new TallyStore(_db);
+        await store.SetAsync(_db.Connection, key, true, _ct);
+        var source = Guid.NewGuid();
+        await store.TapAsync(_db.Connection, key, new(source, null, new(2, QuickBatch.Unknown)), _ct);
+        var row = (await store.ListAsync(trip, _ct)).Single();
+        var form = await OpenAsync(store, trip, row.ClientCreateId!.Value, source);
+        await RefineAsync(form, date);
+        (await _catches.GetAllAsync(_ct)).Should().BeEmpty();
+        (await store.ListAsync(trip, _ct)).Single().TapHistory.Should().Be(row.TapHistory);
+        form.ExactTime = false;
+        await form.SaveCommand.ExecuteAsync(null);
+        var saved = (await _catches.GetAllAsync(_ct)).Single();
+        var edit = NewForm(store);
+        edit.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = saved.Id });
+        await WaitForLoadAsync(edit);
+        await RefineAsync(edit, date);
+        var unchanged = (await _catches.GetByIdAsync(saved.Id, _ct))!;
+        unchanged.CaughtAt.Should().BeNull();
+        unchanged.TimingJson.Should().Be(saved.TimingJson);
+        await _ui.Received(2).DisplayAlertAsync("Validation", Arg.Is<string>(s => s.Contains("clock change")), "OK");
+    }
+
+    private static Task RefineAsync(AddEditCatchViewModel form, DateTime day)
+    {
+        form.ExactTime = true;
+        form.CaughtDate = day;
+        form.CaughtTimeOfDay = new TimeSpan(2, 30, 0);
+        return form.SaveCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>Superseding a source query cancels the repository read before loading another draft.</summary>
+    [Fact]
+    public async Task SupersededSourceCancelsRead()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var store = Substitute.For<ITallyStore>();
+        var pending = new TaskCompletionSource<List<TallyLocalEntity>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken read = default;
+        store.ListAsync(7, Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            read = call.Arg<CancellationToken>();
+            return pending.Task.WaitAsync(read);
+        });
+        var form = NewForm(store);
+        form.ApplyQueryAttributes(new Dictionary<string, object>
+        {
+            ["tripLocalId"] = 7, ["tally"] = Guid.NewGuid(), ["source"] = Guid.NewGuid()
+        });
+        form.IsBusy.Should().BeTrue();
+        form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = 8 });
+        pending.SetResult([]);
+        read.IsCancellationRequested.Should().BeTrue();
+        form.IsBusy.Should().BeFalse();
+        form.CanSave.Should().BeTrue();
+        await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "");
+    }
+
+    /// <summary>A matching marker alone must not override a different addition or competing revision.</summary>
+    [Fact]
+    public async Task OnlyOlderMatchingPrefixRetiresDraftsOnce()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var parent = Guid.NewGuid();
+        var trip = await _trips.AddAsync(new() { Name = "Lake", ServerId = parent.ToString(), StartTime = Exact }, _ct);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206139", null);
+        var store = new TallyStore(_db);
+        var db = _db.Connection;
+        await store.SetAsync(db, key, true, _ct);
+        var source = Guid.NewGuid();
+        await store.TapAsync(db, key, new(source, Exact), _ct);
+        await store.AttachAsync(db, key, new()
+        {
+            ClientCreateId = Guid.NewGuid(), FishingTripLocalId = trip, Species = "Pike", SpeciesId = key.SpeciesId,
+            DetailOf = source, CaughtAt = Exact, LocalPhotoPath = "bank.jpg", IsPhotoUploadPending = true
+        }, _ct);
+        var first = (await store.PendingAsync(_ct)).Single().ToRequest(parent);
+        await store.TapAsync(db, key, new(Guid.NewGuid(), Exact), _ct);
+        var local = (await store.PendingAsync(_ct)).Single();
+        var taps = first.Taps!;
+        var divergent = first with { Taps = [taps[0] with { CaughtAt = Exact.AddSeconds(1) }, taps[1]] };
+        await store.MergeAsync([divergent, first with { Revision = local.LocalRevision!.Value }], _ct);
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
+        await store.MergeAsync([first, first], _ct);
+        var retry = (await store.PendingAsync(_ct)).Single();
+        retry.LocalRevision.Should().Be(local.LocalRevision + 1);
+        retry.TapHistory.Should().Be(local.TapHistory);
+        retry.Drafts().Should().BeEmpty();
+        var fish = (await _catches.GetDirtyAsync(_ct)).Single();
+        fish.IsPhotoUploadPending.Should().BeTrue();
+        fish.LocalPhotoPath.Should().Be("bank.jpg");
     }
 }

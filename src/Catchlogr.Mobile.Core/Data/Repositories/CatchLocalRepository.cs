@@ -1,3 +1,4 @@
+using Catchlogr.Application.Validators;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Sync.Entities;
@@ -104,7 +105,7 @@ public class CatchLocalRepository : ICatchLocalRepository
 
     private static void ValidateParent(SQLiteConnection db, CatchLocalEntity fish)
     {
-        if (!CatchTiming.Valid(fish.CaughtAt, CatchTiming.Read(fish.TimingJson)))
+        if (!CatchTimingRules.Valid(fish.CaughtAt, CatchTiming.Read(fish.TimingJson)))
             throw new TripValidationException("Choose a valid catch time or interval, or mark the time unknown.");
         if (fish.CustomSpeciesId is Guid id)
         {
