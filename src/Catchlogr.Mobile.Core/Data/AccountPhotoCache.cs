@@ -4,12 +4,16 @@ namespace Catchlogr.Mobile.Core.Data;
 public sealed class AccountPhotoCache
 {
     private readonly string _directory;
+    private readonly string _captures;
     private readonly Lock _publication = new();
-    private bool _closed;
+    private volatile bool _closed;
+
+    internal bool IsClosed => _closed;
 
     internal AccountPhotoCache(string accountDirectory, string databaseFileName)
     {
-        _directory = Path.Combine(accountDirectory, "photos", "server", databaseFileName);
+        _captures = Path.Combine(accountDirectory, "photos");
+        _directory = Path.Combine(_captures, "server", databaseFileName);
     }
 
     internal void Close()
@@ -18,10 +22,16 @@ public sealed class AccountPhotoCache
             _closed = true;
     }
 
-    internal async Task<string> StoreAsync(Guid id, string extension, Stream source, CancellationToken ct)
+    internal Task<string> StoreAsync(Guid id, string extension, Stream source, CancellationToken ct) =>
+        PublishAsync(Path.Combine(_directory, $"{id:N}{extension}"), source, true, ct);
+
+    internal Task<string> CaptureAsync(string extension, Stream source, CancellationToken ct) =>
+        PublishAsync(Path.Combine(_captures, $"{Guid.NewGuid():N}{extension}"), source, false, ct);
+
+    private async Task<string> PublishAsync(string path, Stream source, bool overwrite, CancellationToken ct)
     {
-        var path = Path.Combine(_directory, $"{id:N}{extension}");
-        var staging = Path.Combine(_directory, $"{Guid.NewGuid():N}.tmp");
+        var directory = Path.GetDirectoryName(path)!;
+        var staging = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
         var destination = CreateStagingFile(staging, ct);
         try
         {
@@ -30,7 +40,7 @@ public sealed class AccountPhotoCache
             lock (_publication)
             {
                 EnsureActive(ct);
-                File.Move(staging, path, overwrite: true);
+                File.Move(staging, path, overwrite);
             }
             return path;
         }
@@ -45,7 +55,7 @@ public sealed class AccountPhotoCache
         lock (_publication)
         {
             EnsureActive(ct);
-            Directory.CreateDirectory(_directory);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         }
     }

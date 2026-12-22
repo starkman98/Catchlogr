@@ -25,30 +25,24 @@ public sealed class PhotoCaptureService : IPhotoCaptureService
         if (!_mediaPicker.IsCaptureSupported)
             throw new NotSupportedException("Photo capture is not supported on this device.");
 
+        var owner = _accountStorage.PhotoCache;
         var photo = await _mediaPicker.CapturePhotoAsync();
 
-        if (photo is null)
+        if (photo is null || owner.IsClosed)
             return null;
 
         ct.ThrowIfCancellationRequested();
 
-        var photoDirectory = GetPhotoDirectory();
-        Directory.CreateDirectory(photoDirectory);
-
         var extension = NormalizeExtension(Path.GetExtension(photo.FileName));
-        var localPath = Path.Combine(photoDirectory, $"{Guid.NewGuid():N}{extension}");
-
         await using var source = await photo.OpenReadAsync();
-        await using var destination = new FileStream(
-            localPath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true);
-        await source.CopyToAsync(destination, ct);
-
-        return localPath;
+        try
+        {
+            return await owner.CaptureAsync(extension, source, ct);
+        }
+        catch (OperationCanceledException) when (owner.IsClosed && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     /// <inheritdoc/>

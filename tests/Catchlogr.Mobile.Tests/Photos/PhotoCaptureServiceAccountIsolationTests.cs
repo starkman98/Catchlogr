@@ -74,6 +74,7 @@ public sealed class PhotoCaptureServiceAccountIsolationTests : IDisposable
         var accountDirectory = Path.Combine(_rootDirectory, "first-account");
         var accountStorage = Substitute.For<IAccountStorageContext>();
         accountStorage.ActiveAccountDirectory.Returns(accountDirectory);
+        accountStorage.PhotoCache.Returns(new AccountPhotoCache(accountDirectory, "test.db3"));
         var photo = Substitute.For<ICapturedPhoto>();
         photo.FileName.Returns("camera.JPEG");
         photo.OpenReadAsync().Returns(new MemoryStream([1, 2, 3]));
@@ -87,6 +88,52 @@ public sealed class PhotoCaptureServiceAccountIsolationTests : IDisposable
         Path.GetDirectoryName(path).Should().Be(Path.Combine(accountDirectory, "photos"));
         Path.GetExtension(path).Should().Be(".jpg");
         (await File.ReadAllBytesAsync(path!, TestContext.Current.CancellationToken)).Should().Equal(1, 2, 3);
+    }
+
+    /// <summary>A pending camera request cannot publish into a later activation.</summary>
+    [Theory]
+    [InlineData("switch")]
+    [InlineData("reopen")]
+    [InlineData("copy")]
+    public async Task Camera_SwitchDuringCaptureDiscardsFile(string stage)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task PauseAsync()
+        {
+            paused.SetResult();
+            return release.Task.WaitAsync(ct);
+        }
+        var copying = stage == "copy";
+        var db = new LocalDatabase(new() { RootDirectory = _rootDirectory });
+        try
+        {
+            await db.ActivateAsync(Guid.NewGuid(), ct);
+            var user = db.ActiveUserId!.Value;
+            var picker = Substitute.For<IPhotoPicker>();
+            picker.IsCaptureSupported.Returns(true);
+            var photo = Substitute.For<ICapturedPhoto>();
+            photo.FileName.Returns("camera.jpg");
+            photo.OpenReadAsync().Returns(copying ? new PausedPhotoStream(_ => PauseAsync()) : new MemoryStream([1, 2, 3]));
+            picker.CapturePhotoAsync().Returns(async _ =>
+            {
+                if (!copying) await PauseAsync();
+                return (ICapturedPhoto?)photo;
+            });
+            var pending = new PhotoCaptureService(picker, db).CaptureAsync(ct);
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            await db.CloseAsync(ct);
+            await db.ActivateAsync(stage == "reopen" ? user : Guid.NewGuid(), ct);
+            release.SetResult();
+            (await pending).Should().BeNull();
+        }
+        finally
+        {
+            await db.CloseAsync(ct);
+        }
+        new DirectoryInfo(_rootDirectory).GetFiles("*.jpg", SearchOption.AllDirectories).Should().BeEmpty();
+        new DirectoryInfo(_rootDirectory).GetFiles("*.tmp", SearchOption.AllDirectories).Should().BeEmpty();
     }
 
     /// <summary>Cancelling the host picker does not create account files.</summary>

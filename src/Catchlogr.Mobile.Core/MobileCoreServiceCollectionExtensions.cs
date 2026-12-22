@@ -50,7 +50,11 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddTransient<CountedFishEditor>();
         services.AddTransient(sp => new CatchEditorData(sp.GetRequiredService<ICatchLocalRepository>(),
             sp.GetRequiredService<ICatchTripRepository>(), sp.GetRequiredService<ICustomSpeciesStore>(),
-            sp.GetRequiredService<ISpeciesPreferences>()) { Counted = sp.GetRequiredService<CountedFishEditor>() });
+            sp.GetRequiredService<ISpeciesPreferences>())
+        {
+            Counted = sp.GetRequiredService<CountedFishEditor>(),
+            Session = sp.GetRequiredService<AccountSession>()
+        });
         AddEditors(services);
         return services;
     }
@@ -104,6 +108,7 @@ public static class MobileCoreServiceCollectionExtensions
     {
         services.AddTransient<TripHistory>();
         services.AddTransient<FishingTripsViewModel>();
+        services.AddTransient<TripEditorData>();
         services.AddTransient<AddEditFishingTripViewModel>();
         services.AddTransient<FishingTripDetailsViewModel>();
         services.AddTransient<AddEditCatchViewModel>();

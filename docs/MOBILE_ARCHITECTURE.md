@@ -23,7 +23,9 @@ flowchart TD
     Services["Application services and Infrastructure persistence"]
     Database[(PostgreSQL)]
     Pages -->|Bindings and commands| ViewModels
-    ViewModels -->|Local reads and writes| Repositories
+    ViewModels -->|Trip details and editor actions| Binding["AccountBinding checks the opening activation"]
+    Binding -->|Local reads and writes| Repositories
+    ViewModels -->|Other local reads and writes| Repositories
     ViewModels -->|Capture taps and groups| Taps["Trip queue in the active account"]
     Taps -->|Save in input order| Repositories
     ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
@@ -206,6 +208,14 @@ This includes returning from a cancelled catch draft before a recovered
 fish reaches SQLite. Refresh completion leaves an open editor, History or
 another outing alone. **History** or Back from details returns to the list.
 Ending the active outing returns to idle.
+
+Trip details and editors keep the activation that opened the page. Signing
+out invalidates pending end choices, saves and catch deletion confirmations,
+even if the same account signs back in. Reopening details for that same
+account starts a fresh load and tally queue. Local writes check the activation
+inside the SQLite transaction. Late completions cannot reload details or
+navigate back in the next account. Camera captures use the original account’s
+photo directory and discard staged files if that activation closes during copying.
 
 Water, coordinates, notes and catches are optional. History shows the local
 start, status and live catch total including zero. Open details for **End trip**

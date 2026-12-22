@@ -180,7 +180,7 @@ public sealed class PortableTripViewModelTests
         IAppNavigator navigator,
         IAppInteraction? interaction = null,
         IDeviceLocationService? location = null)
-        => new(interaction ?? Substitute.For<IAppInteraction>(), navigator, repository,
+        => new(interaction ?? Substitute.For<IAppInteraction>(), navigator, new(repository),
             location ?? Substitute.For<IDeviceLocationService>(), Substitute.For<ILocationSearchApiClient>(),
             Substitute.For<ILogger<AddEditFishingTripViewModel>>());
 }

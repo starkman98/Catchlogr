@@ -17,6 +17,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class AddEditFishingTripViewModel : BaseViewModel
 {
+    private readonly AccountBinding _account;
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -122,7 +123,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         set
         {
             if (int.TryParse(value, out var id) && id > 0)
-                _loading = LoadTripAsync(id);
+                _loading = _account.RunAsync(() => LoadTripAsync(id));
         }
     }
 
@@ -132,21 +133,22 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     /// <summary>
     /// Initializes a new instance of <see cref="AddEditFishingTripViewModel"/>.
     /// </summary>
-    /// <param name="repository">Repository used to persist trips locally.</param>
+    /// <param name="data">Repository used to persist trips locally.</param>
     /// <param name="deviceLocationService">Service used to capture device coordinates.</param>
     /// <param name="locationSearchApiClient">Client used to search locations through the API.</param>
     /// <param name="logger">Logger used for unexpected location failures.</param>
     public AddEditFishingTripViewModel(
         IAppInteraction interaction,
         IAppNavigator navigator,
-        IFishingTripLocalRepository repository,
+        TripEditorData data,
         IDeviceLocationService deviceLocationService,
         ILocationSearchApiClient locationSearchApiClient,
         ILogger<AddEditFishingTripViewModel> logger)
     {
+        _account = new(data.Session);
         _interaction = interaction;
         _navigator = navigator;
-        _repository = repository;
+        _repository = data.Trips;
         _deviceLocationService = deviceLocationService;
         _locationSearchApiClient = locationSearchApiClient;
         _logger = logger;
@@ -159,9 +161,12 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
 
     /// <summary>Validates and saves the trip locally, then navigates back.</summary>
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => _account.RunAsync(SaveTripAsync);
+
+    private async Task SaveTripAsync()
     {
         await _loading;
+        if (!_account.IsCurrent) return;
         if (string.IsNullOrWhiteSpace(Name))
         {
             await _interaction.DisplayAlertAsync("Validation", "Name is required.", "OK");
@@ -177,6 +182,11 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             return;
         }
 
+        await PersistAsync(startTimeUtc, endTimeUtc);
+    }
+
+    private async Task PersistAsync(DateTime startTimeUtc, DateTime? endTimeUtc)
+    {
         try
         {
             if (IsEditMode)
@@ -186,17 +196,17 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         }
         catch (TripValidationException ex)
         {
-            await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+            if (_account.IsCurrent) await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
             return;
         }
 
-        await _navigator.GoToAsync("..");
+        if (_account.IsCurrent) await _navigator.GoToAsync("..");
     }
 
     /// <summary>Navigates back without saving.</summary>
     [RelayCommand]
     private async Task CancelAsync()
-        => await _navigator.GoToAsync("..");
+        => await _account.RunAsync(() => _navigator.GoToAsync(".."));
 
     /// <summary>Captures the current device coordinates for weather lookup.</summary>
     [RelayCommand]
@@ -335,7 +345,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     {
         _localId = id;
         var trip = await _repository.GetByIdAsync(id);
-        if (trip is null) return;
+        if (trip is null || !_account.IsCurrent) return;
 
         Name = trip.Name;
         LocationName = trip.LocationName;
@@ -390,7 +400,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private async Task UpdateExistingTripAsync(DateTime startTime, DateTime? endTime)
     {
         var trip = await _repository.GetByIdAsync(_localId);
-        if (trip is null) return;
+        if (trip is null || !_account.IsCurrent) return;
 
         if (_loaded.IsActive != trip.IsActive || _loaded.EndTime != trip.EndTime)
             throw new TripValidationException("This trip changed. Reopen it before editing.");
@@ -406,7 +416,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             trip.IsActive = false;
         trip.EndTime = endTime;
         await _repository.UpdateAsync(trip);
-        RememberTiming(trip);
+        if (_account.IsCurrent) RememberTiming(trip);
     }
 
     private void RememberTiming(FishingTripLocalEntity trip)

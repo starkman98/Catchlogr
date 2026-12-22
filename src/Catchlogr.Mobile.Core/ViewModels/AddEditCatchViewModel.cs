@@ -18,6 +18,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class AddEditCatchViewModel : BaseViewModel
 {
+    private readonly AccountBinding _account;
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -151,6 +152,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IPhotoCaptureService photoCaptureService,
         ILogger<SpeciesPickerViewModel>? pickerLogger = null)
     {
+        _account = new(data.Session);
         _data = data;
         Picker = new(data.Choices, interaction, data.Preferences, pickerLogger);
         Picker.Invalidated += DiscardAccount;
@@ -199,7 +201,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IsBusy = true;
         try
         {
-            await SaveFormAsync(ct);
+            await _account.RunAsync(() => SaveFormAsync(ct));
         }
         finally
         {
@@ -209,6 +211,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private async Task SaveFormAsync(CancellationToken ct)
     {
+        var version = _loadVersion;
         if (ValidationError() is string error)
         {
             await _interaction.DisplayAlertAsync("Validation", error, "OK");
@@ -221,10 +224,12 @@ public partial class AddEditCatchViewModel : BaseViewModel
                 await UpdateExistingCatchAsync(ct);
             else
                 await AddNewCatchAsync(ct);
+            if (!IsCurrent(version)) return;
             _saved = true;
         }
         catch (TripValidationException ex)
         {
+            if (!_account.IsCurrent) return;
             await _interaction.DisplayAlertAsync("Validation", ex.Message, "OK");
             return;
         }
@@ -235,6 +240,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         }
 
         await _photoCaptureService.DeleteAsync(_localPhotoPathPendingDeletion);
+        if (!IsCurrent(version)) return;
         _localPhotoPathPendingDeletion = null;
         await _navigator.GoToAsync("..");
     }
@@ -254,38 +260,27 @@ public partial class AddEditCatchViewModel : BaseViewModel
     [RelayCommand]
     private async Task CancelAsync()
     {
-        if (IsBusyOrSaved) return;
+        var version = _loadVersion;
+        if (IsBusyOrSaved || !_account.IsCurrent) return;
         if (!string.Equals(LocalPhotoPath, _originalLocalPhotoPath, StringComparison.Ordinal))
             await _photoCaptureService.DeleteAsync(LocalPhotoPath);
 
-        await _navigator.GoToAsync("..");
+        if (IsCurrent(version)) await _navigator.GoToAsync("..");
     }
 
     /// <summary>Opens the device camera and stores the captured photo privately.</summary>
     [RelayCommand]
-    private async Task CapturePhotoAsync()
+    private Task CapturePhotoAsync() => _account.RunAsync(CaptureForDraftAsync);
+
+    private async Task CaptureForDraftAsync()
     {
+        var version = _loadVersion;
+        if (!IsCurrent(version)) return;
         try
         {
-            var capturedPath = await _photoCaptureService.CaptureAsync();
-            if (capturedPath is null)
-                return;
-
-            if (!string.IsNullOrWhiteSpace(LocalPhotoPath))
-            {
-                if (string.Equals(LocalPhotoPath, _originalLocalPhotoPath, StringComparison.Ordinal))
-                    _localPhotoPathPendingDeletion = LocalPhotoPath;
-                else
-                    await _photoCaptureService.DeleteAsync(LocalPhotoPath);
-            }
-
-            if (!string.IsNullOrWhiteSpace(PhotoUrl))
-                PhotoUrlPendingDeletion ??= PhotoUrl;
-
-            _photoChanged = true;
-            LocalPhotoPath = capturedPath;
-            IsPhotoUploadPending = true;
+            await ReplacePhotoAsync();
         }
+        catch (Exception) when (!IsCurrent(version)) { }
         catch (NotSupportedException ex)
         {
             await _interaction.DisplayAlertAsync("Camera unavailable", ex.Message, "OK");
@@ -299,9 +294,44 @@ public partial class AddEditCatchViewModel : BaseViewModel
         }
     }
 
+    private async Task ReplacePhotoAsync()
+    {
+        var version = _loadVersion;
+        var scope = _scope;
+        var path = await _photoCaptureService.CaptureAsync();
+        if (path is null) return;
+
+        if (IsCurrent(version)) await RetirePhotoAsync();
+        if (IsCurrent(version))
+            SetPhoto(path);
+        else if (_account.IsCurrent && scope == _data.Choices.Scope)
+            await _photoCaptureService.DeleteAsync(path);
+    }
+
     /// <summary>Removes the selected photo from this catch.</summary>
     [RelayCommand]
     private async Task RemovePhotoAsync()
+    {
+        var version = _loadVersion;
+        if (!IsCurrent(version)) return;
+        await RetirePhotoAsync();
+        if (!IsCurrent(version)) return;
+
+        SetPhoto(null);
+    }
+
+    private void SetPhoto(string? path)
+    {
+        if (!string.IsNullOrWhiteSpace(PhotoUrl))
+            PhotoUrlPendingDeletion ??= PhotoUrl;
+
+        _photoChanged = true;
+        LocalPhotoPath = path;
+        if (path is null) PhotoUrl = null;
+        IsPhotoUploadPending = path is not null;
+    }
+
+    private async Task RetirePhotoAsync()
     {
         if (!string.IsNullOrWhiteSpace(LocalPhotoPath))
         {
@@ -310,14 +340,6 @@ public partial class AddEditCatchViewModel : BaseViewModel
             else
                 await _photoCaptureService.DeleteAsync(LocalPhotoPath);
         }
-
-        if (!string.IsNullOrWhiteSpace(PhotoUrl))
-            PhotoUrlPendingDeletion ??= PhotoUrl;
-
-        _photoChanged = true;
-        LocalPhotoPath = null;
-        PhotoUrl = null;
-        IsPhotoUploadPending = false;
     }
 
     private void SupersedeLoad()
@@ -477,9 +499,12 @@ public partial class AddEditCatchViewModel : BaseViewModel
             throw new TripValidationException(validation.Errors[0].ErrorMessage);
     }
 
+    private bool IsCurrent(int version) =>
+        _account.IsCurrent && version == _loadVersion && _scope == _data.Choices.Scope;
+
     private void RequireCurrent(int version)
     {
-        if (version != _loadVersion || _scope != _data.Choices.Scope)
+        if (!IsCurrent(version))
             throw new TripValidationException("Reopen the trip.");
     }
 

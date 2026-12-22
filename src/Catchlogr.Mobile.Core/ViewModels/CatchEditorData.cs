@@ -10,6 +10,8 @@ public sealed record CatchEditorData(
     ICustomSpeciesStore Choices,
     ISpeciesPreferences? Preferences = null)
 {
+    internal AccountSession? Session { get; init; }
+
     /// <summary>Optional in portable editor fixtures.</summary>
     public CountedFishEditor? Counted { get; init; }
 }

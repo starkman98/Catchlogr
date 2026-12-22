@@ -169,7 +169,7 @@ public sealed class TripReminderTests : IAsyncDisposable
         _reminder.Resume();
         var start = _now.ToLocalTime();
         var plan = _now.AddMinutes(20).ToLocalTime();
-        var editor = new AddEditFishingTripViewModel(_ui, _navigator, _trips,
+        var editor = new AddEditFishingTripViewModel(_ui, _navigator, new(_trips, _session),
             Substitute.For<IDeviceLocationService>(), Substitute.For<ILocationSearchApiClient>(),
             NullLogger<AddEditFishingTripViewModel>.Instance)
         {

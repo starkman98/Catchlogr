@@ -16,7 +16,7 @@ public sealed class LocalDatabase : ILocalDatabase
     private readonly AccountSession _session;
 
     /// <inheritdoc/>
-    public SQLiteAsyncConnection Connection => _session.Active?.Connection
+    public SQLiteAsyncConnection Connection => _session.LocalAccount?.Connection
         ?? throw new InvalidOperationException(
             "No account database is active. Sign in before accessing local data.");
 
@@ -24,11 +24,11 @@ public sealed class LocalDatabase : ILocalDatabase
     public Guid? ActiveUserId => _session.Active?.UserId;
 
     /// <inheritdoc/>
-    public AccountPhotoCache PhotoCache => _session.Active?.PhotoCache
+    public AccountPhotoCache PhotoCache => _session.LocalAccount?.PhotoCache
         ?? throw new InvalidOperationException("No account photo cache is active.");
 
     /// <inheritdoc/>
-    public string ActiveAccountDirectory => _session.Active?.Directory
+    public string ActiveAccountDirectory => _session.LocalAccount?.Directory
         ?? throw new InvalidOperationException(
             "No account storage is active. Sign in before accessing local files.");
 
@@ -127,10 +127,12 @@ public sealed class LocalDatabase : ILocalDatabase
     public async Task WriteAsync(Action<SQLiteConnection> edit, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var account = _session.Active ?? throw new InvalidOperationException("No active database.");
+        var account = _session.LocalAccount ?? throw new InvalidOperationException("No active database.");
         await account.Connection.RunInTransactionAsync(db =>
         {
             ct.ThrowIfCancellationRequested();
+            if (!_session.IsCurrent(account))
+                throw new OperationCanceledException("The account closed before the edit.");
             edit(db);
         });
         // Once committed, even a late cancellation must leave the scheduler informed.

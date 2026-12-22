@@ -6,6 +6,20 @@ public sealed class AccountSession
     private readonly AsyncLocal<AccountActivation?> _owner = new();
     private volatile AccountActivation? _active;
 
+    // A page must not acquire sync ownership or bypass the sync lock.
+    internal AsyncLocal<AccountActivation?> LocalOwner { get; } = new();
+
+    internal AccountActivation? LocalAccount
+    {
+        get
+        {
+            var active = Active;
+            if (LocalOwner.Value is { } owner && owner != active)
+                throw new OperationCanceledException("The page account changed.");
+            return active;
+        }
+    }
+
     internal SemaphoreSlim Credentials { get; } = new(1, 1);
 
     internal AccountActivation? Active

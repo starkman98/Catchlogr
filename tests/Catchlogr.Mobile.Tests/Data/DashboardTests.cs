@@ -766,7 +766,7 @@ public sealed class DashboardTests : IAsyncDisposable
         var home = Dashboard();
         await home.AddTripCommand.ExecuteAsync(null);
         await _nav.Received().GoToAsync("AddEditFishingTripPage", Arg.Any<CancellationToken>());
-        var start = new AddEditFishingTripViewModel(_ui, _nav, _trips, Substitute.For<IDeviceLocationService>(),
+        var start = new AddEditFishingTripViewModel(_ui, _nav, new(_trips), Substitute.For<IDeviceLocationService>(),
             Substitute.For<ILocationSearchApiClient>(), Substitute.For<ILogger<AddEditFishingTripViewModel>>());
         await start.SaveCommand.ExecuteAsync(null);
         await home.OnPageAppearingAsync(_ct);

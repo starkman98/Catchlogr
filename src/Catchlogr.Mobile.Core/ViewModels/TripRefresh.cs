@@ -6,6 +6,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// <summary>Shares account-scoped retry state and the visible trip refresh target on the UI thread.</summary>
 public sealed class TripRefresh(AccountSession session, SaveRetry? retry = null)
 {
+    internal AccountBinding Bind() => new(session);
     internal SaveRetry? Retry { get; } = retry;
     internal AccountActivation? Owner => session.Active;
     internal bool IsCurrent(AccountActivation? owner) => session.IsCurrent(owner);
