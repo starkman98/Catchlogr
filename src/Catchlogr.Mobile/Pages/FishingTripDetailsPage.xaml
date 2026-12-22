@@ -11,6 +11,7 @@
 
     <ContentPage.ToolbarItems>
         <ToolbarItem Text="Edit" Command="{Binding EditTripCommand}" Order="Primary" Priority="0" />
+        <ToolbarItem AutomationId="TripHistoryButton" Text="History" Command="{Binding ReturnToTripsCommand}" Order="Primary" Priority="1" />
     </ContentPage.ToolbarItems>
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="16">

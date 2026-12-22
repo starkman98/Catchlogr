@@ -22,6 +22,7 @@ public sealed class TripReminderTests : IAsyncDisposable
     private readonly AccountSession _session = new();
     private readonly LocalDatabase _db;
     private readonly FishingTripLocalRepository _trips;
+    private readonly TripRefresh _visible;
     private readonly TripReminder _reminder;
     private DateTime _now = new(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
     private TimerCallback? _tick;
@@ -41,7 +42,8 @@ public sealed class TripReminderTests : IAsyncDisposable
         _db = new(new() { RootDirectory = _root.FullName, FileName = "plans.db3" }, _session);
         _trips = new(_db, clock);
         _ui.When(x => x.BeginInvokeOnMainThread(Arg.Any<Action>())).Do(call => _dispatch(call.Arg<Action>()));
-        _reminder = new(_session, _alarm, clock, new(_ui, _navigator, NullLogger<TripPrompt>.Instance),
+        _visible = new(_session);
+        _reminder = new(_session, _alarm, clock, new(_ui, _navigator, NullLogger<TripPrompt>.Instance, _visible),
             NullLogger<TripReminder>.Instance);
     }
 
@@ -283,6 +285,21 @@ public sealed class TripReminderTests : IAsyncDisposable
         await _reminder.CurrentRun;
         await _navigator.Received(1).GoToAsync($"FishingTripDetailsPage?tripLocalId={id}", Arg.Any<CancellationToken>());
         (await _trips.GetByIdAsync(id, _ct))!.EndTime.Should().BeNull();
+    }
+
+    /// <summary>Accepting a due prompt on the resumed outing must not stack another details page.</summary>
+    [Fact]
+    public async Task PromptOnResumedOutingKeepsExistingDetails()
+    {
+        _ui.DisplayAlertAsync("Planned end", Arg.Any<string>(), "End trip", "Keep fishing").Returns(true);
+        var id = await StartAsync(Guid.NewGuid());
+        _visible.Show(id, _ => Task.CompletedTask);
+        _now = _now.AddHours(1);
+        _tick!(null);
+        await _reminder.CurrentRun;
+        await _ui.Received(1).DisplayAlertAsync("Planned end", Arg.Any<string>(), "End trip", "Keep fishing");
+        await _navigator.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
+        (await _trips.GetByIdAsync(id, _ct))!.IsActive.Should().BeTrue();
     }
 
     /// <summary>A pending dialog survives a pause but loses authority on logout.</summary>

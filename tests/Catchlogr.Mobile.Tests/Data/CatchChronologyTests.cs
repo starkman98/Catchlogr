@@ -41,7 +41,7 @@ public sealed class CatchChronologyTests : IAsyncDisposable
         var stale = await _trips.GetByIdAsync(id, _ct);
         var ui = Substitute.For<IAppInteraction>();
         var nav = Substitute.For<IAppNavigator>();
-        var lookup = Substitute.For<IFishingTripLocalRepository>();
+        var lookup = Substitute.For<ICatchTripRepository>();
         if (change != "missing")
             lookup.GetByIdAsync(id, Arg.Any<CancellationToken>()).Returns(stale);
         var form = new AddEditCatchViewModel(ui, nav, _catches, lookup, Substitute.For<IPhotoCaptureService>());

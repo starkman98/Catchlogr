@@ -12,6 +12,22 @@ import run as runner
 import android_host
 
 
+class DashboardScenarioTests(unittest.TestCase):
+    """Both entry paths run independently on each theme."""
+
+    def test_dashboard_scenarios_select_the_expected_entry_and_theme(self):
+        for theme in ("light", "dark"):
+            for prefix, entry in (("", "log"), ("start-", "start")):
+                scenario = f"dashboard-{prefix}{theme}"
+                options = argparse.Namespace(backend_only=False, scenario=scenario, explore=False, device="emulator-5554")
+                self.assertEqual(runner.new_report(options)["scenario"], scenario)
+                with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as directory, patch.object(runner, "run") as run:
+                    runner.run_scenario(options, Path(directory), {})
+                    run.assert_called_once_with("node", str(runner.HERE / "dashboard.mjs"),
+                                                env={"E2E_THEME": theme, "E2E_DASHBOARD_ENTRY": entry},
+                                                interrupt_timeout=200)
+
+
 class CleanupTests(unittest.TestCase):
     """Cleanup must stay scoped and run even when Android cleanup also fails."""
 

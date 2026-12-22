@@ -42,8 +42,8 @@ async function offlineReturn(due) {
     await android.waitVisibleText('Planned end');
     await android.capture(`${artifacts}/due`);
     await android.tapText('Keep fishing');
-    await android.waitVisibleText('Active');
-    await android.tapText('Evening reeds');
+    await android.waitText('AddCatchButton');
+    await android.waitText('Planned end ·');
     await android.waitVisibleText('Active');
     await android.capture(`${artifacts}/continued`);
     await android.click('EndTripButton');

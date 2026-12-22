@@ -21,6 +21,18 @@ public static class AppRoutes
     /// <summary>The absolute fishing-trips route.</summary>
     public const string FishingTrips = "//FishingTripsPage";
 
+    /// <summary>Opens the default outing form.</summary>
+    public const string NewTrip = "AddEditFishingTripPage";
+
+    /// <summary>Opens a catch draft without creating an outing yet.</summary>
+    public const string FirstCatch = "AddEditCatchPage?firstCatch=1";
+
+    /// <summary>Shows an outing using its account-local key.</summary>
+    public static string TripDetails(int id) => $"FishingTripDetailsPage?tripLocalId={id}";
+
+    /// <summary>Opens a new detail on a saved outing.</summary>
+    public static string NewCatch(int tripId) => $"AddEditCatchPage?tripLocalId={tripId}";
+
     /// <summary>Builds the check-email route for an account.</summary>
     /// <param name="email">The account email address.</param>
     /// <returns>A Shell route containing the encoded email address.</returns>

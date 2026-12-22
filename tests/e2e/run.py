@@ -62,8 +62,19 @@ def should_start_hosts(args, ci):
     return not args.backend_only and args.device == "emulator-5554" and wants_hosts
 
 
+DASHBOARD_SCENARIOS = {
+    f"dashboard-{prefix}{theme}": (entry, theme)
+    for prefix, entry in (("", "log"), ("start-", "start"))
+    for theme in ("light", "dark")
+}
+
+
 def run_scenario(args, artifacts, env):
     script = f"{args.scenario}.mjs" if args.scenario else "auth-smoke.mjs"
+    if args.scenario in DASHBOARD_SCENARIOS:
+        script = "dashboard.mjs"
+        entry, theme = DASHBOARD_SCENARIOS[args.scenario]
+        env = {**env, "E2E_THEME": theme, "E2E_DASHBOARD_ENTRY": entry}
     command = ["node", str(HERE / script)]
     if args.backend_only:
         command.append("--backend-only")
@@ -114,7 +125,8 @@ def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
-    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle", "planned-end", "fish-catalogue"], help="Run a saved Android user journey")
+    mode.add_argument("--scenario", choices=["saved-trip", "trip-lifecycle", "planned-end", "fish-catalogue", *DASHBOARD_SCENARIOS],
+                      help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
     parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
@@ -152,6 +164,10 @@ def new_report(args):
     expected = {
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
         "planned-end": "Restart offline past a plan, keep fishing, then end explicitly and verify both times after sync.",
+        "dashboard-light": "Cancel, save offline, resume one fish, reconnect and end in light mode.",
+        "dashboard-dark": "Cancel, save offline, resume one fish, reconnect and end in dark mode.",
+        "dashboard-start-light": "Start a trip offline, add one fish, restart and reconnect in light mode.",
+        "dashboard-start-dark": "Start a trip offline, add one fish, restart and reconnect in dark mode.",
         "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
         "fish-catalogue": "Identify löja and log gös and makrill offline, then verify all three identities after reconnect.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",

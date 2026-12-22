@@ -24,7 +24,7 @@ async function reconcile(android) {
   const before = pulls;
   await android.restart();
   await waitFor('mobile catch download after restart', () => pulls > before);
-  await android.tapText('Online E2E trip');
+  await android.waitText('AddCatchButton');
   await android.waitText('Catches (1)');
   await android.waitVisibleText('Edited E2E pike');
 }

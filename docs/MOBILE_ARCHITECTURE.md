@@ -24,7 +24,9 @@ flowchart TD
     Database[(PostgreSQL)]
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
-    Repositories --> SQLite
+    ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
+    Visible -->|Read updated outing and catches| Repositories
+    Repositories -->|Local writes including atomic first trip and catch| SQLite
     Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
     Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
     Repositories -->|Local edit committed| Retry
@@ -34,7 +36,8 @@ flowchart TD
     Reminder -->|Read active plan| SQLite
     Reminder -->|Replace or cancel| Alarm["Device alarm adapter"]
     Reminder -->|Due in foreground| Prompt["TripPrompt"]
-    Prompt -->|Dialog and explicit navigation| Pages
+    Prompt -->|Check visible outing and activation| Visibility["TripRefresh"]
+    Prompt -->|Dialog and navigation if needed| Pages
     Retry --> Gate["Mobile.Core: account sync lock"]
     ViewModels -->|Request synchronization| Gate
     Gate --> Sync
@@ -154,7 +157,22 @@ state. Query parameters carry local integer IDs, never internal database objects
 
 ## Presentation features
 
-From Trips, tap **+** and save with the editable name and local start.
+The signed-in Trips dashboard shows **Log catch**, **Start trip** and History.
+Start trip opens the native form with an editable name and local start.
+Log catch opens the catch form for the active trip. With no open trip, it passes
+`firstCatch=1`. Saving starts a default outing at the catch instant and
+inserts both records in one account SQLite transaction. Cancelling leaves
+no rows. A failed insert rolls back both records and keeps the draft open.
+
+Opening Trips after sign-in, returning from a form or resuming on the
+dashboard opens active details from local storage. The dashboard refresh runs
+after local entry. When it finishes, the visible details page rereads the
+outing and catches if the local trip ID and account activation still match.
+This includes returning from a cancelled catch draft before a recovered
+fish reaches SQLite. Refresh completion leaves an open editor, History or
+another outing alone. **History** or Back from details returns to the list.
+Ending the active outing returns to idle.
+
 Water, coordinates, notes and catches are optional. History shows the local
 start, status and live catch total including zero. Open details for **End trip**
 (now) or **End · time unknown**. Edit the actual end date and time to correct it.
@@ -166,7 +184,8 @@ actual end. Android 8+ uses an inexact alarm and a generic notification.
 On Android 13+ the editor offers **Allow notifications**. Delivery may be
 delayed or unavailable. The foreground timer and offline return check read
 the active account's SQLite plan independently. **Keep fishing** dismisses
-the prompt for this visit. **End trip** opens details for an explicit choice.
+the prompt for this visit. **End trip** uses the current details screen if
+this outing is already visible, otherwise it opens details for an explicit choice.
 Permission checks and requests run through a host adapter. If unavailable,
 the editor hides the permission button and the foreground prompt still works.
 Account changes invalidate the pending alarm, notification and prompt actions.
@@ -178,10 +197,11 @@ opened. Conflicting plan edits and changes to the actual end require reopening
 the trip. SQLite also checks the trip state inside the save transaction so a
 concurrent download cannot lose a committed end or restore a stale plan.
 
-If a previous trip needs attention, **+** offers review or cancellation.
+If a previous trip needs attention, **Start trip** offers review or cancellation.
+**Log catch** also offers review when only unreviewed outings remain open.
 End unwanted outings individually, then use **Keep active** on the remaining
 unreviewed trip or end it too. Each choice commits locally, so review can
-resume after restart. Tap **+** again to start another outing once all are
+resume after restart. Tap **Start trip** again to start another outing once all are
 closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and conflicts.
 
 - Fishing-trip details show provider weather and calculated moon phase when present.

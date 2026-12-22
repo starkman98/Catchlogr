@@ -65,7 +65,8 @@ async function offline() {
   await android.click('AddCatchButton');
   await selectFish('Atlantic mackerel', 'makrill · Scomber scombrus', 'makrill');
   await android.restart();
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.waitVisibleText('Catches (3)');
   await showCatch('gös');
   await showCatch('makrill');
@@ -107,7 +108,8 @@ async function verifyUpload(headers, id) {
   assert.equal(identified.originalSpecies, 'löja');
   assert.equal(identified.caughtAt, exact);
   await android.restart();
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await showCatch('gös');
   await android.tapText('gös');
   await android.waitVisibleText('gös · Sander lucioperca');
@@ -121,7 +123,8 @@ try {
   const id = await seedHistory(headers);
   await android.start();
   await signIntoFixture(android, 'populated');
-  await android.tapText(TRIP);
+  await android.waitText('AddCatchButton');
+  await android.waitVisibleText(TRIP);
   await android.waitVisibleText('löja');
   await step('Identify the ambiguous fish and save inland and coastal catches in airplane mode');
   await airplaneJourney();

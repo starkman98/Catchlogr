@@ -24,6 +24,21 @@ public partial class FishingTripsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window)
+            window.Resumed += OnResumed;
         _ = _viewModel.OnPageAppearingAsync();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDisappearing()
+    {
+        if (Window is { } window)
+            window.Resumed -= OnResumed;
+        base.OnDisappearing();
+    }
+
+    private void OnResumed(object? sender, EventArgs args)
+    {
+        _ = _viewModel.ResumeActiveAsync();
     }
 }

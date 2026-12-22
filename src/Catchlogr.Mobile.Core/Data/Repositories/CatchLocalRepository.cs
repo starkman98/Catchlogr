@@ -59,17 +59,18 @@ public class CatchLocalRepository : ICatchLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
-        ct.ThrowIfCancellationRequested();
+        await _localDatabase.WriteAsync(db => Insert(db, localCatch), ct);
+        return localCatch.Id;
+    }
+
+    internal static void Insert(SQLiteConnection db, CatchLocalEntity localCatch)
+    {
         localCatch.ClientCreateId = Guid.NewGuid();
         localCatch.LocalRevision = 1;
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.WriteAsync(db =>
-        {
-            ValidateParent(db, localCatch);
-            db.Insert(localCatch);
-        }, ct);
-        return localCatch.Id;
+        ValidateParent(db, localCatch);
+        db.Insert(localCatch);
     }
 
     /// <inheritdoc/>

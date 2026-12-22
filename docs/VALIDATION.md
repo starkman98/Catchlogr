@@ -571,7 +571,8 @@ It exercises Android reconciliation separately from physical database upgrades.
 
 Run `python3 tests/e2e/run.py --scenario planned-end` to cache a future plan
 in a fresh account, force-stop across its due time and relaunch with the API
-stopped. Capture the prompt, choose **Keep fishing**, check **Active**, then
+stopped. Capture the prompt, choose **Keep fishing**, check **Active** and
+the plan on the automatically resumed details screen, then
 end explicitly, restart and verify both instants after reconnect. This tests
 the return path. Separately check notification permission, background delivery,
 rescheduling, removal, logout and account switching on Android.
@@ -580,10 +581,29 @@ Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
 emulator initially connected. A confirmed account starts with an active trip
 and one unidentified löja. With the API stopped and airplane mode enabled,
 choose *Coregonus albula*, add gös by scientific synonym and makrill by English
-name, and relaunch. Check the three catches and original text. After restoring
+name, and relaunch. Check the three catches and original text directly on the
+resumed trip and in its catch editor. After restoring
 connectivity, check the accepted IDs and unchanged legacy instant via HTTP and
 reopen the saved selection. The journey captures the collision, offline list
 and reconnected editor.
+
+Run each dashboard journey separately on the isolated emulator.
+
+```sh
+python3 tests/e2e/run.py --scenario dashboard-light
+python3 tests/e2e/run.py --scenario dashboard-dark
+python3 tests/e2e/run.py --scenario dashboard-start-light
+python3 tests/e2e/run.py --scenario dashboard-start-dark
+```
+
+Each starts with a fresh empty account. The first two cancel a detail before
+logging the first catch. The last two explicitly start a named outing, verify
+zero and add the first detail to it. All four save offline and check direct
+resume after restart. Reconnection must produce exactly one trip and one
+linked fish, retaining the chosen trip name for explicit starts. Each journey
+checks History, review before another start and idle entry after ending.
+It captures the offline, reconnected and idle screens and restores the
+emulator night mode on normal cleanup.
 
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.

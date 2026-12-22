@@ -102,7 +102,7 @@ public class CatchSyncService : ICatchSyncService
 
         var response = await _apiClient.CreateAsync(
             fishingTripServerId.Value,
-            MapToCreateRequest(localCatch, null),
+            localCatch.ToCreateRequest(),
             ct);
         if (response is null)
             return;
@@ -347,19 +347,6 @@ public class CatchSyncService : ICatchSyncService
         existing.PhotoUrlPendingDeletion = null;
     }
 
-    private static CreateCatchRequest MapToCreateRequest(CatchLocalEntity c, string? photoUrl) => new(
-        c.Species,
-        c.Length,
-        c.Weight,
-        photoUrl,
-        c.Note,
-        c.CaughtAt,
-        c.Depth,
-        c.Latitude,
-        c.Longitude,
-        MapToBaitDto(c),
-        c.ClientCreateId, c.SpeciesId, c.OriginalSpecies);
-
     private static UpdateCatchRequest MapToUpdateRequest(CatchLocalEntity c, string? photoUrl) => new(
         c.Species,
         c.Length,
@@ -370,7 +357,7 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies);
+        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies);
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
@@ -530,32 +517,5 @@ public class CatchSyncService : ICatchSyncService
             return null;
 
         return tripServerId;
-    }
-
-    private static BaitDto? MapToBaitDto(CatchLocalEntity c)
-    {
-        if (string.IsNullOrWhiteSpace(c.BaitName)
-            && string.IsNullOrWhiteSpace(c.BaitType)
-            && string.IsNullOrWhiteSpace(c.BaitColor)
-            && c.BaitWeightGrams is null
-            && c.BaitLengthMm is null)
-        {
-            return null;
-        }
-
-        BaitType? baitType = null;
-
-        if (!string.IsNullOrWhiteSpace(c.BaitType)
-            && Enum.TryParse<BaitType>(c.BaitType, ignoreCase: true, out var parsed))
-        {
-            baitType = parsed;
-        }
-
-        return new BaitDto(
-            c.BaitName ?? string.Empty,
-            baitType,
-            c.BaitColor,
-            c.BaitWeightGrams,
-            c.BaitLengthMm);
     }
 }

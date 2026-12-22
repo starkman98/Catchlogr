@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using Catchlogr.Mobile.Core.Services.Photos;
@@ -17,7 +18,7 @@ public sealed class CatchEditorRecoveryTests
     private readonly IAppNavigator _nav = Substitute.For<IAppNavigator>();
 
     private AddEditCatchViewModel CreateForm() => new(_ui, _nav, _catches,
-        Substitute.For<IFishingTripLocalRepository>(), Substitute.For<IPhotoCaptureService>());
+        Substitute.For<ICatchTripRepository>(), Substitute.For<IPhotoCaptureService>());
 
     private static void Open(AddEditCatchViewModel form) =>
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = 1, ["catchLocalId"] = 7 });
