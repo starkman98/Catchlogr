@@ -366,7 +366,7 @@ public class CatchSyncService : ICatchSyncService
         local.Species = remote.Species;
         local.Length = remote.Length;
         local.Weight = remote.Weight;
-        local.PhotoUrl = remote.PhotoUrl;
+        ApplyPhotoReference(local, remote.PhotoUrl);
         local.Note = remote.Note;
         local.CaughtAt = remote.CaughtAt;
         local.Depth = remote.Depth;
@@ -380,6 +380,19 @@ public class CatchSyncService : ICatchSyncService
         local.LastModifiedUtc = remote.LastModifiedAt;
         local.IsDirty = false;
         local.IsDeleted = false;
+    }
+
+    private static void ApplyPhotoReference(CatchLocalEntity local, string? photoUrl)
+    {
+        // PUT returns the current attachment, including an upload whose reply was lost.
+        if (local.IsPhotoRemovalPending == true)
+        {
+            local.PhotoUrlPendingDeletion = photoUrl ?? local.PhotoUrlPendingDeletion;
+            local.PhotoUrl = null;
+            local.IsPhotoRemovalPending = null;
+            return;
+        }
+        local.PhotoUrl = photoUrl;
     }
 
     private async Task<bool> UploadPhotoIfNeededAsync(
@@ -437,6 +450,8 @@ public class CatchSyncService : ICatchSyncService
             return;
 
         await _photoApiClient.DeleteAsync(localCatch.PhotoUrlPendingDeletion, ct);
+        if (localCatch.PhotoUrl == localCatch.PhotoUrlPendingDeletion)
+            localCatch.PhotoUrl = null;
         localCatch.PhotoUrlPendingDeletion = null;
         localCatch.IsDirty = false;
         await _localRepository.SaveFromServerAsync(localCatch, ct);

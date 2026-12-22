@@ -18,9 +18,37 @@ internal static class LocalWrites
         edit.IsDirty = true;
         edit.LastModifiedUtc = DateTime.UtcNow;
         if (edit is CatchLocalEntity fish && current is CatchLocalEntity stored)
-            fish.FishingTripServerId = stored.FishingTripServerId ?? fish.FishingTripServerId;
+            MergeCatchState(fish, stored);
         db.Update(edit);
     }
+
+    private static void MergeCatchState(CatchLocalEntity edit, CatchLocalEntity stored)
+    {
+        edit.FishingTripServerId = stored.FishingTripServerId ?? edit.FishingTripServerId;
+        if (edit.IsPhotoRemovalPending == true || RemovedPendingFile(edit, stored))
+        {
+            edit.IsPhotoRemovalPending = true;
+            edit.PhotoUrl = null;
+            edit.PhotoUrlPendingDeletion = stored.PhotoUrl ?? stored.PhotoUrlPendingDeletion;
+            return;
+        }
+
+        if (edit.IsPhotoUploadPending && edit.LocalPhotoPath != stored.LocalPhotoPath)
+        {
+            edit.PhotoUrlPendingDeletion = stored.PhotoUrl ?? stored.PhotoUrlPendingDeletion;
+            return;
+        }
+
+        // A text-only save may have read the photo fields before upload completed.
+        edit.PhotoUrl = stored.PhotoUrl;
+        edit.LocalPhotoPath = stored.LocalPhotoPath;
+        edit.IsPhotoUploadPending = stored.IsPhotoUploadPending;
+        edit.PhotoUrlPendingDeletion = stored.PhotoUrlPendingDeletion;
+        edit.IsPhotoRemovalPending = stored.IsPhotoRemovalPending;
+    }
+
+    private static bool RemovedPendingFile(CatchLocalEntity edit, CatchLocalEntity stored)
+        => edit.LocalPhotoPath is null && stored.LocalPhotoPath is not null && edit.PhotoUrl is null;
 
     internal static void Delete<T>(SQLiteConnection db, int id) where T : class, ILocalSyncRow, new()
     {

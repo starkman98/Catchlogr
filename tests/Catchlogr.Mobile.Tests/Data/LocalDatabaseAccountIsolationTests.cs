@@ -114,6 +114,7 @@ public sealed class LocalDatabaseAccountIsolationTests
         {
             await database.ActivateAsync(user, ct);
             var connection = database.Connection;
+            await connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN IsPhotoRemovalPending");
             foreach (var table in new[] { "FishingTripLocalEntity", "CatchLocalEntity" })
             {
                 await connection.ExecuteAsync($"DROP INDEX {table}_ClientCreateId");

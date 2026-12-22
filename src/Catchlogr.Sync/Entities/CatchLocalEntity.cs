@@ -64,6 +64,9 @@ public class CatchLocalEntity : ILocalSyncRow
     /// <summary>True when <see cref="LocalPhotoPath"/> still needs to be uploaded.</summary>
     public bool IsPhotoUploadPending { get; set; }
 
+    /// <summary>Explicit removal even if a pending upload has not returned its URL yet.</summary>
+    public bool? IsPhotoRemovalPending { get; set; }
+
     /// <summary>Previous server photo URL that should be deleted after catch sync succeeds.</summary>
     public string? PhotoUrlPendingDeletion { get; set; }
 

@@ -164,8 +164,11 @@ public sealed partial class DevHostScenarioTests
     }
 
     /// <summary>A pending removal targets the attachment just committed, and logout waits for the refresh.</summary>
-    [Fact]
-    public async Task RemoveDuringPhotoUpload_LogoutReconcilesRemoval()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RemoveDuringPhotoUpload_LogoutReconcilesRemoval(bool saveAfterReply, bool loseReply)
     {
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
@@ -174,7 +177,10 @@ public sealed partial class DevHostScenarioTests
         const string email = "photo-race@example.com";
         await RegisterConfirmedAsync(factory, client, email);
         var barrier = new ResponseBarrier();
-        await using var session = CreatePausedSession(factory, barrier);
+        bool LosePhoto(HttpRequestMessage request)
+            => loseReply && request.RequestUri!.AbsolutePath.EndsWith("/photos", StringComparison.Ordinal);
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), LosePhoto, barrier))));
         var services = session.Services;
         var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
         var database = services.GetRequiredService<ILocalDatabase>();
@@ -200,9 +206,14 @@ public sealed partial class DevHostScenarioTests
             edit!.LocalPhotoPath = null;
             edit.IsPhotoUploadPending = false;
             edit.Note = "Keep this";
+            if (saveAfterReply)
+            {
+                barrier.Release();
+                await refresh;
+            }
             await catches.UpdateAsync(edit, ct);
             prepare = services.GetRequiredService<ILogoutService>().PrepareAsync(ct);
-            prepare.IsCompleted.Should().BeFalse();
+            if (!saveAfterReply) prepare.IsCompleted.Should().BeFalse();
         }
         finally { barrier.Release(); }
         await refresh;

@@ -131,14 +131,16 @@ the trip stays eligible next time.
 ## Private-photo synchronization
 
 Catch photo state includes a private local path, the current server photo URL,
-an upload-pending flag, and an optional old URL pending deletion.
+an upload-pending flag, removal intent and an optional old URL pending deletion.
+Older rows have no explicit removal flag and retain any pending URL.
 
 - New catches are created first so an upload has a catch server ID.
 - Pending files upload to `POST /api/catches/{catchId}/photos`.
 - The returned authenticated photo URL is persisted before the catch update so a
   retry can reuse it.
 - A delayed upload records the attachment URL against the same file or queues
-  the new URL for removal if the user replaced or removed that file.
+  the new URL for removal if the user replaced or removed that file. If the
+  upload reply was lost, a subsequent catch update can recover the URL to delete.
 - Authenticated photo downloads use a cache under the account directory
   partitioned by database filename. Existing stored paths remain readable.
 - For replacement, old photos are removed after the catch update succeeds.

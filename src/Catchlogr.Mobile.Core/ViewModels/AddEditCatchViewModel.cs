@@ -306,7 +306,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         // An upload may have completed while this form was open.
         if (_photoChanged)
         {
-            localCatch.PhotoUrlPendingDeletion = localCatch.PhotoUrl ?? localCatch.PhotoUrlPendingDeletion;
+            localCatch.IsPhotoRemovalPending = !IsPhotoUploadPending;
             localCatch.LocalPhotoPath = LocalPhotoPath;
             localCatch.PhotoUrl = null;
             localCatch.IsPhotoUploadPending = IsPhotoUploadPending;
