@@ -1,16 +1,28 @@
-import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PACKAGE, waitFor } from './support.mjs';
 
 export const SERVER = 'http://127.0.0.1:4723';
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
-function verifyResponse(response, value, method, path) {
+const categories = new Set([
+  'stale element reference', 'no such element', 'element not interactable',
+  'element click intercepted', 'invalid session id', 'timeout', 'unknown error',
+]);
+
+class WebDriverError extends Error {
+  constructor(error) {
+    super('Appium command failed');
+    this.category = categories.has(error) ? error : 'unclassified';
+    this.name = `WebDriverError (${this.category})`;
+  }
+}
+
+function verifyResponse(response, error, method) {
   // A previous attempt can close the same session after its response timed out.
-  const sessionClosed = response.status === 404 && value?.error === 'invalid session id';
+  const sessionClosed = response.status === 404 && error === 'invalid session id';
   if (method === 'DELETE' && sessionClosed) return;
   // WebDriver errors may echo entered credentials. Never propagate their bodies.
-  assert(response.ok && !value?.error, `Appium command failed: ${method} ${path.split('/').at(-1)}`);
+  if (!response.ok || error) throw new WebDriverError(error);
 }
 
 /** Drives only the disposable E2E package on the explicitly selected emulator. */
@@ -33,7 +45,7 @@ export class Android {
       signal: AbortSignal.timeout(method === 'DELETE' ? 10000 : 180000),
     });
     const { value } = await response.json();
-    verifyResponse(response, value, method, path);
+    verifyResponse(response, value?.error, method);
     return value;
   }
 
@@ -107,6 +119,18 @@ export class Android {
   async tapText(text) {
     const element = await this.waitVisibleText(text);
     await this.command('POST', `${this.prefix}/element/${element}/click`, {});
+  }
+
+  /** Re-locate a trip once if list refresh invalidates its handle before navigation. */
+  async openTrip(text) {
+    const element = await this.waitVisibleText(text);
+    try {
+      await this.command('POST', `${this.prefix}/element/${element}/click`, {});
+    } catch (error) {
+      if (!(error instanceof WebDriverError) || error.category !== 'stale element reference') throw error;
+      console.warn('Trip navigation: stale element reference, locating the row once more');
+      await this.tapText(text);
+    }
   }
 
   async restart() {

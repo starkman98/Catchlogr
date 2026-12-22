@@ -100,10 +100,10 @@ async function freshDownload(android, email, password) {
   await android.click('LoginButton');
   await android.waitText('Online E2E trip');
   await android.waitText('Offline E2E trip');
-  await android.tapText('Online E2E trip');
+  await android.openTrip('Online E2E trip');
   await android.waitText('Edited E2E pike');
   await android.back();
-  await android.tapText('Offline E2E trip');
+  await android.openTrip('Offline E2E trip');
   await android.waitText('Offline E2E perch');
   await android.back();
 }

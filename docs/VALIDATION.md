@@ -472,7 +472,11 @@ again. It checks the perch and `Catches (1)` in trip details and requests a
 capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
-and their catches download into fresh local storage. A SHA-256 comparison against
+and their catches download into fresh local storage. In this step only, a stale
+element response to a trip row click triggers one fresh lookup and click. Other
+failures propagate. The harness reports allowlisted WebDriver error categories
+without response bodies. Run `node --test tests/e2e/android.test.mjs` to check
+these rules with simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
 leave exactly two trips and two catches. A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,
