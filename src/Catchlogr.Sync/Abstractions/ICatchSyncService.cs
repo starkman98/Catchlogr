@@ -6,10 +6,7 @@ namespace Catchlogr.Sync.Abstractions;
 public interface ICatchSyncService
 {
     /// <summary>
-    /// Runs a full sync cycle:
-    /// 1. Uploads all dirty local trips to the server.
-    /// 2. Downloads all trips modified since the last sync cursor.
-    /// 3. Upserts downloaded trips into the local database.
+    /// Uploads dirty catches, then commits downloaded catches and their cursor together.
     /// </summary>
     Task SyncAsync(CancellationToken ct = default);
 }

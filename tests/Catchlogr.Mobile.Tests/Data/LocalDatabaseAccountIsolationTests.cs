@@ -32,8 +32,8 @@ public sealed class LocalDatabaseAccountIsolationTests
             await tripRepository.AddAsync(
                 new FishingTripLocalEntity { Name = "First user's trip" },
                 TestContext.Current.CancellationToken);
-            await metadataRepository.SetLastSyncAsync(
-                SyncEntityType.FishingTrip,
+            await metadataRepository.CommitTripsAsync(
+                [],
                 firstSyncUtc,
                 TestContext.Current.CancellationToken);
 
@@ -133,7 +133,7 @@ public sealed class LocalDatabaseAccountIsolationTests
                 VALUES (8,?,?,'Perch',0,0)
                 """, linked, linkedFish);
             var metadata = new SyncMetadataRepository(database);
-            await metadata.SetLastSyncAsync(SyncEntityType.Catch, cursor, ct);
+            await metadata.CommitCatchesAsync([], cursor, ct);
             await database.CloseAsync(ct);
             await database.ActivateAsync(user, ct);
             var trips = new FishingTripLocalRepository(database);

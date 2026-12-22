@@ -1,5 +1,4 @@
 using Catchlogr.Contracts.FishingTripDTOs;
-using Catchlogr.Sync;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Services;
@@ -171,7 +170,7 @@ public class FishingTripSyncServiceTests
     }
 
     [Fact]
-    public async Task SyncAsync_RemoteTripNotInLocal_CallsSaveFromServer()
+    public async Task SyncAsync_RemoteTripNotInLocal_CommitsMappedTrip()
     {
         var serverTrip = BuildServerTrip();
         _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
@@ -182,11 +181,9 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.Received(1)
-            .SaveFromServerAsync(
-                Arg.Is<FishingTripLocalEntity>(trip =>
-                    HasWeatherFrom(trip, serverTrip)),
-                Arg.Any<CancellationToken>());
+        await _syncRepo.Received(1).CommitTripsAsync(
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 && HasWeatherFrom(rows[0], serverTrip)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -206,8 +203,9 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.DidNotReceive()
-            .SaveFromServerAsync(Arg.Any<FishingTripLocalEntity>(), Arg.Any<CancellationToken>());
+        await _syncRepo.Received(1).CommitTripsAsync(
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 0),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -228,11 +226,9 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.Received(1)
-            .SaveFromServerAsync(
-                Arg.Is<FishingTripLocalEntity>(trip =>
-                    HasWeatherFrom(trip, serverTrip)),
-                Arg.Any<CancellationToken>());
+        await _syncRepo.Received(1).CommitTripsAsync(
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 && HasWeatherFrom(rows[0], serverTrip)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -255,8 +251,8 @@ public class FishingTripSyncServiceTests
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await _syncRepo.Received(1)
-            .SetLastSyncAsync(
-                SyncEntityType.FishingTrip,
+            .CommitTripsAsync(
+                Arg.Any<IReadOnlyList<FishingTripLocalEntity>>(),
                 newerTimestamp,
                 Arg.Any<CancellationToken>());
     }
@@ -267,7 +263,8 @@ public class FishingTripSyncServiceTests
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await _syncRepo.DidNotReceive()
-            .SetLastSyncAsync(Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            .CommitTripsAsync(
+                Arg.Any<IReadOnlyList<FishingTripLocalEntity>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+import { recoverDownload } from './download-recovery.mjs';
 import { startProxy, stopProxy } from './replay.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -83,6 +84,8 @@ try {
     await syncFlow(android, tokens, email, password);
     step = 'account resource isolation';
     await ownershipFlow(browser, tokens);
+    step = 'interrupted outing download';
+    await recoverDownload(android, tokens);
   }
   if (process.env.E2E_CAPTURE_SUCCESS === '1') {
     await android?.capture(process.env.E2E_ARTIFACTS, false).catch(() => {});

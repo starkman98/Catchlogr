@@ -17,7 +17,7 @@ repositories and authenticated typed API clients through dependency injection.
 
 The diagram shows phase order for a normal full sync. Each entity service
 uploads before downloading; the trip service also handles weather retries.
-It does not imply an atomic transaction or that every pending row succeeds.
+Each download commits separately. Uploads and weather retries can succeed independently.
 
 ```mermaid
 flowchart TD
@@ -26,10 +26,10 @@ flowchart TD
     Trigger --> Gate["Wait for the active account and backend sync lock"]
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload dirty trips: create, update or delete"]
-    TripUpload --> TripDownload["Match trips by server ID or create key, then store cursor"]
+    TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> CatchUpload["Upload dirty catches and pending photo changes"]
-    CatchUpload --> CatchDownload["Match catches by server ID or create key, reconcile photos, then store cursor"]
+    CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
 ```
@@ -49,7 +49,10 @@ Every synchronized row includes:
 | `IsDeleted` | Local soft deletion still needs propagation |
 
 `SyncMetadataEntity` stores an independent cursor for `FishingTrip` and `Catch`.
-The first download starts at `2000-01-01T00:00:00Z`.
+The first download starts at `2000-01-01T00:00:00Z`. Versioned keys
+(`FishingTrip:v2` and `Catch:v2`) leave older metadata in place. Each account
+and backend starts each stream afresh on upgrade because older cursors could
+have passed unapplied rows. The existing tables and pending edits are retained.
 
 ## Reconciliation algorithm
 
@@ -99,17 +102,26 @@ Deploy the API and migration before relying on replay in the client.
 
 ### Download
 
-- The client calls the entity collection endpoint with `modifiedSince=<cursor>`.
-- A missing local row is inserted clean.
-- Pending local edits, deletions and photo work survive downloads, even with a slow device clock.
-- Otherwise the server response replaces the local synchronized fields.
-- When results exist, the cursor advances to the maximum server
-  `LastModified` value in that response. It does not advance to the device clock.
-- A failed download leaves the cursor unchanged.
+The API returns unpaged rows strictly newer than `modifiedSince`. After the
+initial request the client asks from one microsecond before the stored UTC
+maximum, replaying the boundary at PostgreSQL precision. A later arrival with
+the same timestamp is included. This cannot detect a change that becomes
+visible with a timestamp older than the replay window.
 
-Downloaded rows and the cursor are saved separately, without a shared SQLite
-transaction. Cancellation can interrupt row application before the cursor write;
-atomic reconciliation is not currently guaranteed.
+The client matches server IDs or pending create keys, prepares clean inserts
+and updates, and downloads optional photo bytes before opening a transaction.
+Dirty local edits, deletions and pending photo changes take precedence. SQLite
+rechecks revisions and catch parent links during application. Each nonempty
+response commits its guarded writes and maximum server timestamp in one
+transaction. A cancellation observed before commit or a database error rolls
+back that stream. A restart after commit can safely replay the boundary.
+Photo cache files are outside SQLite and can outlive a rolled-back batch.
+
+A missing, deleted or conflicting parent defers the catch batch without
+advancing its cursor. For a missing trip the client also clears the current
+trip cursor so the next refresh can recover even an older parent. A pending
+deletion stays deleted. A persistent conflict or permanently unavailable
+parent can keep the catch stream pending until resolved.
 
 Local revisions order writes on one device. They do not compare edits from
 multiple devices or provide server-side concurrency control.
@@ -203,9 +215,4 @@ sent can still commit under the original identity.
   already cached the row.
 - Upload loops continue past per-record network failures, so a single sync can
   partially succeed.
-- Row application and cursor advancement are not atomic. Download loops can
-  break on cancellation and still attempt to store the response's maximum
-  timestamp; a catch with a missing local parent is skipped without excluding
-  its timestamp from cursor calculation. Cursor advancement does not prove every
-  response row was applied.
 - There is no general-purpose scheduled background sync service.

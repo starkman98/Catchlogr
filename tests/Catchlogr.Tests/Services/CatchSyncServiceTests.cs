@@ -1,5 +1,4 @@
 using Catchlogr.Contracts.CatchDTOs;
-using Catchlogr.Sync;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Services;
@@ -324,15 +323,15 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.Received(1).SaveFromServerAsync(
-            Arg.Is<CatchLocalEntity>(saved =>
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 1 && rows.All(saved =>
                 saved.ServerId == serverCatch.Id.ToString()
                 && saved.FishingTripLocalId == localTrip.Id
                 && saved.FishingTripServerId == tripServerId.ToString()
                 && saved.Species == serverCatch.Species
                 && saved.BaitName == serverCatch.Bait!.Name
-                && !saved.IsDirty),
-            Arg.Any<CancellationToken>());
+                && !saved.IsDirty)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -349,9 +348,9 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.DidNotReceive().SaveFromServerAsync(
-            Arg.Any<CatchLocalEntity>(),
-            Arg.Any<CancellationToken>());
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -374,9 +373,9 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.DidNotReceive().SaveFromServerAsync(
-            Arg.Any<CatchLocalEntity>(),
-            Arg.Any<CancellationToken>());
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 0),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -403,13 +402,13 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.Received(1).SaveFromServerAsync(
-            Arg.Is<CatchLocalEntity>(saved =>
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 1 && rows.All(saved =>
                 saved.Id == localCatch.Id
                 && saved.Species == "New server species"
                 && saved.LastModifiedUtc == serverCatch.LastModifiedAt
-                && !saved.IsDirty),
-            Arg.Any<CancellationToken>());
+                && !saved.IsDirty)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -433,8 +432,8 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncMetadata.Received(1).SetLastSyncAsync(
-            SyncEntityType.Catch,
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             latest,
             Arg.Any<CancellationToken>());
     }
@@ -447,8 +446,8 @@ public class CatchSyncServiceTests
     {
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncMetadata.DidNotReceive().SetLastSyncAsync(
-            Arg.Any<string>(),
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
@@ -465,8 +464,8 @@ public class CatchSyncServiceTests
         var action = () => _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await action.Should().NotThrowAsync();
-        await _syncMetadata.DidNotReceive().SetLastSyncAsync(
-            Arg.Any<string>(),
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }

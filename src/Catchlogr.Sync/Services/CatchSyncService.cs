@@ -110,7 +110,8 @@ public class CatchSyncService : ICatchSyncService
 
         if (LocalIntent.KeepOnCreate(localCatch, response.ClientCreateId, response.LastModifiedAt))
         {
-            await LinkCreateAsync(localCatch, response, ct);
+            LinkCreate(localCatch, response);
+            await _localRepository.SaveFromServerAsync(localCatch, ct);
             return;
         }
 
@@ -182,7 +183,7 @@ public class CatchSyncService : ICatchSyncService
     private async Task DownloadRemoteChangesAsync(CancellationToken ct)
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.Catch, ct);
-        var syncFrom = lastSync ?? new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var syncFrom = DownloadWindow.Since(lastSync);
         _logger.LogInformation("[Sync] Download: fetching catches modified since {SyncFrom}.", syncFrom);
 
         List<CatchResponse> remoteCatches;
@@ -207,52 +208,67 @@ public class CatchSyncService : ICatchSyncService
             return;
         }
 
-        foreach (var remoteCatch in remoteCatches)
-        {
-            if (ct.IsCancellationRequested)
-                break;
+        if (remoteCatches.Count == 0)
+            return;
 
-            await UpsertRemoteCatchAsync(remoteCatch, ct);
-        }
-
-        if (remoteCatches.Count > 0)
-            await _syncMetadata.SetLastSyncAsync(SyncEntityType.Catch, remoteCatches.Max(c => c.LastModifiedAt), ct);
+        await CommitDownloadAsync(remoteCatches, ct);
     }
 
-    private async Task UpsertRemoteCatchAsync(CatchResponse remoteCatch, CancellationToken ct)
+    private async Task CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
     {
-        var localTrip = await _tripRepository.GetByServerIdAsync(remoteCatch.FishingTripId, ct);
-
-        if (localTrip is null || localTrip.IsDeleted)
+        var writes = new List<CatchLocalEntity>();
+        foreach (var remoteCatch in remoteCatches)
         {
-            _logger.LogWarning(
-                "[Sync] Skipping remote catch ServerId={ServerId}; parent trip ServerId={FishingTripServerId} is not in the local database.",
-                remoteCatch.Id,
-                remoteCatch.FishingTripId);
-            return;
+            ct.ThrowIfCancellationRequested();
+            var trip = await FindLiveParentAsync(remoteCatch.FishingTripId, ct);
+            if (trip is null)
+                return;
+
+            var existing = await FindCatchAsync(remoteCatch, ct);
+            if (existing is not null && existing.FishingTripLocalId != trip.Id)
+            {
+                _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
+                return;
+            }
+            if (await PrepareCatchAsync(existing, remoteCatch, trip, ct) is { } row)
+                writes.Add(row);
         }
 
-        var existing = await FindCatchAsync(remoteCatch, ct);
+        await _syncMetadata.CommitCatchesAsync(writes, remoteCatches.Max(c => c.LastModifiedAt), ct);
+    }
 
+    private async Task<FishingTripLocalEntity?> FindLiveParentAsync(Guid id, CancellationToken ct)
+    {
+        var trip = await _tripRepository.GetByServerIdAsync(id, ct);
+        if (trip is { IsDeleted: false })
+            return trip;
+
+        _logger.LogWarning("[Sync] Deferring catch download until its parent is available.");
+        if (trip is null)
+            await _syncMetadata.ReplayTripsAsync(ct);
+        return null;
+    }
+
+    private async Task<CatchLocalEntity?> PrepareCatchAsync(CatchLocalEntity? existing,
+        CatchResponse remoteCatch, FishingTripLocalEntity localTrip, CancellationToken ct)
+    {
         if (existing is null)
         {
             var added = MapToLocalEntity(remoteCatch, localTrip);
             added.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(remoteCatch.PhotoUrl, ct);
-            await _localRepository.SaveFromServerAsync(added, ct);
-            return;
+            return added;
         }
-
-        if (existing.FishingTripLocalId != localTrip.Id)
-            return;
 
         if (KeepLocalChanges(existing, remoteCatch))
         {
-            if (existing.ServerId is null)
-                await LinkCreateAsync(existing, remoteCatch, ct);
-            return;
+            if (existing.ServerId is not null)
+                return null;
+            LinkCreate(existing, remoteCatch);
+            return existing;
         }
 
         await ApplyDownloadAsync(existing, remoteCatch, localTrip, ct);
+        return existing;
     }
 
     private async Task<CatchLocalEntity?> FindCatchAsync(CatchResponse remote, CancellationToken ct)
@@ -270,11 +286,10 @@ public class CatchSyncService : ICatchSyncService
         return LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
     }
 
-    private Task LinkCreateAsync(CatchLocalEntity local, CatchResponse remote, CancellationToken ct)
+    private static void LinkCreate(CatchLocalEntity local, CatchResponse remote)
     {
         local.ServerId = remote.Id.ToString();
         local.FishingTripServerId = remote.FishingTripId.ToString();
-        return _localRepository.SaveFromServerAsync(local, ct);
     }
 
     private async Task ApplyDownloadAsync(CatchLocalEntity existing, CatchResponse remoteCatch,
@@ -295,7 +310,6 @@ public class CatchSyncService : ICatchSyncService
         }
         existing.IsPhotoUploadPending = false;
         existing.PhotoUrlPendingDeletion = null;
-        await _localRepository.SaveFromServerAsync(existing, ct);
     }
 
     private static CreateCatchRequest MapToCreateRequest(CatchLocalEntity c, string? photoUrl) => new(

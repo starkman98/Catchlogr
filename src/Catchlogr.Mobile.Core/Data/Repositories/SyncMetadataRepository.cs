@@ -1,3 +1,4 @@
+using Catchlogr.Sync;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using SQLite;
@@ -31,24 +32,60 @@ public class SyncMetadataRepository : ISyncMetadataRepository
     }
 
     /// <inheritdoc/>
-    public async Task SetLastSyncAsync(string entityType, DateTime syncTime, CancellationToken ct = default)
-    {
-        var existing = await _localDatabase.Connection.Table<SyncMetadataEntity>()
-            .Where(x => x.EntityType == entityType)
-            .FirstOrDefaultAsync();
+    public Task CommitTripsAsync(IReadOnlyList<FishingTripLocalEntity> rows, DateTime cursor, CancellationToken ct)
+        => CommitAsync(SyncEntityType.FishingTrip, rows, cursor, ct);
 
-        if (existing is null)
+    /// <inheritdoc/>
+    public Task CommitCatchesAsync(IReadOnlyList<CatchLocalEntity> rows, DateTime cursor, CancellationToken ct)
+        => CommitAsync(SyncEntityType.Catch, rows, cursor, ct);
+
+    /// <inheritdoc/>
+    public Task ReplayTripsAsync(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return _localDatabase.Connection.ExecuteAsync(
+            "DELETE FROM SyncMetadataEntity WHERE EntityType = ?", SyncEntityType.FishingTrip);
+    }
+
+    private Task CommitAsync<T>(string stream, IReadOnlyList<T> rows, DateTime cursor, CancellationToken ct)
+        where T : class, ILocalSyncRow, new()
+        => _localDatabase.Connection.RunInTransactionAsync(db =>
         {
-            await _localDatabase.Connection.InsertAsync(new SyncMetadataEntity
+            foreach (var row in rows)
             {
-                EntityType = entityType,
-                LastSyncUtc = syncTime
-            });
-        }
-        else
-        {
-            existing.LastSyncUtc = syncTime;
-            await _localDatabase.Connection.UpdateAsync(existing);
-        }
+                ct.ThrowIfCancellationRequested();
+                if (row is CatchLocalEntity fish)
+                    RequireParent(db, fish);
+                ApplyDownload(db, row);
+            }
+
+            var metadata = db.FindWithQuery<SyncMetadataEntity>(
+                "SELECT * FROM SyncMetadataEntity WHERE EntityType = ?", stream);
+            if (metadata is null)
+                db.Insert(new SyncMetadataEntity { EntityType = stream, LastSyncUtc = cursor });
+            else
+            {
+                metadata.LastSyncUtc = cursor;
+                db.Update(metadata);
+            }
+            ct.ThrowIfCancellationRequested();
+        });
+
+    private static void RequireParent(SQLiteConnection db, CatchLocalEntity fish)
+    {
+        var parent = db.Find<FishingTripLocalEntity>(fish.FishingTripLocalId);
+        if (parent is not { IsDeleted: false } || parent.ServerId != fish.FishingTripServerId)
+            throw new InvalidOperationException("Catch parent changed during download.");
+    }
+
+    private static void ApplyDownload<T>(SQLiteConnection db, T row) where T : class, ILocalSyncRow, new()
+    {
+        if (LocalWrites.Apply(db, row))
+            return;
+
+        // A racing local edit or deletion wins, including a newly linked create.
+        var current = db.Find<T>(row.Id);
+        if (current is not { IsDirty: true } || current.ServerId != row.ServerId)
+            throw new InvalidOperationException("Downloaded row could not be reconciled.");
     }
 }

@@ -17,8 +17,8 @@ read Mobile or API rules when those implementations are involved.
   whose parent has no server ID must remain recoverable until its parent syncs.
 - Compare the rows actually applied with the cursor being stored, including
   skipped rows, missing parents, equal timestamps, and interrupted downloads.
-  Current application of rows and cursor advancement is not atomic; remote hard
-  deletes have no tombstones. Treat those as current limits, not guarantees.
+  Verify that each stream commits guarded writes and its cursor together.
+  Remote hard deletes still have no tombstones.
 - For photo changes, trace upload, attachment, download, replacement, deletion,
   and retries separately. Check whether a failure could lose pending work or
   repeat a remote operation without preserving its successful result.

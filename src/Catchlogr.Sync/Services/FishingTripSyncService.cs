@@ -94,16 +94,16 @@ public class FishingTripSyncService : IFishingTripSyncService
         if (response is null)
             return;
 
-        await AcceptCreateAsync(trip, response, ct);
+        MergeCreate(trip, response);
+        await _localRepository.SaveFromServerAsync(trip, ct);
     }
 
-    private Task AcceptCreateAsync(FishingTripLocalEntity trip, FishingTripResponse response, CancellationToken ct)
+    private static void MergeCreate(FishingTripLocalEntity trip, FishingTripResponse response)
     {
         if (LocalIntent.KeepOnCreate(trip, response.ClientCreateId, response.LastModified))
             trip.ServerId = response.Id.ToString();
         else
             ApplyRemoteToLocal(trip, response);
-        return _localRepository.SaveFromServerAsync(trip, ct);
     }
 
     private async Task UpdateTripOnServerAsync(FishingTripLocalEntity trip, CancellationToken ct)
@@ -142,8 +142,7 @@ public class FishingTripSyncService : IFishingTripSyncService
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.FishingTrip, ct);
 
-        // Use a safe minimum date rather than DateTime.MinValue — some serialisers/APIs reject year 0001
-        var syncFrom = lastSync ?? new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var syncFrom = DownloadWindow.Since(lastSync);
         _logger.LogInformation("[Sync] Download: fetching trips modified since {SyncFrom}", syncFrom);
 
         List<FishingTripResponse> remoteTrips;
@@ -168,43 +167,40 @@ public class FishingTripSyncService : IFishingTripSyncService
             return;
         }
 
+        if (remoteTrips.Count == 0)
+            return;
+
+        var writes = new List<FishingTripLocalEntity>();
         foreach (var remoteTrip in remoteTrips)
         {
-            if (ct.IsCancellationRequested)
-                break;
-
-            await UpsertRemoteTripAsync(remoteTrip, ct);
+            ct.ThrowIfCancellationRequested();
+            if (await PrepareTripAsync(remoteTrip, ct) is { } row)
+                writes.Add(row);
         }
-
-        // Advance the sync cursor so the next sync only downloads new changes
-        if (remoteTrips.Count > 0)
-            await _syncMetadata.SetLastSyncAsync(SyncEntityType.FishingTrip, remoteTrips.Max(t => t.LastModified), ct);
+        await _syncMetadata.CommitTripsAsync(writes, remoteTrips.Max(t => t.LastModified), ct);
     }
 
-    private async Task UpsertRemoteTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
+    private async Task<FishingTripLocalEntity?> PrepareTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
     {
         var existing = await _localRepository.GetByServerIdAsync(remoteTrip.Id, ct);
-
-        if (existing is null && remoteTrip.ClientCreateId is Guid key)
-        {
-            var pending = await _localRepository.GetByCreateIdAsync(key, ct);
-            if (pending is not null)
-            {
-                await AcceptCreateAsync(pending, remoteTrip, ct);
-                return;
-            }
-        }
-
         if (existing is null)
         {
-            // Not in local DB at all — insert as a clean record
-            await _localRepository.SaveFromServerAsync(MapToLocalEntity(remoteTrip), ct);
+            if (remoteTrip.ClientCreateId is not Guid key)
+                return MapToLocalEntity(remoteTrip);
+
+            var pending = await _localRepository.GetByCreateIdAsync(key, ct);
+            if (pending is null)
+                return MapToLocalEntity(remoteTrip);
+
+            MergeCreate(pending, remoteTrip);
+            return pending;
         }
-        else if (!LocalIntent.KeepOnDownload(existing, remoteTrip.LastModified))
-        {
-            ApplyRemoteToLocal(existing, remoteTrip);
-            await _localRepository.SaveFromServerAsync(existing, ct);
-        }
+
+        if (LocalIntent.KeepOnDownload(existing, remoteTrip.LastModified))
+            return null;
+
+        ApplyRemoteToLocal(existing, remoteTrip);
+        return existing;
     }
 
     // -------------------------------------------------------------------------

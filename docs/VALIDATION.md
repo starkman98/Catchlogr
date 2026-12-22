@@ -481,6 +481,14 @@ authenticated POSTs per key and checks one trip with two deliberately identical
 fish under distinct keys. These checks exercise real PostgreSQL migrations, HTTP,
 Identity, account-scoped SQLite, and the production sync orchestrator.
 
+Finally the journey seeds **Reed Bay recovery** through the authenticated API
+on the first account. Pull to refresh on Trips. The proxy holds the catch
+response after the trip download. Restart the app, allow the startup refresh
+to retry, then open the outing. Expect **Catches (2)** with **Bay perch** and
+**Bay pike** once each. The journey requests a capture in `download-recovery/`.
+This exercises interruption between streams. Portable SQLite tests inject
+failures and cancellation inside each transaction.
+
 The test uses stable AutomationIds and Android toolbar navigation. The camera
 selectors target the existing API 36 emulator's `com.android.camera2` app; other
 camera applications need corresponding selectors. It does not establish physical
