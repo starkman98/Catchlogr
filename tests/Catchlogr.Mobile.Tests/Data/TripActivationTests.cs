@@ -490,6 +490,37 @@ public sealed class TripActivationTests : IAsyncDisposable
         (await _trips.GetByIdAsync(1, _ct))!.IsActive.Should().BeFalse();
     }
 
+    /// <summary>Leaving after confirmation still retires the deleted catch's file without refreshing hidden details.</summary>
+    [Fact]
+    public async Task Delete_DepartureDuringWriteRemovesPhotoWithoutReload()
+    {
+        await SeedAsync("Private", true);
+        var directory = Directory.CreateDirectory(Path.Combine(_db.ActiveAccountDirectory, "photos"));
+        var path = Path.Combine(directory.FullName, "catch.jpg");
+        await File.WriteAllBytesAsync(path, [1, 2, 3], _ct);
+        await AddFishAsync(path);
+        var catches = Substitute.For<ICatchLocalRepository>();
+        catches.GetByTripIdAsync(1, Arg.Any<CancellationToken>()).Returns(_ => _fish.GetByTripIdAsync(1, _ct));
+        catches.DeleteAsync(1, Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            await PauseAsync();
+            await _fish.DeleteAsync(1, _ct);
+        });
+        var details = new FishingTripDetailsViewModel(_ui, _nav, _delayed, catches, Substitute.For<ISyncOrchestrator>(),
+            new PhotoCaptureService(Substitute.For<IPhotoPicker>(), _db), new(_session)) { TripLocalIdQuery = "1" };
+        await details.OnPageAppearingAsync(_ct);
+        _ui.DisplayAlertAsync("Delete catch", Arg.Any<string>(), "Delete", "Cancel").Returns(true);
+        var pending = details.DeleteCatchCommand.ExecuteAsync(details.Catches.Single());
+        await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        details.OnPageDisappearing();
+        _release.SetResult();
+        await pending;
+
+        (await _fish.GetByIdAsync(1, _ct)).Should().BeNull();
+        File.Exists(path).Should().BeFalse();
+        await _delayed.Received(1).GetByIdAsync(1, Arg.Any<CancellationToken>());
+    }
+
     /// <summary>Leaving details revokes the outstanding confirmation even if the login remains active.</summary>
     [Fact]
     public async Task Delete_DepartureDuringConfirmationPreservesPhotoAndRow()

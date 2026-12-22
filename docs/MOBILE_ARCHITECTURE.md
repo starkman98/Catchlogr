@@ -209,7 +209,9 @@ fish reaches SQLite. Refresh completion leaves an open editor, History or
 another outing alone. **History** or Back from details returns to the list.
 Ending the active outing returns to idle if details are still open. Leaving
 details invalidates pending catch confirmations and prevents a late reload
-from navigating back over an editor.
+from navigating back over an editor. If a confirmed deletion commits after
+leaving details, the app still removes the local photo while the original
+account activation remains open.
 
 Trip details and editors keep the activation that opened the page. Signing
 out invalidates pending end choices, saves and catch deletion confirmations,

@@ -450,6 +450,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
 
     private async Task ConfirmDeleteAsync(CatchLocalEntity localCatch)
     {
+        var account = _account;
         var visit = _visit;
         bool CanDelete() => IsCurrentVisit(visit) && IsDisplayed(localCatch);
         if (!CanDelete()) return;
@@ -463,7 +464,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             return;
 
         await _catchRepo.DeleteAsync(localCatch.Id);
-        if (!IsCurrentVisit(visit)) return;
+        if (!account.IsCurrent) return;
         await _photoCaptureService.DeleteAsync(localCatch.LocalPhotoPath);
         if (IsCurrentVisit(visit)) await LoadAsync();
     }
