@@ -25,7 +25,7 @@ internal static class LocalWrites
     private static void MergeCatchState(CatchLocalEntity edit, CatchLocalEntity stored)
     {
         edit.FishingTripServerId = stored.FishingTripServerId ?? edit.FishingTripServerId;
-        if (edit.IsPhotoRemovalPending == true || RemovedPendingFile(edit, stored))
+        if (edit.IsPhotoRemovalPending == true)
         {
             edit.IsPhotoRemovalPending = true;
             edit.PhotoUrl = null;
@@ -46,9 +46,6 @@ internal static class LocalWrites
         edit.PhotoUrlPendingDeletion = stored.PhotoUrlPendingDeletion;
         edit.IsPhotoRemovalPending = stored.IsPhotoRemovalPending;
     }
-
-    private static bool RemovedPendingFile(CatchLocalEntity edit, CatchLocalEntity stored)
-        => edit.LocalPhotoPath is null && stored.LocalPhotoPath is not null && edit.PhotoUrl is null;
 
     internal static void Delete<T>(SQLiteConnection db, int id) where T : class, ILocalSyncRow, new()
     {

@@ -8,16 +8,16 @@ internal sealed class ResponseBarrier
     private string? _target;
 
     internal void Arm(string target) => _target = target;
-    internal Task Paused => _paused.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    internal Task WaitForPauseAsync(CancellationToken ct) => _paused.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
     internal void Release() => _release.TrySetResult();
 
-    internal async Task PauseAsync(HttpRequestMessage request)
+    internal async Task PauseAsync(HttpRequestMessage request, CancellationToken ct)
     {
         if (_target is null || !$"{request.Method} {request.RequestUri!.AbsolutePath}".EndsWith(_target, StringComparison.Ordinal))
             return;
 
         _target = null;
         _paused.TrySetResult();
-        await _release.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await _release.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
     }
 }

@@ -1,20 +1,16 @@
-using System.Net;
-using System.Net.Http.Json;
-using Catchlogr.Contracts.AuthenticationDTOs;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services.Authentication;
 using Catchlogr.Mobile.DevHost;
 using Catchlogr.Sync.Abstractions;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using static Catchlogr.Api.IntegrationTests.DevHostTestSetup;
 
 namespace Catchlogr.Api.IntegrationTests;
 
 /// <summary>Exercises the composed DevHost against the real authenticated API with temporary SQLite.</summary>
-public sealed partial class DevHostScenarioTests
+public sealed class DevHostScenarioTests
 {
-    private const string Password = "reeds beside quiet water";
-
     /// <summary>Separate runs create owned trips, clear secrets, remove local files, and keep remote trips isolated.</summary>
     [Fact]
     public async Task Run_ConfirmedAccounts_SyncsTripsAndCleansEachLocalSession()
@@ -248,22 +244,4 @@ public sealed partial class DevHostScenarioTests
         local.Select(c => c.Id).Should().BeEquivalentTo(pending.Select(c => c.Id));
         local.Select(c => c.ServerId).Should().BeEquivalentTo(remote.Select(c => c.Id.ToString()));
     }
-
-    private static DevHostSession CreateSession(CatchlogrApiFactory factory, DevHostOptions options, bool rejectUpload = false)
-        => DevHostSession.Create(options, services => services.ConfigureHttpClientDefaults(builder =>
-            builder.ConfigurePrimaryHttpMessageHandler(() => rejectUpload
-                ? new RejectTripUploadHandler(factory.Server.CreateHandler())
-                : factory.Server.CreateHandler())));
-
-    private static async Task RegisterConfirmedAsync(CatchlogrApiFactory factory, HttpClient client, string email)
-    {
-        using var registration = await client.PostAsJsonAsync("/api/auth/register",
-            new RegisterRequest(email, Password), TestContext.Current.CancellationToken);
-        registration.EnsureSuccessStatusCode();
-        var link = factory.EmailSender.ConfirmationLinks.Last();
-        using var confirmation = await client.GetAsync(new Uri(WebUtility.HtmlDecode(link)).PathAndQuery,
-            TestContext.Current.CancellationToken);
-        confirmation.EnsureSuccessStatusCode();
-    }
-
 }

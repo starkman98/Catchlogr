@@ -4,10 +4,12 @@ using Catchlogr.Mobile.DevHost;
 using Catchlogr.Sync.Abstractions;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using static Catchlogr.Api.IntegrationTests.DevHostTestSetup;
 
 namespace Catchlogr.Api.IntegrationTests;
 
-public sealed partial class DevHostScenarioTests
+/// <summary>Exercises delayed authenticated responses across local writes and account changes.</summary>
+public sealed class SyncRaceTests
 {
     /// <summary>Changes committed during a request survive its reply, download and restart.</summary>
     [Theory]
@@ -46,7 +48,7 @@ public sealed partial class DevHostScenarioTests
 
         barrier.Arm(await row.TargetAsync(method));
         var running = sync.SyncAsync(ct);
-        await barrier.Paused;
+        await barrier.WaitForPauseAsync(ct);
         try { await row.ChangeAsync(delete); }
         finally { barrier.Release(); }
         await running;
@@ -144,7 +146,7 @@ public sealed partial class DevHostScenarioTests
         }
         else barrier.Arm("GET /api/fishing-trips");
         var refresh = services.GetRequiredService<ISyncOrchestrator>().SyncAsync(ct);
-        await barrier.Paused;
+        await barrier.WaitForPauseAsync(ct);
         var logout = services.GetRequiredService<ILogoutService>();
         var prepare = logout.PrepareAsync(ct);
         try
@@ -198,13 +200,14 @@ public sealed partial class DevHostScenarioTests
         }, ct);
         barrier.Arm("/photos");
         var refresh = services.GetRequiredService<ISyncOrchestrator>().SyncAsync(ct);
-        await barrier.Paused;
+        await barrier.WaitForPauseAsync(ct);
         Task<LogoutPreparationResult> prepare;
         try
         {
             var edit = await catches.GetByIdAsync(fish, ct);
             edit!.LocalPhotoPath = null;
             edit.IsPhotoUploadPending = false;
+            edit.IsPhotoRemovalPending = true;
             edit.Note = "Keep this";
             if (saveAfterReply)
             {
@@ -223,5 +226,57 @@ public sealed partial class DevHostScenarioTests
         remote.Note.Should().Be("Keep this");
         (await catches.GetByIdAsync(fish, ct))!.LocalPhotoPath.Should().BeNull();
         (await catches.GetDirtyAsync(ct)).Should().BeEmpty();
+    }
+
+    /// <summary>A note-only save based on a snapshot without an attachment must keep a later download.</summary>
+    [Fact]
+    public async Task StaleNoteSave_AfterPhotoDownload_PreservesAttachmentAcrossRestart()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        const string email = "note-photo@example.com";
+        await RegisterConfirmedAsync(factory, client, email);
+        await using var session = CreateSession(factory, new());
+        var services = session.Services;
+        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
+        var database = services.GetRequiredService<ILocalDatabase>();
+        await database.ActivateAsync(user.Id, ct);
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var photos = services.GetRequiredService<IPhotoApiClient>();
+        await new SyncRaceRow(services, false, ct).AddAsync();
+        await sync.SyncAsync(ct);
+        var edit = (await catches.GetAllAsync(ct)).Should().ContainSingle().Subject;
+        edit.PhotoUrl.Should().BeNull();
+        edit.LocalPhotoPath.Should().BeNull();
+
+        byte[] bytes = [0xff, 0xd8, 0xff, 0xd9];
+        var path = Path.Combine(database.ActiveAccountDirectory, "incoming.jpg");
+        await File.WriteAllBytesAsync(path, bytes, ct);
+        var url = await photos.UploadAsync(Guid.Parse(edit.ServerId!), path, ct);
+        await sync.SyncAsync(ct);
+        var pulled = (await catches.GetByIdAsync(edit.Id, ct))!;
+        var cached = pulled.LocalPhotoPath;
+        pulled.PhotoUrl.Should().NotBeNullOrEmpty();
+        (await File.ReadAllBytesAsync(cached!, ct)).Should().Equal(bytes);
+
+        edit.Note = "Keep the new attachment";
+        await catches.UpdateAsync(edit, ct);
+        await database.CloseAsync(ct);
+        await database.ActivateAsync(user.Id, ct);
+        await sync.SyncAsync(ct);
+        await sync.SyncAsync(ct);
+        var remote = (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        remote.Note.Should().Be(edit.Note);
+        remote.PhotoUrl.Should().Be(pulled.PhotoUrl);
+        var local = (await catches.GetByIdAsync(edit.Id, ct))!;
+        local.LocalPhotoPath.Should().Be(cached);
+        local.PhotoUrl.Should().Be(pulled.PhotoUrl);
+        local.IsDirty.Should().BeFalse();
+        (await File.ReadAllBytesAsync(cached!, ct)).Should().Equal(bytes);
+        var downloaded = await photos.DownloadAsync(url, ct);
+        (await File.ReadAllBytesAsync(downloaded, ct)).Should().Equal(bytes);
     }
 }

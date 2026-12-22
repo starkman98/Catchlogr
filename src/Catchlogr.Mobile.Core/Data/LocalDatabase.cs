@@ -23,7 +23,8 @@ public sealed class LocalDatabase : ILocalDatabase
     public Guid? ActiveUserId => _session.Active?.UserId;
 
     /// <inheritdoc/>
-    public string PhotoCachePartition => Path.GetFileName(_settings.FileName);
+    public AccountPhotoCache PhotoCache => _session.Active?.PhotoCache
+        ?? throw new InvalidOperationException("No account photo cache is active.");
 
     /// <inheritdoc/>
     public string ActiveAccountDirectory => _session.Active?.Directory
@@ -94,7 +95,7 @@ public sealed class LocalDatabase : ILocalDatabase
                 throw;
             }
 
-            _session.Active = new(userId, connection, accountDirectory);
+            _session.Active = new(userId, connection, accountDirectory, fileName);
         }
         finally
         {
@@ -128,10 +129,12 @@ public sealed class LocalDatabase : ILocalDatabase
 
     private async Task CloseConnectionAsync()
     {
-        var connection = _session.Active?.Connection;
-        _session.Active = null;
+        var account = _session.Active;
+        if (account is null)
+            return;
 
-        if (connection is not null)
-            await connection.CloseAsync();
+        account.PhotoCache.Close();
+        _session.Active = null;
+        await account.Connection.CloseAsync();
     }
 }

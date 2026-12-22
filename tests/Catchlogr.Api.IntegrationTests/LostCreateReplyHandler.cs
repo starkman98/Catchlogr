@@ -7,11 +7,18 @@ internal sealed class LostCreateReplyHandler(HttpMessageHandler inner, Func<Http
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var response = await base.SendAsync(request, ct);
-        if (barrier is not null) await barrier.PauseAsync(request);
-        if (!response.IsSuccessStatusCode || !interrupt(request))
+        try
+        {
+            if (barrier is not null)
+                await barrier.PauseAsync(request, ct);
+            if (response.IsSuccessStatusCode && interrupt(request))
+                throw new HttpRequestException("Simulated lost reply.");
             return response;
-
-        response.Dispose();
-        throw new HttpRequestException("Simulated lost reply.");
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 }

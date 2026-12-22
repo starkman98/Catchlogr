@@ -142,7 +142,12 @@ Older rows have no explicit removal flag and retain any pending URL.
   the new URL for removal if the user replaced or removed that file. If the
   upload reply was lost, a subsequent catch update can recover the URL to delete.
 - Authenticated photo downloads use a cache under the account directory
-  partitioned by database filename. Existing stored paths remain readable.
+  partitioned by database filename. Each download stages a unique file,
+  then replaces the cached copy only while its original activation is open.
+  Reopening the same user starts a new activation. Existing stored paths
+  remain readable.
+- Only an explicit photo removal requests deletion of the current attachment.
+  A stale note-only save preserves any photo cached since the form was read.
 - For replacement, old photos are removed after the catch update succeeds.
 - For catch deletion, sync removes remote photos before deleting the catch, then
   permanently removes the local row.

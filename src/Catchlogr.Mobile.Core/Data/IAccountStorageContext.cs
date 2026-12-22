@@ -16,6 +16,6 @@ public interface IAccountStorageContext
     /// </exception>
     string ActiveAccountDirectory { get; }
 
-    /// <summary>Backend partition for cached server photos in this account.</summary>
-    string PhotoCachePartition { get; }
+    /// <summary>Private photo cache for this backend and account activation.</summary>
+    AccountPhotoCache PhotoCache { get; }
 }
