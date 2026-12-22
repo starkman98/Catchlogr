@@ -39,7 +39,7 @@ def build_android(device, env):
     java = env.get("JAVA_HOME")
     if not java or not (android_sdk / "platform-tools" / "adb").is_file():
         raise BlockedError("Set JAVA_HOME and ANDROID_HOME using the Android host setup")
-    run("dotnet", "build", "src/Catchlogr.Mobile/Catchlogr.Mobile.csproj",
+    run("dotnet", "build", "src/Catchlogr.Mobile/Catchlogr.Mobile.csproj", "--disable-build-servers",
         "-f", "net10.0-android", "-c", "Local", "-p:RuntimeIdentifier=android-x64",
         f"-p:DirectoryBuildTargetsPath={HERE / 'android-only.targets'}",
         "-p:AndroidPackageFormats=apk", "-p:EmbedAssembliesIntoApk=true",
