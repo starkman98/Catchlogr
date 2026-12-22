@@ -19,7 +19,7 @@ internal sealed class OverlappingTallyRepository(TallyRepository repository, Fun
     public async Task SaveAsync(SpeciesTally change, SpeciesTally? previous, CancellationToken ct,
         IReadOnlyList<Catch>? details = null)
     {
-        if (previous is not null) await pause(details?.Count ?? 0, ct);
+        await pause(details?.Count ?? 0, ct);
         await repository.SaveAsync(change, previous, ct, details);
     }
 }

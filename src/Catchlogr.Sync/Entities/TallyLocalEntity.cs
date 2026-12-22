@@ -48,6 +48,9 @@ public sealed class TallyLocalEntity : ILocalSyncRow
     /// <summary>Length of the confirmed operation prefix. Older SQLite rows start with no known prefix.</summary>
     public int? ConfirmedTapCount { get; set; }
 
+    /// <summary>Server revision of the confirmed prefix, including changes to membership alone.</summary>
+    public long? ConfirmedRevision { get; set; }
+
     /// <summary>Local receipts for surplus minus commands that never changed the server state.</summary>
     public string? EmptyUndoIds { get; set; }
 

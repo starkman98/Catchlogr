@@ -1,3 +1,4 @@
+using System.Net;
 using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Data.Repositories;
@@ -265,6 +266,55 @@ public sealed class CountedFishTests : IAsyncDisposable
         await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "");
     }
 
+    /// <summary>Only a first empty acknowledgement can release a rejected first conversion.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    [InlineData(HttpStatusCode.Conflict, false)]
+    [InlineData(HttpStatusCode.Conflict, true)]
+    public async Task EmptyMembershipConfirmsOnce(HttpStatusCode rejection, bool known)
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var parent = Guid.NewGuid();
+        var trip = await _trips.AddAsync(new() { Name = "Lake", ServerId = parent.ToString(), StartTime = Exact }, _ct);
+        var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206139", null);
+        var store = new TallyStore(_db);
+        var db = _db.Connection;
+        await store.SetAsync(db, key, true, _ct);
+        var empty = (await store.PendingAsync(_ct)).Single().ToRequest(parent);
+        if (known) await store.MergeAsync([empty], _ct);
+        var source = Guid.NewGuid();
+        await store.TapAsync(db, key, new(source, Exact), _ct);
+        await store.AttachAsync(db, key, new()
+        {
+            ClientCreateId = Guid.NewGuid(), FishingTripLocalId = trip, Species = "Pike", SpeciesId = key.SpeciesId,
+            DetailOf = source, CaughtAt = Exact
+        }, _ct);
+        var local = (await store.PendingAsync(_ct)).Single();
+        var policy = new AccountUploadPolicy(_session);
+        var error = new HttpRequestException("Create lost race", null, rejection);
+        policy.RecordFailure(local, error);
+        policy.IsRejected(local).Should().BeTrue();
+        await store.MergeAsync([empty with { Revision = 0 }], _ct);
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
+        var snapshot = rejection == HttpStatusCode.NotFound ? empty with { Taps = null } : empty;
+        await store.MergeAsync([snapshot], _ct);
+        var retry = (await store.PendingAsync(_ct)).Single();
+        policy.IsRejected(retry).Should().Be(known);
+        retry.LocalRevision.Should().Be(known ? local.LocalRevision : local.LocalRevision + 1);
+        retry.ServerId.Should().Be(empty.Id.ToString());
+        retry.PendingDetails.Should().Be(local.PendingDetails);
+        retry.TapHistory.Should().Be(local.TapHistory);
+        policy.RecordFailure(retry, error);
+        await store.MergeAsync([empty], _ct);
+        policy.IsRejected((await store.PendingAsync(_ct)).Single()).Should().BeTrue();
+        await RestartAsync();
+        await store.MergeAsync([empty with { Taps = null }, empty], _ct);
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(retry);
+        var changed = () => store.MergeAsync([empty with { Id = Guid.NewGuid() }], _ct);
+        await changed.Should().ThrowAsync<InvalidDataException>();
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(retry);
+    }
+
     /// <summary>A matching marker alone must not override a different addition or competing revision.</summary>
     [Theory]
     [InlineData(true)]
@@ -292,19 +342,25 @@ public sealed class CountedFishTests : IAsyncDisposable
         var local = (await store.PendingAsync(_ct)).Single();
         if (!alreadySynced)
             await db.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN ConfirmedTapCount");
+        await db.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN ConfirmedRevision");
+        local.ConfirmedRevision = null;
         await RestartAsync();
         (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
         var taps = first.Taps!;
         var divergent = first with { Taps = [taps[0] with { CaughtAt = Exact.AddSeconds(1) }, taps[1]] };
-        await store.MergeAsync([divergent, first with { Revision = local.LocalRevision!.Value }], _ct);
+        var competing = first with { Revision = local.LocalRevision!.Value };
+        await store.MergeAsync([divergent, competing, competing with { Revision = competing.Revision + 1 }], _ct);
         (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
         await store.MergeAsync([quick], _ct);
         await RestartAsync();
         await store.MergeAsync([quick], _ct);
         var pending = (await store.PendingAsync(_ct)).Single();
         pending.LocalRevision.Should().Be(alreadySynced ? local.LocalRevision : local.LocalRevision + 1);
+        pending.ConfirmedRevision.Should().Be(quick.Revision);
         pending.PendingDetails.Should().Be(local.PendingDetails);
         pending.TapHistory.Should().Be(local.TapHistory);
+        await store.MergeAsync([divergent, first with { Taps = [] }], _ct);
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(pending);
         await store.MergeAsync([first, first, quick], _ct);
         var retry = (await store.PendingAsync(_ct)).Single();
         retry.LocalRevision.Should().Be(pending.LocalRevision + 1);

@@ -202,16 +202,33 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
     private static void AcknowledgePrefix(SQLiteConnection db, TallyLocalEntity row, TallyDto remote)
     {
         if (!row.IsDirty || row.PendingDetails is null) return;
-        if (remote.Taps is not { Length: > 0 } prefix || remote.Revision <= 0) return;
-        if (prefix.Length <= row.ConfirmedTapCount.GetValueOrDefault()) return;
-        if (!QuickTap.Read(row.TapHistory).AsSpan().StartsWith(prefix)) return;
+        if (remote.Revision <= row.ConfirmedRevision.GetValueOrDefault()) return;
+        var prefix = remote.Taps ?? [];
+        if (!MatchesPrefix(row, prefix)) return;
 
         QuickFish.Validate(remote, null);
-        row.ConfirmedTapCount = prefix.Length;
+        // On upgrade a known count without a revision establishes a baseline only.
+        // An unknown count, even for an empty initial membership, is new progress.
+        var baseline = row.ConfirmedRevision is null && row.ConfirmedTapCount == prefix.Length;
+        Confirm(row, remote);
+        if (baseline)
+        {
+            db.Update(row);
+            return;
+        }
         RetireDrafts(db, row, prefix);
-        // A 409 parks the attempted revision. A longer prefix unlocks one retry even
-        // when the earlier PUT only added quick fish and confirmed no detail.
         SaveEdit(db, row, !row.IsDeleted);
+    }
+
+    private static bool MatchesPrefix(TallyLocalEntity row, QuickTap[] prefix) =>
+        prefix.Length >= row.ConfirmedTapCount.GetValueOrDefault() &&
+        QuickTap.Read(row.TapHistory).AsSpan().StartsWith(prefix);
+
+    private static void Confirm(TallyLocalEntity row, TallyDto remote)
+    {
+        row.ServerId = remote.Id.ToString();
+        row.ConfirmedTapCount = remote.Taps?.Length ?? 0;
+        row.ConfirmedRevision = remote.Revision;
     }
 
     private static void RetireDrafts(SQLiteConnection db, TallyLocalEntity row, QuickTap[] prefix)
@@ -236,9 +253,8 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         {
             QuickTap[] combined = [.. remote.Taps ?? [], .. QuickTap.Read(row.TapHistory)];
             row.TapHistory = QuickTap.Write(combined);
-            row.ConfirmedTapCount = remote.Taps?.Length ?? 0;
+            Confirm(row, remote);
             if (!QuickFish.CanRemove(QuickFish.Count(row.TapHistory))) row.IsDeleted = false;
-            row.ServerId = remote.Id.ToString();
             row.LocalRevision = checked(Math.Max(row.LocalRevision!.Value, remote.Revision) + 1);
             db.Update(row);
         }
@@ -248,10 +264,9 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
     {
         QuickFish.Validate(remote, row.TapHistory);
         row.TapHistory = QuickTap.Write(remote.Taps);
-        row.ConfirmedTapCount = remote.Taps?.Length ?? 0;
+        Confirm(row, remote);
         row.IsDeleted = remote.Removed;
         row.LocalRevision = remote.Revision;
-        row.ServerId = remote.Id.ToString();
         ReleaseDeletions(db, row.Drafts());
         row.PendingDetails = null;
         row.IsDirty = false;
