@@ -29,8 +29,12 @@ async function createTrip(android, name) {
 async function createCatch(android, species, photo = false) {
   console.log('  UI: open catch form');
   await android.click('AddCatchButton');
+  await android.scrollTo('CatchSpeciesEntry');
   await android.fill('CatchSpeciesEntry', species);
-  if (photo) await takePhoto(android);
+  if (photo) {
+    await android.scrollTo('TakePhotoButton');
+    await takePhoto(android);
+  }
   await android.scrollTo('CatchLengthEntry');
   await android.fill('CatchLengthEntry', '42');
   await android.fill('CatchWeightEntry', '900');
@@ -93,6 +97,7 @@ async function retryInDetails(android, headers) {
   apiService('stop');
   try {
     await android.tapText('Offline E2E perch');
+    await android.scrollTo('CatchSpeciesEntry');
     await android.fill('CatchSpeciesEntry', species);
     await android.scrollTo('SaveCatchButton');
     await android.click('SaveCatchButton');

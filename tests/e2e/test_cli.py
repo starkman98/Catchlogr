@@ -82,6 +82,15 @@ class RunnerCliTests(unittest.TestCase):
     def test_exploratory_starting_state_is_recorded_when_launch_is_blocked(self):
         self.assert_blocked_exploration("populated")
 
+    def test_saved_account_switch_reports_its_own_scenario(self):
+        result = self.invoke(RUN, "--scenario", "favourite-switch")
+        self.assertIn("Missing prerequisite: docker", result.stdout)
+        report_path, = self.state_home.glob("catchlogr/android-e2e/*/result.json")
+        report = json.loads(report_path.read_text())
+        self.assertEqual(report["scenario"], "favourite-switch")
+        self.assertIn("favourite", report["expected"])
+        self.assertEqual(report["outcome"], "blocked")
+
     def test_season_is_an_exploratory_starting_state(self):
         self.assert_blocked_exploration("season")
 

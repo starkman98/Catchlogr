@@ -36,6 +36,7 @@ export async function editDuringCreate(android) {
   try {
     await android.tapText('Online E2E trip');
     await android.tapText('Online E2E pike');
+    await android.scrollTo('CatchSpeciesEntry');
     await android.fill('CatchSpeciesEntry', 'Edited E2E pike');
     await android.scrollTo('SaveCatchButton');
     await android.click('SaveCatchButton');

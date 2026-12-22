@@ -456,6 +456,12 @@ python3 tests/e2e/run.py --backend-only
 python3 tests/e2e/run.py --device emulator-5554
 ```
 
+The backend-only check also seeds the saved trip and five-trip season under
+separate confirmed identities. It checks the species references, zero outing,
+and the original empty account through authenticated HTTP, then races
+duplicate creates for one trip and two deliberately identical catches.
+This runs without Android, Appium or a mobile build.
+
 The full suite command expects a booted dedicated emulator and Appium at
 `127.0.0.1:4723`. Use `python3 tests/e2e/ci.py` to run the full suite with
 automatic host startup and CI artifact paths. Use a dedicated test emulator.
@@ -726,6 +732,61 @@ linked fish, retaining the chosen trip name for explicit starts. Each journey
 checks History, review before another start and idle entry after ending.
 It captures the offline, reconnected and idle screens and restores the
 emulator night mode on normal cleanup.
+
+Run `python3 tests/e2e/run.py --scenario favourite-switch` in UTC or
+Europe/Stockholm on the English-language test emulator. In the five-trip
+season, pin private gös offline and count one alongside the existing
+catalogue detail. Add the catalogue tally through its synonym. Expect two
+fish, one per identity, after force-stop. Reuse the pinned private choice,
+reconnect and compare both memberships and the single tap with the API.
+Filter by Willow Lake and private gös and expect two of five trips. Sign out
+through the overflow menu. The second confirmed account must have
+no trips, private gös or pinned result before or after offline restart and
+reconnect. Return to the first account and remove the favourite. Verify it
+stays removed after restart with both totals intact.
+
+**Independent functional repeat**
+
+Use a separate clean checkout at the exact candidate SHA. Record the SHA,
+device, clock zone, theme and starting data. Run the full auth/sync journey
+for delayed edits, lost replies and interrupted downloads. Run the four
+dashboard commands above. In each theme run the following on a dedicated
+emulator with the chosen system theme already set. Check control reachability,
+legibility and state changes in person, including after scrolling.
+
+```sh
+for journey in saved-trip trip-lifecycle planned-end fish-catalogue empty-tallies \
+  tally-taps counted-details history-filters favourite-switch
+do
+  python3 tests/e2e/run.py --scenario "$journey" || break
+done
+```
+
+Also upgrade an existing synthetic installation in place on an isolated
+backend with two ambiguous outings, a linked photo and a pending edit.
+Record original counts and relationships first. Verify explicit resolution,
+offline relaunch, retry and authenticated readback without losing the edit or
+photo. The saved runner clears its test package, so use a separate installation
+for this check. Record actual counts, timing precision, any sync warning and
+recovery, and redacted evidence at each transition. Report missing captures
+and blocked steps. Stop acceptance for lost or duplicated data, cross-account
+visibility or a blocked core action.
+
+**Field outing script**
+
+1. On a test account start with no active trip. End a blank trip and find
+   its zero in History. Use Log catch to start another trip with one fish.
+   Name the water, set a reminder and pin the species.
+2. With the phone offline prepare two tallies. Count ten on the first,
+   undo one, detail a remaining fish and log a new detail. Including the
+   first fish, expect trip totals 11, 10, 10 and 11. Add two earlier fish
+   and two unknown on the other tally for 15. Check both kinds of timing.
+3. Put the phone away, reopen offline and keep fishing at the reminder.
+   Confirm 15 and active status. End explicitly, reconnect and find the
+   same outing by water, fish and local start day. Check again after restart.
+4. Record what took too many taps, was hard to read outdoors or left
+   uncertainty about saves. Keep actual field feedback separate from
+   automated results and omit credentials, personal notes and exact spots.
 
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.

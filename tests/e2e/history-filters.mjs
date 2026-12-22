@@ -57,6 +57,7 @@ async function offline() {
     await step('Add two quick fish offline and recheck after force-stop');
     await android.click('OpenTally');
     await selectZander();
+    await android.waitText('Undo selection');
     await android.click('SaveTally');
     await android.scrollTo('QuickCount');
     await android.tapText('+');

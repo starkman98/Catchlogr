@@ -45,6 +45,7 @@ async function openFirstDetail() {
 
   await step('Cancel the first detail and confirm empty History');
   await android.click('LogCatchButton');
+  await android.scrollTo('CatchSpeciesEntry');
   await android.fill('CatchSpeciesEntry', 'Discard');
   await android.scrollTo('SaveCatchButton');
   await android.tapText('Cancel');
@@ -57,6 +58,7 @@ async function firstCatch() {
   try {
     await openFirstDetail();
     await step('Save the first detail offline and relaunch directly into the outing');
+    await android.scrollTo('CatchSpeciesEntry');
     await android.fill('CatchSpeciesEntry', species);
     await android.scrollTo('SaveCatchButton');
     await android.click('SaveCatchButton');

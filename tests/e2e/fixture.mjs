@@ -10,24 +10,24 @@ export const TRIP = 'Willow Lake morning';
 export const SPECIES = 'Northern pike';
 
 /** Prepare a confirmed account and optionally a fixed trip or season through the real API. */
-export async function seedFixture(state) {
-  await registerAccount(EMAIL, PASSWORD);
+export async function seedFixture(state, email = EMAIL) {
+  await registerAccount(email, PASSWORD);
   const browser = await chromium.launch({ headless: true });
   try {
-    await confirmAccount(browser, EMAIL);
+    await confirmAccount(browser, email);
   } finally {
     await browser.close();
   }
   if (state === 'empty') return;
 
-  const headers = await fixtureHeaders();
+  const headers = await fixtureHeaders(email);
   if (state === 'season') await seedSeason(headers);
   else await seedTrip(headers);
   return headers;
 }
 
-export async function fixtureHeaders() {
-  const signedIn = await login(EMAIL, PASSWORD);
+export async function fixtureHeaders(email = EMAIL) {
+  const signedIn = await login(email, PASSWORD);
   assert.equal(signedIn.status, 200, 'Fixture account must be confirmed');
   const { accessToken } = await signedIn.json();
   return { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
@@ -72,8 +72,8 @@ async function seedTrip(headers) {
 }
 
 /** Sign into the fixed synthetic account through the app and confirm its initial trip list. */
-export async function signIntoFixture(android, state) {
-  await android.fill('LoginEmailEntry', EMAIL);
+export async function signIntoFixture(android, state, email = EMAIL) {
+  await android.fill('LoginEmailEntry', email);
   await android.fill('LoginPasswordEntry', PASSWORD);
   await android.click('LoginButton');
   if (state === 'empty') {
