@@ -152,7 +152,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _errors["Invalid"] = HttpStatusCode.BadRequest;
         _errors["Busy"] = HttpStatusCode.TooManyRequests;
         foreach (var name in new[] { "Invalid", "Busy", "OK" })
-            await _trips.AddAsync(new() { Name = name }, _ct);
+            await _trips.AddAsync(new() { Name = name, IsActive = false }, _ct);
         await AdvanceAsync(1);
         _retry.Problem.Should().Contain("Invalid");
         _errors.Clear();
@@ -292,7 +292,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
         {
             db.Insert(new FishingTripLocalEntity
             {
-                Name = "Committed", ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true
+                IsActive = true, Name = "Committed", ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true
             });
             source.Cancel();
         }, source.Token);
@@ -336,8 +336,8 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _retry.SetAvailable(true);
         await _db.ActivateAsync(_user, _ct);
         _errors["Lake"] = HttpStatusCode.Unauthorized;
-        await _trips.AddAsync(new() { Name = "Lake" }, _ct);
-        await _trips.AddAsync(new() { Name = "River" }, _ct);
+        await _trips.AddAsync(new() { IsActive = false, Name = "Lake" }, _ct);
+        await _trips.AddAsync(new() { IsActive = false, Name = "River" }, _ct);
         await AdvanceAsync(1);
         _retry.NeedsLogin.Should().BeTrue();
         _retry.Problem.Should().Contain("sign back in");
@@ -407,12 +407,12 @@ public sealed class SaveRetryTests : IAsyncDisposable
                 return release.Task;
             });
         await _db.ActivateAsync(_user, _ct);
-        await _trips.AddAsync(new() { Name = "First" }, _ct);
+        await _trips.AddAsync(new() { IsActive = false, Name = "First" }, _ct);
         _retry.SetAvailable(true);
         var pending = AdvanceAsync(1);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
-        await _trips.AddAsync(new() { Name = "Second" }, _ct);
-        await _trips.AddAsync(new() { Name = "Third" }, _ct);
+        await _trips.AddAsync(new() { IsActive = false, Name = "Second" }, _ct);
+        await _trips.AddAsync(new() { IsActive = false, Name = "Third" }, _ct);
         _tick.Should().BeNull();
         release.SetException(new HttpRequestException());
         await pending;

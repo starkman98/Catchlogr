@@ -33,7 +33,7 @@ public class SyncMetadataRepository : ISyncMetadataRepository
 
     /// <inheritdoc/>
     public Task CommitTripsAsync(IReadOnlyList<FishingTripLocalEntity> rows, DateTime cursor, CancellationToken ct)
-        => CommitAsync(SyncEntityType.FishingTrip, rows, cursor, ct);
+        => CommitAsync(SyncEntityType.FishingTrip, rows.OrderBy(t => t.IsActive == true).ToArray(), cursor, ct);
 
     /// <inheritdoc/>
     public Task CommitCatchesAsync(IReadOnlyList<CatchLocalEntity> rows, DateTime cursor, CancellationToken ct)

@@ -145,6 +145,11 @@ execution policy or filesystem permissions just to avoid an approval.
 
 ## Commands
 
+After restoring the API, run `bash tests/postgres/trip-lifecycle.sh` from
+the repository root with Docker and dotnet-ef. It generates EF SQL, loads
+legacy trips, catches and photos into an isolated PostgreSQL 16 container,
+applies the upgrade, and checks preserved relationships and constraints.
+
 ```powershell
 ./scripts/validate-docs.ps1
 
@@ -543,7 +548,12 @@ for an owner-requested live or Samsung check.
 
 Use the [isolated E2E prerequisites and environment](#isolated-authentication-and-sync-e2e)
 from the checkout under test. Run `python3 tests/e2e/run.py --scenario saved-trip`
-for the saved trip journey. To explore a ticket before a saved scenario exists,
+for the saved trip journey. Run `python3 tests/e2e/run.py --scenario trip-lifecycle`
+for a fresh account, offline default start and end, zero after restart,
+automatic upload, and interrupted review of two legacy rows with one fish.
+The fixture inserts ambiguous rows into the disposable backend after migration.
+It exercises Android reconciliation separately from physical database upgrades.
+To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 
 ```sh

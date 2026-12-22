@@ -27,10 +27,18 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
             .FirstOrDefaultAsync();
 
     /// <inheritdoc/>
-    public Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default)
-        => _localDatabase.Connection.Table<FishingTripLocalEntity>()
-              .Where(x => !x.IsDeleted)
-              .ToListAsync();
+    public async Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default)
+    {
+        var connection = _localDatabase.Connection;
+        var rows = await connection.Table<FishingTripLocalEntity>()
+            .Where(x => !x.IsDeleted).OrderByDescending(x => x.StartTime).ToListAsync();
+        var counts = await connection.QueryAsync<TripTotal>(
+            "SELECT FishingTripLocalId AS Id, COUNT(*) AS Total FROM CatchLocalEntity WHERE IsDeleted = 0 GROUP BY FishingTripLocalId");
+        var byTrip = counts.ToDictionary(x => x.Id, x => x.Total);
+        foreach (var row in rows)
+            row.CatchCount = byTrip.GetValueOrDefault(row.Id);
+        return rows;
+    }
 
     /// <inheritdoc/>
     public async Task<bool> ContainsAsync(int id, CancellationToken ct)
@@ -68,13 +76,22 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
         trip.LocalRevision = 1;
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.WriteAsync(db => db.Insert(trip), ct);
+        trip.IsActive ??= !trip.EndTime.HasValue;
+        await _localDatabase.WriteAsync(db =>
+        {
+            TripRules.Validate(db, trip);
+            db.Insert(trip);
+        }, ct);
         return trip.Id;
     }
 
     /// <inheritdoc/>
     public Task UpdateAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, trip), ct);
+        => _localDatabase.WriteAsync(db =>
+        {
+            TripRules.Validate(db, trip);
+            LocalWrites.Edit(db, trip);
+        }, ct);
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)

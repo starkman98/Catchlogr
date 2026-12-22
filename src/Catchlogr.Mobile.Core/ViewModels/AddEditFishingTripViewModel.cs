@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,12 +25,13 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private readonly ILocationSearchApiClient _locationSearchApiClient;
     private readonly ILogger<AddEditFishingTripViewModel> _logger;
     private int _localId;
+    private Task _loading = Task.CompletedTask;
 
     // -------------------------------------------------------------------------
     // Form Properties
     // -------------------------------------------------------------------------
 
-    [ObservableProperty] public partial string Name { get; set; } = string.Empty;
+    [ObservableProperty] public partial string Name { get; set; } = $"Fishing trip {DateTime.Now:g}";
     [ObservableProperty] public partial string? LocationName { get; set; }
     [ObservableProperty] public partial string? Note { get; set; }
 
@@ -103,7 +105,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         set
         {
             if (int.TryParse(value, out var id) && id > 0)
-                _ = LoadTripAsync(id);
+                _loading = LoadTripAsync(id);
         }
     }
 
@@ -142,6 +144,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     [RelayCommand]
     private async Task SaveAsync()
     {
+        await _loading;
         if (string.IsNullOrWhiteSpace(Name))
         {
             await _interaction.DisplayAlertAsync("Validation", "Name is required.", "OK");
@@ -151,16 +154,24 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         var startTimeUtc = ToUtc(StartDate.Date, StartTimeOfDay);
         var endTimeUtc = HasEndDate ? (DateTime?)ToUtc(EndDate, EndTimeOfDay) : null;
 
-        if (endTimeUtc.HasValue && endTimeUtc < startTimeUtc)
+        if (endTimeUtc.HasValue && endTimeUtc <= startTimeUtc)
         {
             await _interaction.DisplayAlertAsync("Validation", "End date must be after start date.", "OK");
             return;
         }
 
-        if (IsEditMode)
-            await UpdateExistingTripAsync(startTimeUtc, endTimeUtc);
-        else
-            await AddNewTripAsync(startTimeUtc, endTimeUtc);
+        try
+        {
+            if (IsEditMode)
+                await UpdateExistingTripAsync(startTimeUtc, endTimeUtc);
+            else
+                await AddNewTripAsync(startTimeUtc, endTimeUtc);
+        }
+        catch (TripValidationException ex)
+        {
+            await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+            return;
+        }
 
         await _navigator.GoToAsync("..");
     }
@@ -305,10 +316,10 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
 
     private async Task LoadTripAsync(int id)
     {
+        _localId = id;
         var trip = await _repository.GetByIdAsync(id);
         if (trip is null) return;
 
-        _localId = id;
         Name = trip.Name;
         LocationName = trip.LocationName;
         Note = trip.Note;
@@ -342,6 +353,7 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             Note = Note,
             StartTime = startTime,
             EndTime = endTime,
+            IsActive = !endTime.HasValue,
             CreatedAt = DateTime.UtcNow
         };
         await _repository.AddAsync(trip);
@@ -358,6 +370,8 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         trip.Longitude = Longitude;
         trip.Note = Note;
         trip.StartTime = startTime;
+        if (endTime.HasValue || trip.EndTime.HasValue)
+            trip.IsActive = false;
         trip.EndTime = endTime;
         await _repository.UpdateAsync(trip);
     }

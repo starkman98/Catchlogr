@@ -66,8 +66,7 @@ public class FishingTripService : IFishingTripService
     /// <inheritdoc/>
     public async Task<FishingTripResponse> CreateAsync(CreateFishingTripRequest request, CancellationToken ct = default)
     {
-        if (request.EndTime.HasValue && request.EndTime.Value <= request.StartTime)
-            throw new BusinessRuleException("EndTime must be after StartTime.");
+        ValidateEnd(request.StartTime, request.EndTime, request.IsActive);
 
         var userId = _currentUserContext.UserId;
         if (request.ClientCreateId is Guid key &&
@@ -87,8 +86,7 @@ public class FishingTripService : IFishingTripService
     /// <inheritdoc/>
     public async Task<FishingTripResponse> UpdateAsync(Guid id, UpdateFishingTripRequest request, CancellationToken ct = default)
     {
-        if (request.EndTime.HasValue && request.EndTime.Value <= request.StartTime)
-            throw new BusinessRuleException("EndTime must be after StartTime.");
+        ValidateEnd(request.StartTime, request.EndTime, request.IsActive);
 
         var trip = await _repository.GetByIdAsync(id, _currentUserContext.UserId, ct)
             ?? throw new NotFoundException($"Trip {id} not found");
@@ -104,7 +102,7 @@ public class FishingTripService : IFishingTripService
             trip.MoonPhase.HasValue &&
             trip.StartTime != requestStartTimeUtc;
 
-        ApplyUpdate(trip, request);
+        await ApplyValidatedUpdateAsync(trip, request, ct);
 
         if (shouldRecalculateMoonPhase)
             trip.MoonPhase = _moonPhaseService.Calculate(trip.StartTime);
@@ -227,7 +225,8 @@ public class FishingTripService : IFishingTripService
         t.WeatherSampleTimeUtc,
         t.WeatherProvider,
         t.MoonPhase?.ToString(),
-        t.ClientCreateId);
+        t.ClientCreateId,
+        t.IsActive);
 
     private static FishingTrip MapFromCreateToTrip(CreateFishingTripRequest request) => new()
     {
@@ -240,6 +239,7 @@ public class FishingTripService : IFishingTripService
         Latitude = request.Latitude,
         Longitude = request.Longitude,
         StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc),
+        IsActive = request.IsActive ?? !request.EndTime.HasValue,
         EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
                 : null,
@@ -247,6 +247,24 @@ public class FishingTripService : IFishingTripService
         CreatedAt = DateTime.UtcNow,
         LastModified = DateTime.UtcNow
     };
+
+    private static void ValidateEnd(DateTime start, DateTime? end, bool? active)
+    {
+        if (active == true && end.HasValue)
+            throw new BusinessRuleException("An active trip cannot have an end time.");
+        if (end?.Ticks / TimeSpan.TicksPerMicrosecond <= start.Ticks / TimeSpan.TicksPerMicrosecond)
+            throw new BusinessRuleException("EndTime must be after StartTime.");
+    }
+
+    private async Task ApplyValidatedUpdateAsync(FishingTrip trip, UpdateFishingTripRequest request, CancellationToken ct)
+    {
+        if (request.IsActive == true && trip.IsActive == false)
+            throw new BusinessRuleException("An ended trip cannot be reopened.");
+        var changed = trip.StartTime != request.StartTime || trip.EndTime != request.EndTime;
+        ApplyUpdate(trip, request);
+        if (changed && await _repository.ExcludesCatchesAsync(trip, ct))
+            throw new CreateConflictException("Trip times must include all catches.");
+    }
 
     private static void ApplyUpdate(FishingTrip existing, UpdateFishingTripRequest request)
     {
@@ -257,6 +275,7 @@ public class FishingTripService : IFishingTripService
         existing.Latitude = request.Latitude;
         existing.Longitude = request.Longitude;
         existing.StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc);
+        existing.IsActive = request.EndTime.HasValue ? false : request.IsActive ?? existing.IsActive;
         existing.EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
             : null;

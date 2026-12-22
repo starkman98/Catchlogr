@@ -99,11 +99,14 @@
 
             <!--  End date (optional)  -->
             <HorizontalStackLayout Margin="0,10,0,0" Spacing="8">
-                <CheckBox IsChecked="{Binding HasEndDate}" VerticalOptions="Center" />
-                <Label Text="Trip has ended" VerticalOptions="Center" />
+                <CheckBox AutomationId="TripHasEnd" IsChecked="{Binding HasEndDate}" VerticalOptions="Center" />
+                <Label Text="Actual end time known" VerticalOptions="Center" />
             </HorizontalStackLayout>
 
             <DatePicker Date="{Binding EndDate}" IsEnabled="{Binding HasEndDate}" IsVisible="{Binding IsEndDateVisible}" />
+
+            <TimePicker AutomationId="TripEndTime" Time="{Binding EndTimeOfDay}" IsVisible="{Binding IsEndDateVisible}" />
+            <Label FontSize="12" Text="Clearing a saved end time keeps the trip ended with time unknown." />
 
             <!--  Notes  -->
             <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Notes" />

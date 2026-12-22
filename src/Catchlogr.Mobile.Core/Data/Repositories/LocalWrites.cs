@@ -62,6 +62,9 @@ internal static class LocalWrites
 
     internal static bool Apply<T>(SQLiteConnection db, T reply) where T : class, ILocalSyncRow, new()
     {
+        if (reply is FishingTripLocalEntity trip)
+            TripRules.PrepareDownload(db, trip);
+
         if (reply.Id == 0)
             return db.Insert(reply) == 1;
 
@@ -72,6 +75,12 @@ internal static class LocalWrites
         if (current.LocalRevision == reply.LocalRevision)
             return db.Update(reply) == 1;
 
+        LinkLateReply(db, current, reply);
+        return false;
+    }
+
+    private static void LinkLateReply<T>(SQLiteConnection db, T current, T reply) where T : class, ILocalSyncRow
+    {
         if (current.ServerId is null && current.ClientCreateId == reply.ClientCreateId)
         {
             current.ServerId = reply.ServerId;
@@ -79,6 +88,5 @@ internal static class LocalWrites
                 fish.FishingTripServerId = created.FishingTripServerId;
             db.Update(current);
         }
-        return false;
     }
 }

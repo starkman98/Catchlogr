@@ -1,3 +1,4 @@
+using Catchlogr.Application.Exceptions;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.ValueObjects;
 using Catchlogr.Domain.Interfaces;
@@ -27,9 +28,42 @@ public class FishingTripRepository : IFishingTripRepository
             .SingleOrDefaultAsync(x => x.ClientCreateId == identity.ClientCreateId, ct);
 
     /// <inheritdoc/>
-    public Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default)
-        => _context.InsertOrRecoverAsync(entity, "UX_FishingTrip_Create",
-            () => FindCreateAsync(new CreateIdentity(entity.UserId, entity.ClientCreateId!.Value), ct), ct);
+    public Task<bool> ExcludesCatchesAsync(FishingTrip trip, CancellationToken ct)
+        => _context.Catches.AnyAsync(c => c.TripId == trip.Id &&
+            (c.CaughtAt < trip.StartTime || c.CaughtAt > trip.EndTime), ct);
+
+    /// <inheritdoc/>
+    public async Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default)
+    {
+        Task<FishingTrip?> Replay() => entity.ClientCreateId is Guid key
+            ? FindCreateAsync(new CreateIdentity(entity.UserId, key), ct)
+            : Task.FromResult<FishingTrip?>(null);
+
+        if (await HasBlockerAsync(entity, ct))
+            return await Replay() ?? ActiveConflict();
+
+        try
+        {
+            return await _context.InsertOrRecoverAsync(entity, "UX_FishingTrip_Create", Replay, ct);
+        }
+        catch (DbUpdateException ex) when (ActiveCollision(ex))
+        {
+            _context.Entry(entity).State = EntityState.Detached;
+            return await Replay() ?? ActiveConflict();
+        }
+    }
+
+    private Task<bool> HasBlockerAsync(FishingTrip trip, CancellationToken ct)
+        => trip.IsActive == true
+            ? _context.FishingTrips.AnyAsync(t => t.UserId == trip.UserId && t.Id != trip.Id &&
+                t.EndTime == null && t.IsActive != false, ct)
+            : Task.FromResult(false);
+
+    private static FishingTrip ActiveConflict()
+        => throw new CreateConflictException("Resolve the previous trip before starting another.");
+
+    private static bool ActiveCollision(DbUpdateException ex)
+        => ex.InnerException is Npgsql.PostgresException { ConstraintName: "UX_FishingTrip_Active" };
 
     /// <inheritdoc/>
     public Task<List<FishingTrip>> GetAllAsync(Guid userId ,CancellationToken ct = default)
@@ -53,8 +87,16 @@ public class FishingTripRepository : IFishingTripRepository
     /// <inheritdoc/>
     public async Task UpdateAsync(FishingTrip trip, CancellationToken ct = default)
     {
-        _context.FishingTrips.Update(trip);
-        await _context.SaveChangesAsync(ct);
+        if (await HasBlockerAsync(trip, ct))
+            ActiveConflict();
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ActiveCollision(ex) || ex is DbUpdateConcurrencyException)
+        {
+            throw new CreateConflictException("Trip status changed. Refresh and resolve the trip.");
+        }
     }
 
     /// <inheritdoc/>

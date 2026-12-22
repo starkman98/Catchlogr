@@ -9,6 +9,9 @@ namespace Catchlogr.Domain.Interfaces;
 /// </summary>
 public interface IFishingTripRepository
 {
+    /// <summary>Checks whether changed trip bounds would exclude existing fish.</summary>
+    Task<bool> ExcludesCatchesAsync(FishingTrip trip, CancellationToken ct);
+
     /// <summary>Returns all trips ordered by StartTime descending.</summary>
     Task<List<FishingTrip>> GetAllAsync(Guid userId, CancellationToken ct = default);
 

@@ -394,6 +394,7 @@ public class FishingTripSyncServiceTests
     {
         Id = 1,
         ServerId = null,
+        IsActive = true,
         Name = name,
         StartTime = DateTime.UtcNow,
         LastModifiedUtc = DateTime.UtcNow,

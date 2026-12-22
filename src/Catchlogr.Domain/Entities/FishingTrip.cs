@@ -39,7 +39,10 @@ public class FishingTrip
     /// <summary>When the trip started (UTC).</summary>
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
 
-    /// <summary>When the trip ended (UTC). Null if still ongoing.</summary>
+    /// <summary>True while active, false once ended, null for unresolved legacy trips.</summary>
+    public bool? IsActive { get; set; }
+
+    /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
 
     /// <summary>Free-text notes about the trip.</summary>

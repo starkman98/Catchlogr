@@ -147,6 +147,18 @@ state. Query parameters carry local integer IDs, never internal database objects
 
 ## Presentation features
 
+From Trips, tap **+** and save with the editable name and local start.
+Water, coordinates, notes and catches are optional. History shows the local
+start, status and live catch total including zero. Open details for **End trip**
+(now) or **End · time unknown**. Edit the actual end date and time to correct it.
+Clearing a known end keeps the outing closed.
+
+If a previous trip needs attention, **+** offers review or cancellation.
+End unwanted outings individually, then use **Keep active** on the remaining
+unreviewed trip or end it too. Each choice commits locally, so review can
+resume after restart. Tap **+** again to start another outing once all are
+closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and conflicts.
+
 - Fishing-trip details show provider weather and calculated moon phase when present.
 - Add/edit trip supports device location and server-proxied LocationIQ search.
 - Catch editing supports camera/gallery capture and retains a private local copy.
@@ -260,7 +272,7 @@ Success requires the local record to have a server GUID, be clean, and match the
 remote trip name. This catches upload failures that Sync deliberately retains
 for retry instead of propagating.
 
-Each invocation creates one trip. A generated unique name is used unless `--name`
+Use an account with no active or unresolved trip. Each successful invocation starts one trip. A generated unique name is used unless `--name`
 is supplied. **The server trip remains**, even after local cleanup or a later
 failure; a failed or cancelled run can already have uploaded it. Re-running is
 not idempotent. Inspect or remove smoke trips through the normal app/API.

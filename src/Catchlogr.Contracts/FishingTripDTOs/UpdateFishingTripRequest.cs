@@ -13,4 +13,5 @@ public record UpdateFishingTripRequest(
     double? Longitude,
     DateTime StartTime,
     DateTime? EndTime,
-    string? Note);
+    string? Note,
+    bool? IsActive = null);

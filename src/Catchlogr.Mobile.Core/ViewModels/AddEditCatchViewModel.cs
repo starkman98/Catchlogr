@@ -147,6 +147,12 @@ public partial class AddEditCatchViewModel : BaseViewModel
         }
 
         var caughtAtUtc = ToUtc(CaughtDate, CaughtTimeOfDay);
+        var parent = await _tripRepo.GetByIdAsync(_tripLocalId);
+        if (caughtAtUtc < parent?.StartTime || caughtAtUtc > parent?.EndTime)
+        {
+            await _interaction.DisplayAlertAsync("Validation", "Choose a catch time within this trip.", "OK");
+            return;
+        }
 
         if (IsEditMode)
             await UpdateExistingCatchAsync(caughtAtUtc);
