@@ -5,7 +5,8 @@ import subprocess
 import time
 import urllib.request
 
-from host import BlockedError, finish_cleanup, require_free_ports, stop_child, wait_http
+from android_host import require_avd
+from host import run, BlockedError, finish_cleanup, require_free_ports, stop_child, wait_http
 
 
 def appium_ready():
@@ -26,11 +27,18 @@ def emulator_ready(adb):
 
 def start_hosts(processes, log, adb, avd):
     """Reuse live hosts or start owned processes with bounded readiness waits."""
+    if not appium_ready():
+        require_free_ports(4723)
+        start_process(processes, log, [
+            "appium", "--address", "127.0.0.1", "--port", "4723", "--log-level", "warn", "--log-no-colors",
+        ])
+        wait_http("http://127.0.0.1:4723/status")
     if not emulator_ready(adb):
         require_free_ports(5554, 5555)
         start_process(processes, log, [
             "emulator", "-avd", avd, "-port", "5554",
             "-no-window", "-no-audio", "-no-boot-anim", "-gpu", "swiftshader", "-accel", "on",
+            "-skin", "720x1600", "-feature", "-Vulkan",
             # Without -lowram the API 36 image raises a 1536 MiB request to 2560 MiB.
             "-lowram", "-memory", "1536", "-cores", "2", "-no-snapshot", "-no-metrics", "-read-only",
         ])
@@ -39,12 +47,8 @@ def start_hosts(processes, log, adb, avd):
             if time.monotonic() > deadline:
                 raise RuntimeError("Dedicated emulator did not boot within 180 seconds")
             time.sleep(2)
-    if not appium_ready():
-        require_free_ports(4723)
-        start_process(processes, log, [
-            "appium", "--address", "127.0.0.1", "--port", "4723", "--log-level", "warn", "--log-no-colors",
-        ])
-        wait_http("http://127.0.0.1:4723/status")
+        require_avd(adb, "emulator-5554", avd)
+        run(adb, "-s", "emulator-5554", "shell", "wm", "density", "280", timeout=30)
 
 
 def start_process(processes, log, command):
