@@ -266,8 +266,10 @@ public sealed class CountedFishTests : IAsyncDisposable
     }
 
     /// <summary>A matching marker alone must not override a different addition or competing revision.</summary>
-    [Fact]
-    public async Task OnlyOlderMatchingPrefixRetiresDraftsOnce()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyOlderMatchingPrefixRetiresDraftsOnce(bool alreadySynced)
     {
         await _db.ActivateAsync(_user, _ct);
         var parent = Guid.NewGuid();
@@ -278,6 +280,8 @@ public sealed class CountedFishTests : IAsyncDisposable
         await store.SetAsync(db, key, true, _ct);
         var source = Guid.NewGuid();
         await store.TapAsync(db, key, new(source, Exact), _ct);
+        var quick = (await store.PendingAsync(_ct)).Single().ToRequest(parent);
+        if (alreadySynced) await store.MergeAsync([quick], _ct);
         await store.AttachAsync(db, key, new()
         {
             ClientCreateId = Guid.NewGuid(), FishingTripLocalId = trip, Species = "Pike", SpeciesId = key.SpeciesId,
@@ -286,13 +290,24 @@ public sealed class CountedFishTests : IAsyncDisposable
         var first = (await store.PendingAsync(_ct)).Single().ToRequest(parent);
         await store.TapAsync(db, key, new(Guid.NewGuid(), Exact), _ct);
         var local = (await store.PendingAsync(_ct)).Single();
+        if (!alreadySynced)
+            await db.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN ConfirmedTapCount");
+        await RestartAsync();
+        (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
         var taps = first.Taps!;
         var divergent = first with { Taps = [taps[0] with { CaughtAt = Exact.AddSeconds(1) }, taps[1]] };
         await store.MergeAsync([divergent, first with { Revision = local.LocalRevision!.Value }], _ct);
         (await store.PendingAsync(_ct)).Single().Should().BeEquivalentTo(local);
-        await store.MergeAsync([first, first], _ct);
+        await store.MergeAsync([quick], _ct);
+        await RestartAsync();
+        await store.MergeAsync([quick], _ct);
+        var pending = (await store.PendingAsync(_ct)).Single();
+        pending.LocalRevision.Should().Be(alreadySynced ? local.LocalRevision : local.LocalRevision + 1);
+        pending.PendingDetails.Should().Be(local.PendingDetails);
+        pending.TapHistory.Should().Be(local.TapHistory);
+        await store.MergeAsync([first, first, quick], _ct);
         var retry = (await store.PendingAsync(_ct)).Single();
-        retry.LocalRevision.Should().Be(local.LocalRevision + 1);
+        retry.LocalRevision.Should().Be(pending.LocalRevision + 1);
         retry.TapHistory.Should().Be(local.TapHistory);
         retry.Drafts().Should().BeEmpty();
         var fish = (await _catches.GetDirtyAsync(_ct)).Single();

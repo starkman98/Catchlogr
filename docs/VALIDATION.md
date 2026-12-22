@@ -171,9 +171,12 @@ download including device ticks and remove only after undoing the rest.
 The same lost-reply test repeats with one tap, six earlier fish in an
 approximate interval and three with unknown timing. It checks all ten
 correction targets and the original metadata after a fresh download.
-The overlap test pauses two conversion PUTs after reading the same tally,
-discards the first reply and checks that foreground sync resolves the conflict
-with two distinct details, no quick fish and no pending writes.
+The overlap test pauses two PUTs after reading the same tally and discards
+the first reply. A quick addition followed by conversion leaves one detail.
+Two conversions leave two distinct details. Foreground sync clears all
+pending writes with no quick fish left in either case. PostgreSQL exercises
+the actual rollback. For the quick-only first PUT, EF InMemory lacks rollback,
+so the test injects the conflict before inserting the detail.
 The fixture exercises authenticated cross-account requests and commits a competing
 private create between lookup and insert for both same-owner and foreign
 collisions. Portable Mobile tests inject a private list outage on a clean

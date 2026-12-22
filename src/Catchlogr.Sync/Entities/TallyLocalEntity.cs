@@ -45,6 +45,9 @@ public sealed class TallyLocalEntity : ILocalSyncRow
     /// <summary>Ordered quick operations, retained across removal and recreation.</summary>
     public string? TapHistory { get; set; }
 
+    /// <summary>Length of the confirmed operation prefix. Older SQLite rows start with no known prefix.</summary>
+    public int? ConfirmedTapCount { get; set; }
+
     /// <summary>Local receipts for surplus minus commands that never changed the server state.</summary>
     public string? EmptyUndoIds { get; set; }
 

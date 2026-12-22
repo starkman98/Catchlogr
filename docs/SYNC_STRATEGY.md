@@ -203,10 +203,13 @@ draft. A draft marked deleted skips the insert and still consumes its unit.
 
 A matching acknowledgement clears the pending drafts. If overlapping PUTs
 conflict, an older snapshot for the same tally can confirm part of the work.
-Its operations must exactly match the beginning of the local history. Only
-newly confirmed drafts are cleared. This advances the dirty revision once
-so foreground sync can retry the remaining work after a conflict. Repeated
-snapshots and divergent histories do not trigger this retry.
+Its operations must exactly match the beginning of the local history.
+SQLite records the confirmed prefix length in the account database. Existing
+rows gain a nullable count on upgrade and start with no known prefix. With
+a pending detail, a longer confirmed prefix advances the dirty revision once
+so foreground sync can retry after a conflict. A quick-only prefix keeps
+the draft queued. Only confirmed detail markers clear their drafts.
+Repeated, shorter and divergent histories cannot unlock another retry.
 
 Before ordinary catch
 updates, sync looks up unlinked conversions in the authenticated catch list
