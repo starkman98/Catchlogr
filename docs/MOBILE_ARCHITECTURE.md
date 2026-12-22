@@ -207,14 +207,21 @@ outing and catches if the local trip ID and account activation still match.
 This includes returning from a cancelled catch draft before a recovered
 fish reaches SQLite. Refresh completion leaves an open editor, History or
 another outing alone. **History** or Back from details returns to the list.
-Ending the active outing returns to idle.
+Ending the active outing returns to idle if details are still open. Leaving
+details invalidates pending catch confirmations and prevents a late reload
+from navigating back over an editor.
 
 Trip details and editors keep the activation that opened the page. Signing
 out invalidates pending end choices, saves and catch deletion confirmations,
 even if the same account signs back in. Reopening details for that same
 account starts a fresh load and tally queue. Local writes check the activation
 inside the SQLite transaction. Late completions cannot reload details or
-navigate back in the next account. Camera captures use the original account’s
+navigate back in the next account. A late Shell query cannot open a catch
+from another activation. Only the latest trip or catch query populates its form.
+
+The catch form disables other actions during camera capture, photo removal,
+Save and Cancel. Saving keeps the selected photo. Cancel discards a new
+capture and keeps the original photo. Camera captures use the original account’s
 photo directory and discard staged files if that activation closes during copying.
 
 Water, coordinates, notes and catches are optional. History shows the local

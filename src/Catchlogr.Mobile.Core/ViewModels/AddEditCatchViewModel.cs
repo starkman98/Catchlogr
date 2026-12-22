@@ -47,7 +47,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     [ObservableProperty] public partial bool CanChooseSpecies { get; private set; } = true;
 
     private bool _firstCatch;
-    private bool _saved;
+    private bool _finished;
     private int _tripLocalId;
     private int _catchLocalId;
     internal TimeZoneInfo DeviceZone { get; init; } = TimeZoneInfo.Local;
@@ -167,45 +167,64 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <inheritdoc/>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        if (!_account.IsCurrent)
+        {
+            DiscardAccount();
+            return;
+        }
+        _ = _account.RunAsync(() => OpenDraftAsync(query));
+    }
+
+    private Task OpenDraftAsync(IDictionary<string, object> query)
+    {
+        // An in-flight save or removal owns its path until it completes.
+        var scope = _scope;
+        var abandoned = !IsBusy && !_finished && _photoChanged ? LocalPhotoPath : null;
+        var load = ReadDraftAsync(query);
+        return abandoned is null ? load : Task.WhenAll(load, DiscardCapturesAsync(scope, [abandoned]));
+    }
+
+    private Task ReadDraftAsync(IDictionary<string, object> query)
+    {
         SupersedeLoad();
         _scope = _data.Choices.Scope;
-        _selected = null;
-        _saved = false;
+        _finished = false;
         _createId = Guid.NewGuid();
         _ = Picker.RefreshCommand.ExecuteAsync(null);
         _tripLocalId = GetQueryInt(query, "tripLocalId");
-        _catchLocalId = GetQueryInt(query, "catchLocalId");
-
-        _firstCatch = GetQueryInt(query, "firstCatch") == 1 && _tripLocalId == 0 && !IsEditMode;
-        if (query.ContainsKey("source") || query.ContainsKey("tally"))
+        var id = GetQueryInt(query, "catchLocalId");
+        var counted = query.ContainsKey("source") || query.ContainsKey("tally");
+        _firstCatch = !counted && GetQueryInt(query, "firstCatch") == 1 && _tripLocalId == 0 && id == 0;
+        ResetForm();
+        if (counted)
         {
-            _firstCatch = false;
-            ResetForm();
             _source = QueryGuid(query, "source");
             _tally = QueryGuid(query, "tally");
-            _ = LoadCatchAsync(0, _loadVersion);
+            return LoadCatchAsync(0, _loadVersion);
         }
-        else if (_catchLocalId > 0)
-            _ = LoadCatchAsync(_catchLocalId, _loadVersion);
-        else
-            ResetForm();
+        _catchLocalId = id;
+        if (id > 0) return LoadCatchAsync(id, _loadVersion);
+        OnPropertyChanged(nameof(IsEditMode));
+        return Task.CompletedTask;
     }
-
-    private bool IsBusyOrSaved => IsBusy || _saved;
 
     /// <summary>Validates and saves the catch locally, then navigates back.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
-    private async Task SaveAsync(CancellationToken ct)
+    private Task SaveAsync(CancellationToken ct) =>
+        CanSave ? RunDraftActionAsync(() => SaveFormAsync(ct)) : Task.CompletedTask;
+
+    private async Task RunDraftActionAsync(Func<Task> action)
     {
-        if (IsBusyOrSaved || !CanSave) return;
+        if (IsBusy || _finished) return;
+        var version = _loadVersion;
         IsBusy = true;
         try
         {
-            await _account.RunAsync(() => SaveFormAsync(ct));
+            await _account.RunAsync(action);
         }
         finally
         {
-            IsBusy = false;
+            if (version == _loadVersion) IsBusy = false;
         }
     }
 
@@ -225,20 +244,26 @@ public partial class AddEditCatchViewModel : BaseViewModel
             else
                 await AddNewCatchAsync(ct);
             if (!IsCurrent(version)) return;
-            _saved = true;
+            _finished = true;
         }
         catch (TripValidationException ex)
         {
-            if (!_account.IsCurrent) return;
+            if (!IsCurrent(version)) return;
             await _interaction.DisplayAlertAsync("Validation", ex.Message, "OK");
             return;
         }
         catch (IOException)
         {
+            if (!IsCurrent(version)) return;
             await _interaction.DisplayAlertAsync("Save failed", "Couldn’t save the catch on this device. Try again.", "OK");
             return;
         }
 
+        await FinishSaveAsync(version);
+    }
+
+    private async Task FinishSaveAsync(int version)
+    {
         await _photoCaptureService.DeleteAsync(_localPhotoPathPendingDeletion);
         if (!IsCurrent(version)) return;
         _localPhotoPathPendingDeletion = null;
@@ -258,19 +283,23 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     /// <summary>Navigates back without saving.</summary>
     [RelayCommand]
-    private async Task CancelAsync()
+    private Task CancelAsync() => RunDraftActionAsync(DiscardDraftAsync);
+
+    private async Task DiscardDraftAsync()
     {
         var version = _loadVersion;
-        if (IsBusyOrSaved || !_account.IsCurrent) return;
+        if (!IsCurrent(version)) return;
         if (!string.Equals(LocalPhotoPath, _originalLocalPhotoPath, StringComparison.Ordinal))
             await _photoCaptureService.DeleteAsync(LocalPhotoPath);
 
-        if (IsCurrent(version)) await _navigator.GoToAsync("..");
+        if (!IsCurrent(version)) return;
+        _finished = true;
+        await _navigator.GoToAsync("..");
     }
 
     /// <summary>Opens the device camera and stores the captured photo privately.</summary>
     [RelayCommand]
-    private Task CapturePhotoAsync() => _account.RunAsync(CaptureForDraftAsync);
+    private Task CapturePhotoAsync() => RunDraftActionAsync(CaptureForDraftAsync);
 
     private async Task CaptureForDraftAsync()
     {
@@ -298,19 +327,35 @@ public partial class AddEditCatchViewModel : BaseViewModel
     {
         var version = _loadVersion;
         var scope = _scope;
+        var previous = _photoChanged ? LocalPhotoPath : null;
         var path = await _photoCaptureService.CaptureAsync();
+        if (!IsCurrent(version))
+        {
+            await DiscardCapturesAsync(scope, [previous, path]);
+            return;
+        }
         if (path is null) return;
-
-        if (IsCurrent(version)) await RetirePhotoAsync();
+        await RetirePhotoAsync();
         if (IsCurrent(version))
             SetPhoto(path);
-        else if (_account.IsCurrent && scope == _data.Choices.Scope)
+        else
+            await DiscardCapturesAsync(scope, [path]);
+    }
+
+    private async Task DiscardCapturesAsync(object? scope, IEnumerable<string?> paths)
+    {
+        foreach (var path in paths.OfType<string>())
+        {
+            if (!_account.IsCurrent || scope != _data.Choices.Scope) return;
             await _photoCaptureService.DeleteAsync(path);
+        }
     }
 
     /// <summary>Removes the selected photo from this catch.</summary>
     [RelayCommand]
-    private async Task RemovePhotoAsync()
+    private Task RemovePhotoAsync() => RunDraftActionAsync(RemoveDraftPhotoAsync);
+
+    private async Task RemoveDraftPhotoAsync()
     {
         var version = _loadVersion;
         if (!IsCurrent(version)) return;
@@ -359,9 +404,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
         try
         {
             var row = await ReadCatchAsync(id, load.Token);
-            if (version != _loadVersion)
-                return;
-            if (row is not null && _scope == _data.Choices.Scope)
+            if (!IsCurrent(version)) return;
+            if (row is not null)
             {
                 if (id == 0) _selected = row;
                 PopulateForm(row);
@@ -553,6 +597,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         SupersedeLoad();
         _tripLocalId = 0;
         ResetForm();
+        OnPropertyChanged(nameof(IsEditMode));
         CanSave = false;
     }
 
@@ -588,7 +633,6 @@ public partial class AddEditCatchViewModel : BaseViewModel
         BaitWeightGrams = null;
         BaitLengthMm = null;
         Title = _firstCatch ? "First catch of a new trip" : "New Catch";
-        OnPropertyChanged(nameof(IsEditMode));
     }
 
     private static Guid QueryGuid(IDictionary<string, object> query, string key) =>

@@ -36,6 +36,8 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private AccountBinding _account;
     private readonly TripRefresh? _refresh;
+    // Reloading the same page preserves its visit. A departure invalidates pending UI work.
+    private object? _visit = new();
     private int _loadVersion;
     private int _tripLocalId;
 
@@ -148,6 +150,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             {
                 if (id == _tripLocalId || !TryEnterAccount()) return;
                 ++_loadVersion;
+                if (_visit is not null) _visit = new();
                 Tallies?.Clear();
                 _tripLocalId = id;
                 if (_refresh?.IsVisible(LoadAsync) == true)
@@ -187,6 +190,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         if (_account.IsCurrent) return true;
         var next = _refresh?.Bind();
         if (next is not { IsCurrent: true } || next.Owner?.UserId != _account.Owner?.UserId) return false;
+        if (_visit is not null) _visit = new();
         _account = next;
         return true;
     }
@@ -195,6 +199,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     public Task OnPageAppearingAsync(CancellationToken ct = default)
     {
         if (!TryEnterAccount()) return Task.CompletedTask;
+        _visit ??= new();
         _refresh?.Show(_tripLocalId, LoadAsync);
         return LoadAsync(ct);
     }
@@ -203,6 +208,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     public void OnPageDisappearing()
     {
         ++_loadVersion;
+        _visit = null;
         _refresh?.Hide(LoadAsync);
         Tallies?.Clear();
     }
@@ -293,13 +299,17 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         _account.RunAsync(() => ResolveTripAsync(active, end, ct));
 
     private bool IsSelected(int id, AccountActivation? owner) =>
-        id == _tripLocalId && (_refresh is null || _refresh.IsCurrent(owner));
+        _visit is not null && id == _tripLocalId && _account.Owner == owner && _account.IsCurrent;
+
+    private bool IsCurrentVisit(object? visit) =>
+        visit is not null && visit == _visit && _account.IsCurrent;
 
     private async Task ResolveTripAsync(bool active, DateTime? end, CancellationToken ct)
     {
         if (IsBusy) return;
         var id = _tripLocalId;
         var owner = _account.Owner;
+        var visit = _visit;
         var closing = active ? null : owner?.Taps;
         if (closing?.TryStopInput(id) == false) return;
         IsBusy = true;
@@ -312,11 +322,11 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             trip.IsActive = active;
             await _tripRepo.UpdateAsync(trip, ct);
             closing = null; // A later reload or navigation failure must not reopen input.
-            await ReloadResolvedAsync(id, owner, wasActive && !active, ct);
+            await ReloadResolvedAsync((id, owner), visit, wasActive && !active, ct);
         }
         catch (TripValidationException ex)
         {
-            if (IsSelected(id, owner)) await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+            if (IsCurrentVisit(visit)) await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
         }
         finally
         {
@@ -325,11 +335,12 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
     }
 
-    private async Task ReloadResolvedAsync(int id, AccountActivation? owner, bool returnToTrips, CancellationToken ct)
+    private async Task ReloadResolvedAsync((int Id, AccountActivation? Owner) trip, object? visit,
+        bool returnToTrips, CancellationToken ct)
     {
-        if (!IsSelected(id, owner)) return;
+        if (!IsSelected(trip.Id, trip.Owner)) return;
         await LoadAsync(ct);
-        if (returnToTrips && IsSelected(id, owner)) await ReturnToTripsAsync();
+        if (returnToTrips && IsCurrentVisit(visit)) await ReturnToTripsAsync();
     }
 
     private void PopulateWeather(FishingTripLocalEntity trip)
@@ -377,14 +388,15 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     [RelayCommand]
     private async Task SyncAsync()
     {
-        if (!await _syncLock.WaitAsync(0))
+        var visit = _visit;
+        if (!IsCurrentVisit(visit) || !await _syncLock.WaitAsync(0))
             return;
 
         try
         {
             IsRefreshing = true;
             await _syncOrchestrator.SyncAsync();
-            await LoadAsync();
+            if (IsCurrentVisit(visit)) await LoadAsync();
         }
         catch (OperationCanceledException)
         {
@@ -397,31 +409,39 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
     }
 
+    private Task NavigateAsync(string route) =>
+        IsCurrentVisit(_visit) ? _navigator.GoToAsync(route) : Task.CompletedTask;
+
     /// <summary>Returns to the list for its guarded sign-out flow.</summary>
     [RelayCommand]
-    private Task ReturnToTripsAsync() => _navigator.GoToAsync("..");
+    private Task ReturnToTripsAsync() => NavigateAsync("..");
 
     /// <summary>Navigates to the edit page for the selected trip.</summary>
     [RelayCommand]
-    private async Task EditTripAsync()
-        => await _navigator.GoToAsync($"AddEditFishingTripPage?localId={_tripLocalId}");
+    private Task EditTripAsync()
+        => NavigateAsync($"AddEditFishingTripPage?localId={_tripLocalId}");
 
     /// <summary>Navigates to the add catch page for the selected trip.</summary>
     [RelayCommand]
-    private async Task AddCatchAsync()
-        => await _navigator.GoToAsync(AppRoutes.NewCatch(_tripLocalId));
+    private Task AddCatchAsync()
+        => NavigateAsync(AppRoutes.NewCatch(_tripLocalId));
 
     [RelayCommand]
     private Task DetailAsync(TallyRow row)
     {
         if (Tallies?.CanDetail(row) != true || row.Selected is not { } choice) return Task.CompletedTask;
-        return _navigator.GoToAsync($"{AppRoutes.NewCatch(_tripLocalId)}&tally={choice.Tally}&source={choice.Addition}");
+        return NavigateAsync($"{AppRoutes.NewCatch(_tripLocalId)}&tally={choice.Tally}&source={choice.Addition}");
     }
 
     /// <summary>Navigates to the edit catch page for the selected catch.</summary>
     [RelayCommand]
-    private async Task SelectCatchAsync(CatchLocalEntity localCatch)
-        => await _navigator.GoToAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}&catchLocalId={localCatch.Id}");
+    private Task SelectCatchAsync(CatchLocalEntity localCatch) =>
+        IsDisplayed(localCatch)
+            ? NavigateAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}&catchLocalId={localCatch.Id}")
+            : Task.CompletedTask;
+
+    private bool IsDisplayed(CatchLocalEntity fish) =>
+        fish.FishingTripLocalId == _tripLocalId && Catches.Contains(fish);
 
     /// <summary>Soft-deletes a catch after confirmation.</summary>
     [RelayCommand]
@@ -430,22 +450,21 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
 
     private async Task ConfirmDeleteAsync(CatchLocalEntity localCatch)
     {
-        var id = _tripLocalId;
-        var owner = _account.Owner;
-        bool IsDisplayed() => IsSelected(id, owner) && localCatch.FishingTripLocalId == id && Catches.Contains(localCatch);
-        if (!IsDisplayed()) return;
+        var visit = _visit;
+        bool CanDelete() => IsCurrentVisit(visit) && IsDisplayed(localCatch);
+        if (!CanDelete()) return;
         var confirmed = await _interaction.DisplayAlertAsync(
             "Delete catch",
             $"Delete \"{localCatch.Species}\"?",
             "Delete",
             "Cancel");
 
-        if (!confirmed || !IsDisplayed())
+        if (!confirmed || !CanDelete())
             return;
 
         await _catchRepo.DeleteAsync(localCatch.Id);
-        if (!IsSelected(id, owner)) return;
+        if (!IsCurrentVisit(visit)) return;
         await _photoCaptureService.DeleteAsync(localCatch.LocalPhotoPath);
-        if (IsSelected(id, owner)) await LoadAsync();
+        if (IsCurrentVisit(visit)) await LoadAsync();
     }
 }

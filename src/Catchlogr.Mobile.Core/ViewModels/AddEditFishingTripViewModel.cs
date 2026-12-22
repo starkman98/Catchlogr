@@ -26,6 +26,8 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private readonly ILocationSearchApiClient _locationSearchApiClient;
     private readonly ILogger<AddEditFishingTripViewModel> _logger;
     private int _localId;
+    private int _queryVersion;
+    private bool _loadedTrip;
     private TripTiming _loaded;
     private (DateTime Date, TimeSpan Time)? _originalPicker;
     private (DateTime Date, TimeSpan Time)? PlanPicker => HasPlan ? (PlanDate, PlanTime) : null;
@@ -122,8 +124,9 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     {
         set
         {
-            if (int.TryParse(value, out var id) && id > 0)
-                _loading = _account.RunAsync(() => LoadTripAsync(id));
+            if (IsBusy || !int.TryParse(value, out var id) || id <= 0) return;
+            var version = ++_queryVersion;
+            _loading = _account.RunAsync(() => LoadTripAsync(id, version));
         }
     }
 
@@ -161,12 +164,27 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
 
     /// <summary>Validates and saves the trip locally, then navigates back.</summary>
     [RelayCommand]
-    private Task SaveAsync() => _account.RunAsync(SaveTripAsync);
+    private Task SaveAsync() => RunEditorActionAsync(SaveTripAsync);
+
+    private async Task RunEditorActionAsync(Func<Task> action)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            await _account.RunAsync(action);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     private async Task SaveTripAsync()
     {
         await _loading;
         if (!_account.IsCurrent) return;
+        if (IsEditMode && !_loadedTrip) return;
         if (string.IsNullOrWhiteSpace(Name))
         {
             await _interaction.DisplayAlertAsync("Validation", "Name is required.", "OK");
@@ -205,8 +223,11 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
 
     /// <summary>Navigates back without saving.</summary>
     [RelayCommand]
-    private async Task CancelAsync()
-        => await _account.RunAsync(() => _navigator.GoToAsync(".."));
+    private Task CancelAsync() => RunEditorActionAsync(() =>
+    {
+        ++_queryVersion;
+        return _navigator.GoToAsync("..");
+    });
 
     /// <summary>Captures the current device coordinates for weather lookup.</summary>
     [RelayCommand]
@@ -341,11 +362,14 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private async Task LoadTripAsync(int id)
+    private async Task LoadTripAsync(int id, int version)
     {
         _localId = id;
+        _loadedTrip = false;
         var trip = await _repository.GetByIdAsync(id);
-        if (trip is null || !_account.IsCurrent) return;
+        if (version != _queryVersion || !_account.IsCurrent) return;
+        if (trip is null) return;
+        _loadedTrip = true;
 
         Name = trip.Name;
         LocationName = trip.LocationName;

@@ -175,6 +175,41 @@ public sealed class PortableTripViewModelTests
             row.Note.Should().Be("Quiet");
     }
 
+    /// <summary>A slower previous query cannot replace the current trip's private fields.</summary>
+    [Fact]
+    public async Task Edit_SupersededLoadCannotOverwriteSelectedTrip()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var first = new TaskCompletionSource<FishingTripLocalEntity?>();
+        var trip = new FishingTripLocalEntity { Id = 2, Name = "Second", StartTime = DateTime.UtcNow.AddDays(-1) };
+        repository.GetByIdAsync(1, Arg.Any<CancellationToken>()).Returns(first.Task);
+        repository.GetByIdAsync(2, Arg.Any<CancellationToken>()).Returns(trip);
+        var editor = Create(repository, Substitute.For<IAppNavigator>());
+        editor.LocalIdQuery = "1";
+        editor.LocalIdQuery = "2";
+        first.SetResult(new() { Id = 1, Name = "First", Note = "Private", StartTime = trip.StartTime });
+        await editor.SaveCommand.ExecuteAsync(null);
+        trip.Name.Should().Be("Second");
+        trip.Note.Should().BeNull();
+        await repository.Received(1).UpdateAsync(trip, Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Cancel cannot navigate away a second time while a trip is being saved.</summary>
+    [Fact]
+    public async Task Save_PendingCommitAndCancelOnlyPopOnce()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var commit = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        repository.AddAsync(Arg.Any<FishingTripLocalEntity>(), Arg.Any<CancellationToken>()).Returns(commit.Task);
+        var nav = Substitute.For<IAppNavigator>();
+        var editor = Create(repository, nav);
+        var pending = editor.SaveCommand.ExecuteAsync(null);
+        await editor.CancelCommand.ExecuteAsync(null);
+        commit.SetResult(1);
+        await pending;
+        await nav.Received(1).GoToAsync("..", Arg.Any<CancellationToken>());
+    }
+
     private static AddEditFishingTripViewModel Create(
         IFishingTripLocalRepository repository,
         IAppNavigator navigator,
