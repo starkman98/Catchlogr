@@ -352,8 +352,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         local.WeatherDescription = remote.WeatherDescription;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;
-        local.StartTime = remote.StartTime;
-        local.EndTime = remote.EndTime;
+        local.StartTime = LocalIntent.PreservePrecision(local.StartTime, remote.StartTime);
+        local.EndTime = LocalIntent.PreservePrecision(local.EndTime, remote.EndTime);
         local.IsActive = remote.IsActive;
         local.Note = remote.Note;
         local.LastModifiedUtc = remote.LastModified;

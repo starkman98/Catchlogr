@@ -50,12 +50,13 @@ internal sealed class TripWindow(IFishingTripLocalRepository trips, IFishingTrip
     }
 
     private static bool Contains(FishingTripResponse trip, DateTime time)
-        => time >= trip.StartTime && time <= (trip.EndTime ?? DateTime.MaxValue);
+        => new TripTimeBounds(trip.StartTime, trip.EndTime).Contains(time);
 
     private static UpdateFishingTripRequest Expand(FishingTripResponse remote, FishingTripLocalEntity local)
     {
-        var start = local.StartTime < remote.StartTime ? local.StartTime : remote.StartTime;
-        var end = local.EndTime is null || local.EndTime > remote.EndTime ? local.EndTime : remote.EndTime;
+        var bounds = new TripTimeBounds(remote.StartTime, remote.EndTime);
+        var start = local.StartTime < bounds.First ? local.StartTime : remote.StartTime;
+        var end = local.EndTime is null || local.EndTime > bounds.Last ? local.EndTime : remote.EndTime;
         return new(remote.Name, remote.LocationName, remote.WaterTemp, remote.WeatherDescription,
             remote.Latitude, remote.Longitude, start, end, remote.Note, remote.IsActive);
     }

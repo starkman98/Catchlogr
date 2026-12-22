@@ -1,3 +1,4 @@
+using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.ValueObjects;
@@ -29,9 +30,12 @@ public class FishingTripRepository : IFishingTripRepository
 
     /// <inheritdoc/>
     public Task<bool> ExcludesCatchesAsync(FishingTrip trip, CancellationToken ct)
-        => _context.FishingTrips.Where(t => t.Id == trip.Id && t.UserId == trip.UserId)
+    {
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
+        return _context.FishingTrips.Where(t => t.Id == trip.Id && t.UserId == trip.UserId)
             .SelectMany(t => t.Catches)
-            .AnyAsync(c => c.CaughtAt < trip.StartTime || c.CaughtAt > trip.EndTime, ct);
+            .AnyAsync(c => c.CaughtAt < bounds.First || c.CaughtAt > bounds.Last, ct);
+    }
 
     /// <inheritdoc/>
     public Task<bool?[]> GetOtherActivityFlagsAsync(Guid userId, Guid exceptId, CancellationToken ct)

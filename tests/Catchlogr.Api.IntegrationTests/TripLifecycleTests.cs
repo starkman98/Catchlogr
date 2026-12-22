@@ -18,11 +18,83 @@ public sealed class TripLifecycleTests
     {
         await factory.InitializeAsync(ct);
         using var client = factory.CreateClient();
-        const string email = "outing@example.com";
+        var email = $"outing-{Guid.NewGuid():N}@example.com";
         await RegisterConfirmedAsync(factory, client, email);
         var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
         await services.GetRequiredService<ILocalDatabase>().ActivateAsync(user.Id, ct);
         return user.Id;
+    }
+
+    private static DevHostSession CorrectionSession(CatchlogrApiFactory factory, bool loseReply, Action onDrop)
+    {
+        var dropped = false;
+        bool Interrupt(HttpRequestMessage request)
+        {
+            if (request.Method != HttpMethod.Put || dropped)
+                return false;
+            dropped = loseReply && request.RequestUri!.AbsolutePath.StartsWith("/api/fishing-trips/", StringComparison.Ordinal);
+            if (dropped)
+                onDrop();
+            return dropped;
+        }
+        return DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), Interrupt))));
+    }
+
+    /// <summary>Full-tick equality must survive a PostgreSQL round trip and a lost widening reply.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EndBoundaryCorrection(bool loseReply)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        var dropped = false;
+        await using var session = CorrectionSession(factory, loseReply, () => dropped = true);
+        var services = session.Services;
+        var userId = await SignInAsync(factory, services, ct);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var day = DateTime.UtcNow.Date.AddDays(-1);
+        var end = day.AddHours(11).AddTicks(1234567);
+        var storedEnd = socket is null ? end : end.AddTicks(-7);
+        var id = await trips.AddAsync(new() { Name = "History", StartTime = day.AddHours(8), EndTime = day.AddHours(9) }, ct);
+        var key = await catches.AddAsync(new() { FishingTripLocalId = id, Species = "Pike", CaughtAt = day.AddHours(8.5) }, ct);
+        await sync.RefreshAsync(ct);
+        var trip = (await trips.GetByIdAsync(id, ct))!;
+        var fish = (await catches.GetByIdAsync(key, ct))!;
+        var fishId = Guid.Parse(fish.ServerId!);
+        trip.EndTime = end;
+        await trips.UpdateAsync(trip, ct);
+        fish.CaughtAt = end;
+        await catches.UpdateAsync(fish, ct);
+        trip.StartTime = day.AddHours(10);
+        await trips.UpdateAsync(trip, ct);
+        await trips.AddAsync(new() { Name = "Next" }, ct);
+        await sync.RefreshAsync(ct);
+        dropped.Should().Be(loseReply);
+        var api = services.GetRequiredService<IFishingTripApiClient>();
+        (await api.GetAllAsync(ct)).Single().EndTime.Should().Be(storedEnd);
+        await db.CloseAsync(ct);
+        await db.ActivateAsync(userId, ct);
+        await sync.RefreshAsync(ct);
+        await sync.RefreshAsync(ct);
+        await sync.RefreshAsync(ct);
+        (await catches.GetDirtyAsync(ct)).Should().BeEmpty();
+        (await trips.GetDirtyAsync(ct)).Should().BeEmpty();
+        var rows = await api.GetAllAsync(ct);
+        rows.Should().HaveCount(2).And.ContainSingle(t => t.IsActive == true && t.Name == "Next");
+        var first = rows.Single(t => t.IsActive == false);
+        first.StartTime.Should().Be(trip.StartTime);
+        first.EndTime.Should().Be(storedEnd);
+        (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(ct)).Should()
+            .ContainSingle(c => c.Id == fishId && c.FishingTripId == first.Id && c.CaughtAt == storedEnd);
+        (await catches.GetByTripIdAsync(id, ct)).Should()
+            .ContainSingle(c => c.Id == key && c.ServerId == fish.ServerId && c.CaughtAt == end);
+        (await trips.GetByIdAsync(id, ct))!.EndTime.Should().Be(end);
     }
 
     /// <summary>Moving a fish outside the old server window cannot block the next outing.</summary>
@@ -34,17 +106,7 @@ public sealed class TripLifecycleTests
         var ct = TestContext.Current.CancellationToken;
         using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
         var dropped = false;
-        bool Interrupt(HttpRequestMessage request)
-        {
-            if (!loseWidenReply || dropped)
-                return false;
-            if (request.Method != HttpMethod.Put)
-                return false;
-            dropped = request.RequestUri!.AbsolutePath.StartsWith("/api/fishing-trips/", StringComparison.Ordinal);
-            return dropped;
-        }
-        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
-            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), Interrupt))));
+        await using var session = CorrectionSession(factory, loseWidenReply, () => dropped = true);
         var services = session.Services;
         var userId = await SignInAsync(factory, services, ct);
         var db = services.GetRequiredService<ILocalDatabase>();

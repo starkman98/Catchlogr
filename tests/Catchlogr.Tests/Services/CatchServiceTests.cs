@@ -199,6 +199,25 @@ public class CatchServiceTests
             .Should().ThrowAsync<NotFoundException>();
     }
 
+    /// <summary>Adjacent microseconds remain outside the inclusive API interval.</summary>
+    [Fact]
+    public async Task InclusiveBounds_CompareMicrosecondsWithoutChangingInput()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var start = DateTime.UtcNow.Date.AddDays(-1);
+        var end = start.AddHours(1);
+        var trip = BuildTrip("History");
+        trip.StartTime = start.AddTicks(7);
+        trip.EndTime = end;
+        _tripRepo.GetByIdAsync(trip.Id, _userId, ct).Returns(trip);
+        Task<CatchResponse> Add(DateTime time) =>
+            _sut.CreateAsync(trip.Id, BuildCreateRequest() with { CaughtAt = time }, ct);
+        (await Add(start)).CaughtAt.Should().Be(start);
+        (await Add(end.AddTicks(9))).CaughtAt.Should().Be(end.AddTicks(9));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => Add(start.AddTicks(-1)));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => Add(end.AddTicks(10)));
+    }
+
     private static Catch BuildCatch(string species = "Test species", Guid? id = null, Guid? tridId = null) => new()
     {
         Id = id ?? Guid.NewGuid(),

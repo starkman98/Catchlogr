@@ -1,3 +1,4 @@
+using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Application.Validators;
 using Catchlogr.Sync.Entities;
 using SQLite;
@@ -20,10 +21,11 @@ internal static class TripRules
             throw new TripValidationException(error);
         if (trip.IsActive == true)
             ValidateStart(db, trip.Id);
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
         if (trip.Id != 0 && db.ExecuteScalar<int>("""
             SELECT COUNT(*) FROM CatchLocalEntity WHERE FishingTripLocalId = ? AND IsDeleted = 0
             AND (CaughtAt < ? OR CaughtAt > ?)
-            """, trip.Id, trip.StartTime, trip.EndTime) > 0)
+            """, trip.Id, bounds.First, bounds.Last) > 0)
             throw new TripValidationException("Trip times must include all catches.");
     }
 

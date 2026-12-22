@@ -1,3 +1,4 @@
+using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Sync.Entities;
 
 namespace Catchlogr.Mobile.Core.Data;
@@ -8,7 +9,7 @@ internal static class CatchParent
     {
         if (parent is not { IsDeleted: false })
             throw new TripValidationException("This trip is no longer available.");
-        if (caughtAt < parent.StartTime || caughtAt > parent.EndTime)
+        if (!new TripTimeBounds(parent.StartTime, parent.EndTime).Contains(caughtAt))
             throw new TripValidationException("Choose a catch time within this trip.");
         return parent;
     }

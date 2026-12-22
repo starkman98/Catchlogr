@@ -19,6 +19,7 @@ namespace Catchlogr.Api.IntegrationTests;
 /// </summary>
 public sealed class CatchlogrApiFactory : WebApplicationFactory<Program>
 {
+    private readonly string? _postgresSocket;
     private readonly TimeSpan? _bearerTokenLifetime;
     private readonly bool _requireConfirmedEmail;
     private readonly string _rootDirectory = Path.Combine(
@@ -29,12 +30,14 @@ public sealed class CatchlogrApiFactory : WebApplicationFactory<Program>
         $"Catchlogr-{Guid.NewGuid():N}";
 
     /// <summary>
-    /// Initializes a test host with optional token lifetime and confirmation policy.
+    /// Initializes a test host with optional token lifetime, confirmation policy and disposable PostgreSQL socket.
     /// </summary>
     public CatchlogrApiFactory(
         TimeSpan? bearerTokenLifetime = null,
-        bool requireConfirmedEmail = false)
+        bool requireConfirmedEmail = false,
+        string? postgresSocket = null)
     {
+        _postgresSocket = postgresSocket;
         _bearerTokenLifetime = bearerTokenLifetime;
         _requireConfirmedEmail = requireConfirmedEmail;
     }
@@ -49,7 +52,8 @@ public sealed class CatchlogrApiFactory : WebApplicationFactory<Program>
         Directory.CreateDirectory(_rootDirectory);
         using var scope = Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<CatchlogrDbContext>();
-        await database.Database.EnsureCreatedAsync(ct);
+        if (_postgresSocket is null)
+            await database.Database.EnsureCreatedAsync(ct);
     }
 
     /// <inheritdoc/>
@@ -78,9 +82,7 @@ public sealed class CatchlogrApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<CatchlogrDbContext>>();
             services.RemoveAll<
                 IDbContextOptionsConfiguration<CatchlogrDbContext>>();
-            services.AddDbContext<CatchlogrDbContext>(options =>
-                options.UseInMemoryDatabase(
-                    _databaseName));
+            services.AddDbContext<CatchlogrDbContext>(ConfigureDatabase);
             if (_bearerTokenLifetime.HasValue)
             {
                 services.PostConfigure<BearerTokenOptions>(
@@ -103,6 +105,22 @@ public sealed class CatchlogrApiFactory : WebApplicationFactory<Program>
                 new LocalPhotoStorage(
                     Path.Combine(_rootDirectory, "private-photos")));
         });
+    }
+
+    private void ConfigureDatabase(DbContextOptionsBuilder options)
+    {
+        if (_postgresSocket is null)
+        {
+            options.UseInMemoryDatabase(_databaseName);
+            return;
+        }
+
+        if (!Path.IsPathFullyQualified(_postgresSocket) || !File.Exists(Path.Combine(_postgresSocket, ".s.PGSQL.5432")))
+            throw new InvalidOperationException("The disposable PostgreSQL socket is missing.");
+        options.UseNpgsql(new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = _postgresSocket, Username = "postgres", Database = "postgres", Pooling = false
+        }.ConnectionString);
     }
 
     /// <inheritdoc/>

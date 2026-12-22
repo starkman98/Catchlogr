@@ -405,7 +405,7 @@ public class CatchSyncService : ICatchSyncService
         local.Weight = remote.Weight;
         ApplyPhotoReference(local, remote.PhotoUrl);
         local.Note = remote.Note;
-        local.CaughtAt = remote.CaughtAt;
+        local.CaughtAt = LocalIntent.PreservePrecision(local.CaughtAt, remote.CaughtAt);
         local.Depth = remote.Depth;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;

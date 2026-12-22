@@ -111,7 +111,10 @@ neither value retains the previous activity flag. Clearing a known end keeps
 the trip inactive. Known ends must follow the start at PostgreSQL microsecond
 precision. The API and local store allow at most two minutes of clock skew
 ahead of the current UTC time for actual ends. Changed bounds must include
-existing catches. SQLite rechecks the live parent and catch time in the
+existing catches. Both boundary microseconds are inclusive in SQLite, sync and
+the API. A downloaded trip or catch timestamp matching the stored instant
+truncated to microseconds retains its original device ticks. Changes to a
+different microsecond replace the local value. SQLite rechecks the live parent and catch time in the
 catch write transaction. PostgreSQL serializes catch inserts and time edits
 with trip corrections on the parent row. At the API's default Read Committed
 isolation, triggers recheck both directions and a conflicting write returns 409.

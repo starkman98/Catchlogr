@@ -80,6 +80,30 @@ public sealed class CatchChronologyTests : IAsyncDisposable
         (await _catches.GetByIdAsync(id, _ct))!.CaughtAt.Should().Be(start);
     }
 
+    /// <summary>Both SQLite write directions accept a shared microsecond without rewriting exact ticks.</summary>
+    [Fact]
+    public async Task InclusiveBounds_PreserveSubMicrosecondHistory()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var start = DateTime.UtcNow.Date.AddDays(-1);
+        var end = start.AddHours(1);
+        var trip = new FishingTripLocalEntity { Name = "Lake", StartTime = start.AddTicks(7), EndTime = end };
+        await _trips.AddAsync(trip, _ct);
+        async Task<int> Add(DateTime time) => await _catches.AddAsync(new()
+            { FishingTripLocalId = trip.Id, Species = "Pike", CaughtAt = time }, _ct);
+        var early = await Add(start);
+        var late = await Add(end.AddTicks(9));
+        await Assert.ThrowsAsync<TripValidationException>(() => Add(start.AddTicks(-1)));
+        await Assert.ThrowsAsync<TripValidationException>(() => Add(end.AddTicks(10)));
+        trip.Note = "Keep both fish";
+        await _trips.UpdateAsync(trip, _ct);
+        trip.EndTime = end.AddTicks(-1);
+        await Assert.ThrowsAsync<TripValidationException>(() => _trips.UpdateAsync(trip, _ct));
+        (await _trips.GetByIdAsync(trip.Id, _ct))!.StartTime.Should().Be(start.AddTicks(7));
+        (await _catches.GetByIdAsync(early, _ct))!.CaughtAt.Should().Be(start);
+        (await _catches.GetByIdAsync(late, _ct))!.CaughtAt.Should().Be(end.AddTicks(9));
+    }
+
     /// <summary>A planned end cannot release an active slot.</summary>
     [Fact]
     public async Task FutureClosure_LeavesTripActive()

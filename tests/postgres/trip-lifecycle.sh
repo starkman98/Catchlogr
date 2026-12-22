@@ -9,10 +9,12 @@ container=
 cleanup() {
   if [[ -n "$container" ]]; then docker stop "$container" >/dev/null || true; fi
   rm -f "$tmp/base.sql" "$tmp/upgrade.sql"
-  rmdir "$tmp"
+  rmdir "$tmp/socket" "$tmp"
 }
 trap cleanup EXIT
-container=$(docker run --rm -d --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
+mkdir "$tmp/socket"
+container=$(docker run --rm -d --network none --mount "type=bind,src=$tmp/socket,dst=/var/run/postgresql" \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
 "${ef[@]}" 0 "$base" -o "$tmp/base.sql"
 "${ef[@]}" "$base" --no-build -o "$tmp/upgrade.sql"
 query() { docker exec -i "$container" psql -q -U postgres -v ON_ERROR_STOP=1; }
@@ -29,6 +31,8 @@ SQL
 query < "$tmp/upgrade.sql"
 query <<'SQL'
 DO $$
+DECLARE
+ violated text;
 BEGIN
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive" IS NULL) = 2;
  ASSERT (SELECT NOT "IsActive" AND "EndTime" IS NOT NULL FROM "FishingTrips" WHERE "Name"='Known');
@@ -39,9 +43,14 @@ BEGIN
  EXCEPTION WHEN unique_violation THEN NULL;
  END;
  BEGIN
-   UPDATE "FishingTrips" SET "EndTime"="StartTime" WHERE "Name"='Known';
+   INSERT INTO "FishingTrips" ("Id","UserId","Name","StartTime","EndTime","CreatedAt","LastModified","IsActive")
+   VALUES (gen_random_uuid(),gen_random_uuid(),'Childless',now(),now(),now(),now(),false);
    RAISE EXCEPTION 'Invalid end accepted';
- EXCEPTION WHEN check_violation THEN NULL;
+ EXCEPTION WHEN check_violation THEN
+   GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+   IF violated IS DISTINCT FROM 'CK_FishingTrip_End' THEN
+     RAISE EXCEPTION 'Unexpected constraint %', violated;
+   END IF;
  END;
  UPDATE "FishingTrips" SET "IsActive"=false WHERE "Name"='A';
  UPDATE "FishingTrips" SET "IsActive"=true WHERE "Name"='B';
@@ -59,4 +68,6 @@ BEGIN
 END $$;
 SQL
 python3 tests/postgres/trip-chronology.py "$container"
+CATCHLOGR_TRIP_TEST_SOCKET="$tmp/socket" dotnet test tests/Catchlogr.Api.IntegrationTests -m:1 \
+  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection"
 echo 'Trip lifecycle upgrade and constraints passed'
