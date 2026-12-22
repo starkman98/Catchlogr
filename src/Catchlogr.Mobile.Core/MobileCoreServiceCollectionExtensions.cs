@@ -26,6 +26,7 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddSingleton(settings.Sync);
         services.AddSingleton(settings.Database);
         services.AddSingleton<AccountSession>();
+        services.AddSingleton<TripRefresh>();
         services.AddSingleton<LocalDatabase>();
         services.AddSingleton<ILocalDatabase>(provider => provider.GetRequiredService<LocalDatabase>());
         services.AddSingleton<IAccountStorageContext>(provider => provider.GetRequiredService<LocalDatabase>());

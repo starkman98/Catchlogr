@@ -7,6 +7,7 @@ using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Mobile.Core.Services.Photos;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
+using Catchlogr.Sync.Services;
 using System.Collections.ObjectModel;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
@@ -170,7 +171,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
             if (!_firstCatch)
                 CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
             if (IsEditMode)
-                await UpdateExistingCatchAsync(caughtAtUtc);
+                await UpdateExistingCatchAsync(caughtAtUtc, ct);
             else
                 await AddNewCatchAsync(caughtAtUtc, ct);
             _saved = true;
@@ -329,20 +330,15 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private static void ValidateFirstCatch(CatchLocalEntity fish)
     {
-        var hasBait = !string.IsNullOrWhiteSpace(fish.BaitName) || !string.IsNullOrWhiteSpace(fish.BaitType)
-            || !string.IsNullOrWhiteSpace(fish.BaitColor) || fish.BaitWeightGrams.HasValue || fish.BaitLengthMm.HasValue;
-        var bait = hasBait ? new BaitDto(fish.BaitName ?? "", null, fish.BaitColor,
-            fish.BaitWeightGrams, fish.BaitLengthMm) : null;
-        var request = new CreateCatchRequest(fish.Species, fish.Length, fish.Weight, fish.PhotoUrl,
-            fish.Note, fish.CaughtAt, fish.Depth, fish.Latitude, fish.Longitude, bait);
+        var request = fish.ToCreateRequest();
         var validation = new Catchlogr.Application.Validators.CreateCatchRequestValidator().Validate(request);
         if (!validation.IsValid)
             throw new TripValidationException(validation.Errors[0].ErrorMessage);
     }
 
-    private async Task UpdateExistingCatchAsync(DateTime caughtAtUtc)
+    private async Task UpdateExistingCatchAsync(DateTime caughtAtUtc, CancellationToken ct)
     {
-        var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId);
+        var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId, ct);
         if (localCatch is null)
             return;
 
@@ -369,7 +365,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         localCatch.BaitWeightGrams = BaitWeightGrams;
         localCatch.BaitLengthMm = BaitLengthMm;
 
-        await _catchRepo.UpdateAsync(localCatch);
+        await _catchRepo.UpdateAsync(localCatch, ct);
     }
 
     private void ResetForm()

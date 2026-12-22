@@ -318,7 +318,8 @@ public sealed class SaveRetryTests : IAsyncDisposable
         network.IsInternetAvailable.Returns(true);
         var page = new FishingTripsViewModel(network, ui, _trips, _services.GetRequiredService<ISyncOrchestrator>(),
             health, Substitute.For<ILogoutService>(), Substitute.For<ILogoutDialogService>(),
-            Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance, _retry);
+            Substitute.For<IAppNavigator>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<FishingTripsViewModel>.Instance,
+            _services.GetRequiredService<TripRefresh>());
         await page.SyncCommand.ExecuteAsync(null);
         await ui.Received(1).DisplayAlertAsync("Sync unavailable", Arg.Any<string>(), "OK");
         page.Retry!.HasProblem.Should().BeTrue();

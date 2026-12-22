@@ -258,7 +258,7 @@ public sealed class TripLifecycleTests
         await Assert.ThrowsAsync<TripValidationException>(() => trips.AddAsync(new() { Name = "Duplicate" }, ct));
         var details = services.GetRequiredService<FishingTripDetailsViewModel>();
         details.TripLocalIdQuery = first.Id.ToString();
-        await details.LoadAsync();
+        await details.LoadAsync(ct);
         await (known ? details.EndTripCommand : details.EndUnknownCommand).ExecuteAsync(null);
         await trips.AddAsync(new() { Name = "Next" }, ct);
         await db.CloseAsync(ct);

@@ -564,14 +564,18 @@ Run each dashboard journey separately on the isolated emulator.
 ```sh
 python3 tests/e2e/run.py --scenario dashboard-light
 python3 tests/e2e/run.py --scenario dashboard-dark
+python3 tests/e2e/run.py --scenario dashboard-start-light
+python3 tests/e2e/run.py --scenario dashboard-start-dark
 ```
 
-Each starts with a fresh empty account, cancels a detail, saves a first
-fish offline and checks direct resume after restart. Reconnection must
-produce exactly one trip and one linked fish. The journey checks History,
-review before another start and idle entry after ending. It captures the
-offline, reconnected and idle screens and restores the emulator night mode
-on normal cleanup.
+Each starts with a fresh empty account. The first two cancel a detail before
+logging the first catch. The last two explicitly start a named outing, verify
+zero and add the first detail to it. All four save offline and check direct
+resume after restart. Reconnection must produce exactly one trip and one
+linked fish, retaining the chosen trip name for explicit starts. Each journey
+checks History, review before another start and idle entry after ending.
+It captures the offline, reconnected and idle screens and restores the
+emulator night mode on normal cleanup.
 
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.

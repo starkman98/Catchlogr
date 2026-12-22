@@ -11,6 +11,8 @@ const artifacts = process.env.E2E_ARTIFACTS;
 const step = name => writeFile(`${artifacts}/journey-step.txt`, name, { mode: 0o600 });
 const theme = process.env.E2E_THEME;
 const species = 'Dashboard perch';
+const entry = process.env.E2E_DASHBOARD_ENTRY;
+const tripName = 'Dashboard outing';
 
 function night(...args) {
   const device = process.env.E2E_DEVICE;
@@ -24,19 +26,37 @@ async function expectActive() {
   await android.waitVisibleText('Active');
   await android.waitVisibleText('Catches (1)');
   await android.waitVisibleText(species);
+  if (entry === 'start') await android.waitVisibleText(tripName);
+}
+
+async function openFirstDetail() {
+  if (entry === 'start') {
+    await step('Start an offline outing and add its first detail');
+    await android.click('AddTripButton');
+    await android.fill('TripNameEntry', tripName);
+    await android.scrollTo('SaveTripButton');
+    await android.click('SaveTripButton');
+    await android.waitText('EndTripButton');
+    await android.waitVisibleText(tripName);
+    await android.waitVisibleText('Catches (0)');
+    await android.click('AddCatchButton');
+    return;
+  }
+
+  await step('Cancel the first detail and confirm empty History');
+  await android.click('LogCatchButton');
+  await android.fill('CatchSpeciesEntry', 'Discard');
+  await android.scrollTo('SaveCatchButton');
+  await android.tapText('Cancel');
+  await android.waitText('No fishing trips yet.');
+  await android.click('LogCatchButton');
 }
 
 async function firstCatch() {
   apiService('stop');
   try {
-    await step('Cancel the first detail and confirm empty History');
-    await android.click('LogCatchButton');
-    await android.fill('CatchSpeciesEntry', 'Discard');
-    await android.scrollTo('SaveCatchButton');
-    await android.tapText('Cancel');
-    await android.waitText('No fishing trips yet.');
+    await openFirstDetail();
     await step('Save the first detail offline and relaunch directly into the outing');
-    await android.click('LogCatchButton');
     await android.fill('CatchSpeciesEntry', species);
     await android.scrollTo('SaveCatchButton');
     await android.click('SaveCatchButton');
@@ -53,6 +73,7 @@ async function checkPair(headers) {
   const trips = await jsonRequest(`${API}/api/fishing-trips`, { headers });
   const fish = await jsonRequest(`${API}/api/catches`, { headers });
   assert.equal(trips.length, 1);
+  if (entry === 'start') assert.equal(trips[0].name, tripName);
   assert.equal(fish.length, 1);
   assert.equal(fish[0].species, species);
   assert.equal(fish[0].fishingTripId, trips[0].id);
@@ -78,13 +99,18 @@ async function reconnect(headers) {
   await android.click('EndTripButton');
   await android.waitText('LogCatchButton');
   await android.waitVisibleText('Ended');
-  await waitFor('closure', async () => (await checkPair(headers)).isActive === false);
+  await waitFor('closure', async () => {
+    const ended = await checkPair(headers);
+    assert.equal(ended.id, trip.id);
+    return ended.isActive === false;
+  });
   await android.capture(`${artifacts}/idle`);
 }
 
 let original;
 try {
   assert(['light', 'dark'].includes(theme));
+  assert(['log', 'start'].includes(entry));
   await step(`Prepare an empty account in ${theme} mode`);
   await seedFixture('empty');
   const headers = await fixtureHeaders();

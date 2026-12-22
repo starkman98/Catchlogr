@@ -16,6 +16,7 @@ namespace Catchlogr.Mobile.Tests.Data;
 public sealed class DashboardTests : IAsyncDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory();
+    private readonly TripRefresh _visible;
     private readonly LocalDatabase _db;
     private readonly FishingTripLocalRepository _trips;
     private readonly CatchLocalRepository _fish;
@@ -26,14 +27,18 @@ public sealed class DashboardTests : IAsyncDisposable
     /// <summary>Each test owns its account database.</summary>
     public DashboardTests()
     {
-        _db = new(new() { RootDirectory = _root.FullName });
+        var session = new AccountSession();
+        _visible = new(session);
+        _db = new(new() { RootDirectory = _root.FullName }, session);
         _trips = new(_db);
         _fish = new(_db);
     }
 
-    private FishingTripsViewModel Dashboard() => new(Substitute.For<IConnectivityService>(), _ui, _trips,
-        Substitute.For<ISyncOrchestrator>(), Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
-        Substitute.For<ILogoutDialogService>(), _nav, Substitute.For<ILogger<FishingTripsViewModel>>());
+    private FishingTripsViewModel Dashboard(IConnectivityService? network = null,
+        IApiHealthClient? health = null, ISyncOrchestrator? sync = null)
+        => new(network ?? Substitute.For<IConnectivityService>(), _ui, _trips,
+        sync ?? Substitute.For<ISyncOrchestrator>(), health ?? Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
+        Substitute.For<ILogoutDialogService>(), _nav, Substitute.For<ILogger<FishingTripsViewModel>>(), refresh: _visible);
 
     private AddEditCatchViewModel FirstCatch()
     {
@@ -74,11 +79,11 @@ public sealed class DashboardTests : IAsyncDisposable
         trip.ClientCreateId.Should().NotBeNull();
         fish.ClientCreateId.Should().NotBeNull();
         var home = Dashboard();
-        await home.OnPageAppearingAsync();
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
+        await home.OnPageAppearingAsync(_ct);
         await _nav.Received(1).GoToAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}", Arg.Any<CancellationToken>());
         home.Trips.Single().CatchCount.Should().Be(1);
-        await home.ResumeActiveAsync();
+        await home.ResumeActiveAsync(_ct);
         await _nav.Received(2).GoToAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}", Arg.Any<CancellationToken>());
     }
 
@@ -122,10 +127,10 @@ public sealed class DashboardTests : IAsyncDisposable
         var start = new AddEditFishingTripViewModel(_ui, _nav, _trips, Substitute.For<IDeviceLocationService>(),
             Substitute.For<ILocationSearchApiClient>(), Substitute.For<ILogger<AddEditFishingTripViewModel>>());
         await start.SaveCommand.ExecuteAsync(null);
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
         var id = home.Trips.Single().Id;
         await _nav.Received().GoToAsync($"FishingTripDetailsPage?tripLocalId={id}", Arg.Any<CancellationToken>());
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
         await home.LogCatchCommand.ExecuteAsync(null);
         await _nav.Received().GoToAsync($"AddEditCatchPage?tripLocalId={id}", Arg.Any<CancellationToken>());
         var form = FirstCatch();
@@ -135,10 +140,10 @@ public sealed class DashboardTests : IAsyncDisposable
         (await _fish.GetAllAsync(_ct)).Single().FishingTripLocalId.Should().Be(id);
         var details = new FishingTripDetailsViewModel(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IPhotoCaptureService>()) { TripLocalIdQuery = id.ToString() };
-        await details.LoadAsync();
+        await details.LoadAsync(_ct);
         _nav.ClearReceivedCalls();
         await details.EndTripCommand.ExecuteAsync(null);
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
         await _nav.Received(1).GoToAsync("..", Arg.Any<CancellationToken>());
         await _nav.DidNotReceive().GoToAsync(Arg.Is<string>(s => s.StartsWith("FishingTripDetailsPage")), Arg.Any<CancellationToken>());
         home.Trips.Single().IsActive.Should().BeFalse();
@@ -160,15 +165,13 @@ public sealed class DashboardTests : IAsyncDisposable
             started.TrySetResult();
             return pending.Task;
         });
-        var home = new FishingTripsViewModel(network, _ui, _trips, Substitute.For<ISyncOrchestrator>(), health,
-            Substitute.For<ILogoutService>(), Substitute.For<ILogoutDialogService>(), _nav,
-            Substitute.For<ILogger<FishingTripsViewModel>>());
-        var first = home.OnPageAppearingAsync();
+        var home = Dashboard(network, health);
+        var first = home.OnPageAppearingAsync(_ct);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
         var trip = (await _trips.GetByIdAsync(id, _ct))!;
         trip.IsActive = false;
         await _trips.UpdateAsync(trip, _ct);
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
         pending.SetResult(false);
         await first;
         home.Trips.Single().IsActive.Should().BeFalse();
@@ -188,9 +191,8 @@ public sealed class DashboardTests : IAsyncDisposable
         {
             Name = "Coast", StartTime = DateTime.UtcNow.AddHours(-1), IsActive = true, ServerId = Guid.NewGuid().ToString()
         }, _ct));
-        var home = new FishingTripsViewModel(network, _ui, _trips, sync, health, Substitute.For<ILogoutService>(),
-            Substitute.For<ILogoutDialogService>(), _nav, Substitute.For<ILogger<FishingTripsViewModel>>());
-        await home.OnPageAppearingAsync();
+        var home = Dashboard(network, health, sync);
+        await home.OnPageAppearingAsync(_ct);
         var id = home.Trips.Single().Id;
         await _nav.Received(1).GoToAsync($"FishingTripDetailsPage?tripLocalId={id}", Arg.Any<CancellationToken>());
     }
@@ -206,12 +208,108 @@ public sealed class DashboardTests : IAsyncDisposable
         }, _ct);
         _ui.DisplayAlertAsync("Resolve previous trips", Arg.Any<string>(), "Review", "Cancel").Returns(true);
         var home = Dashboard();
-        await home.OnPageAppearingAsync();
+        await home.OnPageAppearingAsync(_ct);
         await _nav.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
         await home.LogCatchCommand.ExecuteAsync(null);
         var id = home.Trips.Single().Id;
         await _nav.Received(1).GoToAsync($"FishingTripDetailsPage?tripLocalId={id}", Arg.Any<CancellationToken>());
         (await _fish.GetAllAsync(_ct)).Should().BeEmpty();
+    }
+
+    /// <summary>A delayed catch download updates the already open outing after an interrupted pull.</summary>
+    [Theory]
+    [InlineData("visible")]
+    [InlineData("editor")]
+    [InlineData("reactivated")]
+    [InlineData("history")]
+    [InlineData("otherTrip")]
+    public async Task ResumedDetails_RefreshesAfterDelayedDownload(string destination)
+    {
+        var user = Guid.NewGuid();
+        await _db.ActivateAsync(user, _ct);
+        var start = DateTime.UtcNow.AddHours(-1);
+        await _trips.SaveFromServerAsync(new()
+        {
+            Name = "Coast", StartTime = start, IsActive = true, ServerId = Guid.NewGuid().ToString()
+        }, _ct);
+        await _db.CloseAsync(_ct);
+        await _db.ActivateAsync(user, _ct);
+        var trip = (await _trips.GetAllAsync(_ct)).Single();
+        var details = new FishingTripDetailsViewModel(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
+            Substitute.For<IPhotoCaptureService>(), refresh: _visible);
+        _nav.GoToAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}", Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            details.TripLocalIdQuery = trip.Id.ToString();
+            return details.OnPageAppearingAsync(_ct);
+        });
+        var network = Substitute.For<IConnectivityService>();
+        network.IsInternetAvailable.Returns(true);
+        var health = Substitute.For<IApiHealthClient>();
+        health.IsHealthyAsync(Arg.Any<CancellationToken>()).Returns(true);
+        var sync = Substitute.For<ISyncOrchestrator>();
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        sync.RefreshAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            started.SetResult();
+            return pending.Task;
+        });
+        var home = Dashboard(network, health, sync);
+        var refresh = home.OnPageAppearingAsync(_ct);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        details.Name.Should().Be("Coast");
+        details.CatchesCount.Should().Be(0);
+        await _fish.SaveFromServerAsync(new()
+        {
+            FishingTripLocalId = trip.Id, FishingTripServerId = trip.ServerId, Species = "Pike",
+            ServerId = Guid.NewGuid().ToString(), CaughtAt = start.AddMinutes(10)
+        }, _ct);
+        await ChangeDestinationAsync(destination, details, home, user);
+        _nav.ClearReceivedCalls();
+        pending.SetResult();
+        await refresh;
+        await _nav.DidNotReceiveWithAnyArgs().GoToAsync("", _ct);
+        if (destination == "visible")
+        {
+            home.Trips.Single().CatchCount.Should().Be(1);
+            details.CatchesCount.Should().Be(1);
+            details.Catches.Single().Species.Should().Be("Pike");
+        }
+        else
+            details.CatchesCount.Should().Be(0);
+    }
+
+    private async Task ChangeDestinationAsync(string destination, FishingTripDetailsViewModel details,
+        FishingTripsViewModel home, Guid user)
+    {
+        switch (destination)
+        {
+            case "otherTrip":
+                var id = await _trips.AddAsync(new()
+                {
+                    Name = "Earlier", StartTime = DateTime.UtcNow.AddDays(-1), IsActive = false
+                }, _ct);
+                details.TripLocalIdQuery = id.ToString();
+                await details.LoadAsync(_ct);
+                await _fish.SaveFromServerAsync(new()
+                {
+                    FishingTripLocalId = id, Species = "Should stay hidden", CaughtAt = DateTime.UtcNow
+                }, _ct);
+                break;
+            case "reactivated":
+                await _db.CloseAsync(_ct);
+                await _db.ActivateAsync(user, _ct);
+                break;
+            case "editor":
+                await details.AddCatchCommand.ExecuteAsync(null);
+                details.OnPageDisappearing();
+                break;
+            case "history":
+                await details.ReturnToTripsCommand.ExecuteAsync(null);
+                details.OnPageDisappearing();
+                await home.OnPageAppearingAsync(_ct);
+                break;
+        }
     }
 
     /// <inheritdoc/>

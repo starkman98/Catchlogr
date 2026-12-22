@@ -119,7 +119,7 @@ public sealed class FishingTripsViewModelTests
             Substitute.For<ILogoutDialogService>(), Substitute.For<IAppNavigator>(),
             Substitute.For<ILogger<FishingTripsViewModel>>()) { IsRefreshing = true };
 
-        await sut.OnPageAppearingAsync();
+        await sut.OnPageAppearingAsync(TestContext.Current.CancellationToken);
 
         interaction.Received(1).BeginInvokeOnMainThread(Arg.Any<Action>());
         sut.IsRefreshing.Should().BeFalse();

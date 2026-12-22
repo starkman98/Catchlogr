@@ -24,6 +24,8 @@ flowchart TD
     Database[(PostgreSQL)]
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
+    ViewModels -->|Dashboard refresh completes| Visible["Reload the same visible trip for this account activation"]
+    Visible -->|Read updated outing and catches| Repositories
     Repositories -->|Local writes including atomic first trip and catch| SQLite
     Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
     Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
@@ -155,8 +157,12 @@ inserts both records in one account SQLite transaction. Cancelling leaves
 no rows. A failed insert rolls back both records and keeps the draft open.
 
 Opening Trips after sign-in, returning from a form or resuming on the
-dashboard opens active details from local storage. **History** or Back from
-details returns to the list. Ending the active outing returns to idle.
+dashboard opens active details from local storage. The dashboard refresh runs
+after local entry. When it finishes, the same visible details page rereads
+the outing and its catches, including fish recovered from an interrupted
+download. Leaving details, switching trips or changing account activation
+invalidates that refresh. **History** or Back from details returns to the
+list. Ending the active outing returns to idle.
 
 Water, coordinates, notes and catches are optional. History shows the local
 start, status and live catch total including zero. Open details for **End trip**
