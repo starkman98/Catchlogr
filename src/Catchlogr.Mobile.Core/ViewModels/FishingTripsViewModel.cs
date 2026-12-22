@@ -104,6 +104,8 @@ public partial class FishingTripsViewModel : BaseViewModel
         try
         {
             var owner = _refresh?.Owner;
+            if (owner is not null) await owner.Taps.All.WaitAsync(ct);
+            if (!IsCurrent(appearance, owner)) return;
             var rows = await _tripRepo.GetAllAsync(ct);
             ct.ThrowIfCancellationRequested();
             if (!IsCurrent(appearance, owner)) return;

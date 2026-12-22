@@ -26,11 +26,16 @@ public sealed partial class TallyRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanUndo))]
     public partial int Quick { get; internal set; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanRemove))]
+    [NotifyPropertyChangedFor(nameof(CanUndo))]
+    internal partial bool AdditionPending { get; set; }
+
     /// <summary>Details never block membership removal.</summary>
-    public bool CanRemove => Quick == 0;
+    public bool CanRemove => !AdditionPending && QuickFish.CanRemove(Quick);
 
     /// <summary>Do not offer minus when only detailed fish remain.</summary>
-    public bool CanUndo => Quick > 0;
+    public bool CanUndo => Quick > 0 || AdditionPending;
 
     internal static TallyRow[] Project(List<TallyLocalEntity> rows, List<CustomSpeciesDto> choices,
         List<CatchLocalEntity> catches)
@@ -39,7 +44,7 @@ public sealed partial class TallyRow : ObservableObject
         var names = choices.ToDictionary(c => c.Id, c => new PrivateChoice(c).Description);
         return rows.Select(row =>
         {
-            var quick = QuickFish.Remaining(QuickTap.Read(row.TapHistory)).Count;
+            var quick = QuickFish.Count(row.TapHistory);
             return new TallyRow
             {
                 SpeciesId = row.SpeciesId,

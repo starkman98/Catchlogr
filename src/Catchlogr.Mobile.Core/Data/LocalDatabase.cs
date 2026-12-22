@@ -163,6 +163,7 @@ public sealed class LocalDatabase : ILocalDatabase
         if (account is null)
             return;
 
+        account.Taps.Close();
         account.PhotoCache.Close();
         _session.Active = null;
         WeakReferenceMessenger.Default.Send(new AccountClosed(account.Connection));

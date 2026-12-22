@@ -619,11 +619,15 @@ removal, offline restart, reconnect and return to History.
 Run `python3 tests/e2e/run.py --scenario tally-taps` on an isolated emulator
 with its clock within two seconds of the host. Resume an empty active trip,
 stop the API, prepare gös, tap **+** ten times and **−** once. Expect Quick,
-Total and Catches to agree at each step. Restart offline with nine, reconnect
-and verify the ten UTC timestamps against the tap windows, the undo target,
-no detailed catches and nine in History. Capture ten, restart, reconnect
-and History. Portable tests separately inject delayed writes and equal or
-reversed clocks, including two species, existing details and a pending photo.
+Total and Catches to agree at each step. Undo the remaining nine. Send ten
+pluses and one immediate minus in one touch sequence without polling counts
+between taps. Expect nine. With the app stopped offline, the journey reads the
+disposable E2E package's SQLite history using `run-as` and a temporary copy.
+Restart offline with nine, reconnect and compare all 31 operations in order,
+including GUIDs, exact UTC strings and undo targets. Check the first ten times
+against the tap windows, no detailed catches and nine in History. Capture ten,
+burst, restart, reconnect and History. Portable tests inject delayed writes,
+equal or reversed clocks, navigation, account changes and failed count reads.
 
 Run each dashboard journey separately on the isolated emulator.
 

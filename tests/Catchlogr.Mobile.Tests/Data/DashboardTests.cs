@@ -36,10 +36,10 @@ public sealed class DashboardTests : IAsyncDisposable
         _fish = new(_db);
     }
 
-    private FishingTripDetailsViewModel Details(int trip, TimeProvider? clock = null)
+    private FishingTripDetailsViewModel Details(int trip, TimeProvider? clock = null, ITallyStore? store = null)
     {
         var choices = new CustomSpeciesStore(_db);
-        var panel = new TallyPanel(new TallyStore(_db), choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>())
+        var panel = new TallyPanel(store ?? new TallyStore(_db), choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>())
             { Clock = clock ?? TimeProvider.System };
         return new(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
@@ -96,13 +96,10 @@ public sealed class DashboardTests : IAsyncDisposable
         (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(1);
     }
 
-    /// <summary>A delayed save cannot shift capture time or let trip closure overtake a burst.</summary>
-    [Fact]
-    public async Task Tally_CloseWaitsForQueuedWrites()
+    private async Task<(int Trip, ITallyStore Store, TaskCompletionSource Release)> DelayedTapsAsync()
     {
         await _db.ActivateAsync(Guid.NewGuid(), _ct);
         var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
-        var choices = new CustomSpeciesStore(_db);
         var real = new TallyStore(_db);
         var key = new TallyKey(trip, "urn:lsid:dyntaxa.se:Taxon:206199", null);
         await real.SetAsync(_db.Connection, key, true, _ct);
@@ -111,15 +108,41 @@ public sealed class DashboardTests : IAsyncDisposable
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         store.TapAsync(_db.Connection, key, Arg.Any<PendingTap>(), Arg.Any<CancellationToken>()).Returns(async call =>
         {
-            await release.Task;
-            await real.TapAsync(_db.Connection, key, call.Arg<PendingTap>(), _ct);
+            await release.Task.WaitAsync(call.Arg<CancellationToken>());
+            await real.TapAsync(call.ArgAt<object>(0), key, call.Arg<PendingTap>(), call.Arg<CancellationToken>());
         });
+        return (trip, store, release);
+    }
+
+    /// <summary>Minus is touchable before the first addition reaches SQLite.</summary>
+    [Fact]
+    public async Task Tally_ImmediateUndoDuringBurst()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var panel = details.Tallies!;
+        var row = panel.Rows.Single();
+        var taps = Enumerable.Range(0, 10).Select(_ => panel.PlusCommand.ExecuteAsync(row)).ToList();
+        var enabled = row.CanUndo && panel.MinusCommand.CanExecute(row);
+        if (enabled) taps.Add(panel.MinusCommand.ExecuteAsync(row));
+        release.SetResult();
+        await Task.WhenAll(taps);
+        enabled.Should().BeTrue();
+        row.Quick.Should().Be(9);
+        details.CatchesCount.Should().Be(9);
+    }
+
+    /// <summary>A delayed save cannot shift capture time or let trip closure overtake a burst.</summary>
+    [Fact]
+    public async Task Tally_CloseWaitsForQueuedWrites()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
         var clock = Substitute.For<TimeProvider>();
         var now = DateTimeOffset.UtcNow;
         clock.GetUtcNow().Returns(now);
-        var panel = new TallyPanel(store, choices, new(choices, _ui), _ui, Substitute.For<ILogger<TallyPanel>>()) { Clock = clock };
-        var details = new FishingTripDetailsViewModel(_ui, _nav, _trips, _fish, Substitute.For<ISyncOrchestrator>(),
-            Substitute.For<IPhotoCaptureService>(), _visible, panel) { TripLocalIdQuery = trip.ToString() };
+        var details = Details(trip, clock, store);
+        var panel = details.Tallies!;
         await details.OnPageAppearingAsync(_ct);
         var row = panel.Rows.Single();
         var taps = Task.WhenAll(panel.PlusCommand.ExecuteAsync(row), panel.PlusCommand.ExecuteAsync(row));
@@ -128,10 +151,107 @@ public sealed class DashboardTests : IAsyncDisposable
         end.IsCompleted.Should().BeFalse();
         release.SetResult();
         await Task.WhenAll(taps, end);
-        var saved = (await real.PendingAsync(_ct)).Single();
+        var saved = (await new TallyStore(_db).PendingAsync(_ct)).Single();
         QuickTap.Read(saved.TapHistory).Select(t => t.CaughtAt).Should().Equal(now.UtcDateTime, now.UtcDateTime);
         panel.CanEdit.Should().BeFalse();
         (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(2);
+    }
+
+    /// <summary>System back, History and another details instance share the activation's writes.</summary>
+    [Fact]
+    public async Task Tally_ReopenWaitsForOriginalBurstBeforeEnding()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        var original = Details(trip, store: store);
+        await original.OnPageAppearingAsync(_ct);
+        var panel = original.Tallies!;
+        var row = panel.Rows.Single();
+        var taps = Task.WhenAll(panel.PlusCommand.ExecuteAsync(row), panel.PlusCommand.ExecuteAsync(row));
+        original.OnPageDisappearing();
+        var history = Dashboard();
+        var read = history.OnPageAppearingAsync(_ct);
+        var reopened = Details(trip, store: store);
+        var open = reopened.OnPageAppearingAsync(_ct);
+        var close = reopened.EndUnknownCommand.ExecuteAsync(null);
+        var timeout = Task.Delay(500, _ct);
+        var first = await Task.WhenAny(read, close, timeout);
+        release.SetResult();
+        await Task.WhenAll(taps, read, open, close);
+        first.Should().BeSameAs(timeout);
+        history.Trips.Single().CatchCount.Should().Be(2);
+        reopened.CatchesCount.Should().Be(2);
+        (await _trips.GetByIdAsync(trip, _ct))!.IsActive.Should().BeFalse();
+    }
+
+    /// <summary>Closing the old activation cancels its pending writes without blocking the new trip.</summary>
+    [Fact]
+    public async Task Tally_ReopenAccountSwitchCancelsOldQueue()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        var original = Details(trip, store: store);
+        await original.OnPageAppearingAsync(_ct);
+        var panel = original.Tallies!;
+        var row = panel.Rows.Single();
+        var taps = Task.WhenAll(panel.PlusCommand.ExecuteAsync(row), panel.PlusCommand.ExecuteAsync(row));
+        original.OnPageDisappearing();
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        (await _trips.AddAsync(new() { Name = "Bay" }, _ct)).Should().Be(trip);
+        var next = Details(trip);
+        await next.OnPageAppearingAsync(_ct);
+        await PrepareAsync(next.Tallies!, "gös");
+        await next.Tallies!.PlusCommand.ExecuteAsync(next.Tallies.Rows.Single());
+        await next.EndUnknownCommand.ExecuteAsync(null);
+        var finished = await Task.WhenAny(taps, Task.Delay(500, _ct));
+        release.SetResult();
+        await taps;
+        finished.Should().BeSameAs(taps);
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(1);
+        await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "");
+    }
+
+    /// <summary>A failed read after commit offers a read-only retry and keeps exactly one fish.</summary>
+    [Fact]
+    public async Task Tally_CommittedTapRetriesOnlyRefresh()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        release.SetResult();
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var real = new TallyStore(_db);
+        store.ListAsync(trip, Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromException<List<TallyLocalEntity>>(new IOException("busy")),
+            _ => real.ListAsync(trip, _ct));
+        _ui.DisplayAlertAsync("Tally", Arg.Any<string>(), "Refresh", "Later").Returns(true);
+        var panel = details.Tallies!;
+        await panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
+        await _ui.Received().DisplayAlertAsync("Tally", Arg.Is<string>(m => m.Contains("saved")
+            && !m.Contains("try again")), "Refresh", "Later");
+        details.CatchesCount.Should().Be(1);
+        QuickTap.Read((await real.PendingAsync(_ct)).Single().TapHistory).Should().ContainSingle();
+    }
+
+    /// <summary>Leaving cancels a stale refresh without cancelling the committed write or reporting failure.</summary>
+    [Fact]
+    public async Task Tally_LeavingDuringRefreshKeepsSavedFish()
+    {
+        var (trip, store, release) = await DelayedTapsAsync();
+        release.SetResult();
+        var details = Details(trip, store: store);
+        await details.OnPageAppearingAsync(_ct);
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        store.ListAsync(trip, Arg.Any<CancellationToken>()).Returns(async call =>
+        {
+            reading.SetResult();
+            await Task.Delay(TimeSpan.FromSeconds(2), call.Arg<CancellationToken>());
+            throw new IOException("Refresh was not cancelled.");
+        });
+        var panel = details.Tallies!;
+        var tap = panel.PlusCommand.ExecuteAsync(panel.Rows.Single());
+        await reading.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        details.OnPageDisappearing();
+        await tap;
+        (await _trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(1);
+        await _ui.DidNotReceiveWithAnyArgs().DisplayAlertAsync("", "", "", "");
     }
 
     /// <summary>A delayed membership snapshot contributes its own fish exactly once before local taps.</summary>

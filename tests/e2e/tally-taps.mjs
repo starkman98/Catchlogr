@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { writeFile } from 'node:fs/promises';
 import { Android } from './android.mjs';
 import { fixtureHeaders, seedFixture, signIntoFixture, TRIP } from './fixture.mjs';
-import { API, jsonRequest, waitFor } from './support.mjs';
+import { API, PACKAGE, jsonRequest, waitFor } from './support.mjs';
 import { apiService } from './sync-flow.mjs';
 
 const android = new Android();
@@ -15,6 +17,32 @@ async function counts(n) {
   await android.waitVisibleText(label);
   await android.waitVisibleText(`Total ${n}`);
   await android.waitVisibleText(`Quick ${n}`);
+}
+
+async function burst() {
+  const plus = await android.waitVisibleText('+');
+  const minus = await android.waitVisibleText('−');
+  const actions = [...Array(10).fill(plus), minus].flatMap(element => [
+    { type: 'pointerMove', duration: 0, origin: { 'element-6066-11e4-a52e-4f735466cecf': element }, x: 0, y: 0 },
+    { type: 'pointerDown', button: 0 },
+    { type: 'pause', duration: 50 },
+    { type: 'pointerUp', button: 0 },
+    { type: 'pause', duration: 65 },
+  ]);
+  await android.command('POST', `${android.prefix}/actions`, {
+    actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions }],
+  });
+}
+
+async function restartWithHistory() {
+  const app = script => android.command('POST', `${android.prefix}/execute/sync`, {
+    script, args: [{ appId: PACKAGE }],
+  });
+  await app('mobile: terminateApp');
+  const reader = fileURLToPath(new URL('./tally_history.py', import.meta.url));
+  const history = JSON.parse(execFileSync('python3', [reader], { encoding: 'utf8', timeout: 30000 }));
+  await app('mobile: activateApp');
+  return history;
 }
 
 async function offline() {
@@ -33,16 +61,25 @@ async function offline() {
     windows.push([start, Date.now()]);
   }
   await android.capture(`${artifacts}/ten`);
-  await step('Undo the tenth fish and restart offline with nine');
+  await step('Undo down to zero, then count ten and undo immediately in one burst');
   await android.tapText('−');
   await counts(9);
-  await android.restart();
+  for (let remaining = 8; remaining >= 0; remaining--) {
+    await android.tapText('−');
+    await counts(remaining);
+  }
+  await burst();
+  await counts(9);
+  await android.capture(`${artifacts}/burst`);
+  const history = await restartWithHistory();
+  assert.equal(history.length, 31);
+  assert.equal(history[30].undoOf, history[29].id);
   await counts(9);
   await android.capture(`${artifacts}/offline`);
-  return windows;
+  return { windows, history };
 }
 
-async function verify(headers, trip, windows) {
+async function verify(headers, trip, { windows, history }) {
   await step('Verify the tap instants, undo target and both totals on reconnect');
   await waitFor('API restart', async () => (await fetch(API + '/health').catch(() => null))?.ok);
   const row = await waitFor('uploaded tally', async () => {
@@ -52,8 +89,9 @@ async function verify(headers, trip, windows) {
   assert.equal(row.tripId, trip.id);
   assert.equal(row.speciesId, 'urn:lsid:dyntaxa.se:Taxon:206199');
   assert.equal(row.removed, false);
-  assert.equal(row.taps.length, 11);
-  assert.equal(new Set(row.taps.map(t => t.id)).size, 11);
+  assert.deepEqual(row.taps, history);
+  assert.equal(new Set(row.taps.map(t => t.id)).size, history.length);
+  for (const tap of history.slice(20, 30)) assert(tap.caughtAt.endsWith('Z'));
   windows.forEach(([start, end], i) => {
     const time = row.taps[i].caughtAt;
     assert(time.endsWith('Z'));
@@ -82,9 +120,9 @@ try {
   await android.waitVisibleText('Catches (0)');
   await android.waitText('OpenTally');
   apiService('stop');
-  let windows;
-  try { windows = await offline(); } finally { apiService('start'); }
-  await verify(headers, trip, windows);
+  let evidence;
+  try { evidence = await offline(); } finally { apiService('start'); }
+  await verify(headers, trip, evidence);
 } catch (error) {
   console.error(`Quick tally journey failed (${error.name})`);
   await android.capture(artifacts).catch(() => {});

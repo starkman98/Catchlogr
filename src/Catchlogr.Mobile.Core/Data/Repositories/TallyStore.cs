@@ -33,7 +33,7 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
                 row = new() { TripId = key.TripId, SpeciesId = key.SpeciesId, CustomSpeciesId = key.CustomSpeciesId,
                     ClientCreateId = Guid.NewGuid(), IsDeleted = true };
             if (row is null || row.IsDeleted != present) return;
-            if (!present && QuickFish.Remaining(QuickTap.Read(row.TapHistory)).Count > 0)
+            if (!present && !QuickFish.CanRemove(QuickFish.Count(row.TapHistory)))
                 throw new TripValidationException("Undo quick fish before removing the tally.");
             SaveEdit(db, row, present);
         }, ct);
@@ -53,31 +53,22 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
             if (Editable(db, scope, key) is not { IsDeleted: false } row)
                 throw new TripValidationException("Reopen the tally.");
             var (operation, caughtAt) = command;
-            RequireValidTap(command);
             var taps = QuickTap.Read(row.TapHistory);
             var skipped = ReadEmptyUndos(row);
             if (skipped.Contains(operation) || taps.Any(t => t.Id == operation)) return;
-            var live = QuickFish.Remaining(taps);
-            if (caughtAt is null && live.Count == 0)
+            if (QuickFish.Resolve(taps, operation, caughtAt) is not { } tap)
             {
                 skipped.Add(operation);
                 row.EmptyUndoIds = JsonSerializer.Serialize(skipped);
                 db.Update(row);
                 return;
             }
-            var tap = new QuickTap(operation, caughtAt, caughtAt is null ? live.Peek().Id : null);
             row.TapHistory = QuickTap.Write([.. taps, tap]);
             SaveEdit(db, row, true);
         }, ct);
 
     private static HashSet<Guid> ReadEmptyUndos(TallyLocalEntity row) =>
         row.EmptyUndoIds is null ? [] : JsonSerializer.Deserialize<HashSet<Guid>>(row.EmptyUndoIds) ?? throw new InvalidDataException();
-
-    private static void RequireValidTap(PendingTap command)
-    {
-        if (command.Id == Guid.Empty || command.CaughtAt is { Kind: not DateTimeKind.Utc })
-            throw new TripValidationException("Invalid tap identity or time.");
-    }
 
     private static void SaveEdit(SQLiteConnection db, TallyLocalEntity row, bool present)
     {
@@ -156,8 +147,8 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         else
         {
             QuickTap[] combined = [.. remote.Taps ?? [], .. QuickTap.Read(row.TapHistory)];
-            if (QuickFish.Remaining(combined).Count > 0) row.IsDeleted = false;
             row.TapHistory = QuickTap.Write(combined);
+            if (!QuickFish.CanRemove(QuickFish.Count(row.TapHistory))) row.IsDeleted = false;
             row.ServerId = remote.Id.ToString();
             row.LocalRevision = checked(Math.Max(row.LocalRevision!.Value, remote.Revision) + 1);
             db.Update(row);

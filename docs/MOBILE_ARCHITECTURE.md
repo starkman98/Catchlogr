@@ -24,6 +24,8 @@ flowchart TD
     Database[(PostgreSQL)]
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
+    ViewModels -->|Capture quick taps| Taps["Trip queue in the active account"]
+    Taps -->|Save in input order| Repositories
     ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
     Visible -->|Read updated outing, tallies and catches| Repositories
     Repositories -->|Local writes including atomic first trip and catch| SQLite
@@ -187,8 +189,12 @@ species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.
 **+** records one quick fish at the instant of the tap. **−** undoes the
 last remaining quick addition for that species. The Quick count excludes
-detailed catches. The panel queues writes in tap order and refreshes totals
-from SQLite after the burst. Only committed changes survive process death.
+detailed catches. Minus becomes available as soon as an addition is queued
+for that species. Each account activation keeps a per-trip queue across page
+changes. History, reopening and ending a trip wait for pending writes. Leaving
+a page cancels its count refresh. Closing the account cancels outstanding
+writes. Only committed changes survive process death. When a tap is saved but
+the counts fail to load, **Refresh** repeats only the read.
 At zero quick fish the tally stays visible and **Remove** becomes available.
 It hides the membership. Preparing the same species again restores
 its current count. Ended trips show the saved tallies read-only. See

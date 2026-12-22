@@ -14,7 +14,8 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 public sealed partial class TallyPanel : BaseViewModel
 {
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
-    internal Task PendingTaps { get; private set; } = Task.CompletedTask;
+    private TapQueue? _queue;
+    private CancellationTokenSource? _view;
     private readonly ILogger<TallyPanel> _logger;
     private readonly ITallyStore _store;
     private readonly ICustomSpeciesStore _choices;
@@ -57,11 +58,13 @@ public sealed partial class TallyPanel : BaseViewModel
         return rows.Count == 0 ? [] : TallyRow.Project(rows, await _choices.ListAsync(ct), catches);
     }
 
-    internal void Display(FishingTripLocalEntity trip, TallyRow[] rows, Func<CancellationToken, Task> reload)
+    internal void Display(FishingTripLocalEntity trip, TallyRow[] rows, Func<CancellationToken, Task> reload, TapQueue? queue = null)
     {
         if (!Current(trip.Id, _choices.Scope) || trip.IsActive != true) Clear();
         _trip = trip.Id;
         _scope = _choices.Scope;
+        _queue = queue;
+        _view ??= new();
         _reload = reload;
         CanEdit = trip.IsActive == true;
         if (!Rows.Select(Identity).SequenceEqual(rows.Select(Identity)))
@@ -72,6 +75,7 @@ public sealed partial class TallyPanel : BaseViewModel
         foreach (var (current, next) in Rows.Zip(rows))
         {
             current.Quick = next.Quick;
+            if (_queue?.Pending(_trip).IsCompleted == true) current.AdditionPending = false;
             current.Total = next.Total;
         }
     }
@@ -89,27 +93,64 @@ public sealed partial class TallyPanel : BaseViewModel
     private async Task Enqueue(TallyRow row, DateTime? caughtAt)
     {
         if (!Editable || !Rows.Contains(row)) return;
-        if (_scope is null) return;
+        if (_scope is null || _queue is null) return;
+        var queue = _queue;
         var scope = _scope;
         var key = new TallyKey(_trip, row.SpeciesId, row.CustomSpeciesId);
         var operation = new PendingTap(Guid.NewGuid(), caughtAt);
-        var write = PendingTaps = SaveTapAsync(PendingTaps, scope, key, operation);
-        await write;
-        if (PendingTaps == write) await RefreshCountsAsync(key, scope);
+        if (caughtAt.HasValue) row.AdditionPending = true;
+        var saved = await SaveTapAsync(queue, scope, key, operation);
+        if (queue.Pending(key.TripId).IsCompleted && Current(key.TripId, scope))
+            await RefreshCountsAsync(saved);
     }
 
-    private async Task RefreshCountsAsync(TallyKey key, object scope)
+    private async Task<bool> SaveTapAsync(TapQueue queue, object scope, TallyKey key, PendingTap operation)
     {
-        if (!Current(key.TripId, scope) || _reload is null) return;
-        try { await _reload(CancellationToken.None); }
-        catch (Exception ex) { await ReportFailureAsync(scope, "reload", ex); }
+        try
+        {
+            await queue.WriteAsync(key.TripId, ct => _store.TapAsync(scope, key, operation, ct));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            await ReportFailureAsync(scope, "save", ex);
+            return false;
+        }
     }
 
-    private async Task SaveTapAsync(Task previous, object scope, TallyKey key, PendingTap operation)
+    private async Task RefreshCountsAsync(bool saved)
     {
-        await previous;
-        try { await _store.TapAsync(scope, key, operation, CancellationToken.None); }
-        catch (Exception ex) { await ReportFailureAsync(scope, "save", ex); }
+        if (!Editable) return;
+        if (_view is null || _reload is null) return;
+        var ct = _view.Token;
+        var read = _reload;
+        if (await TryRefreshAsync(read, ct) || ct.IsCancellationRequested) return;
+        await OfferRefreshAsync(saved, read, ct);
+    }
+
+    private async Task OfferRefreshAsync(bool saved, Func<CancellationToken, Task> read, CancellationToken ct)
+    {
+        var message = saved ? "Your tap was saved. The displayed counts may be out of date."
+            : "The displayed counts may be out of date.";
+        if (!await _ui.DisplayAlertAsync("Tally", message, "Refresh", "Later")) return;
+        if (!await TryRefreshAsync(read, ct) && !ct.IsCancellationRequested)
+            await _ui.DisplayAlertAsync("Tally", "Reopen the trip to refresh the counts.", "OK");
+    }
+
+    private async Task<bool> TryRefreshAsync(Func<CancellationToken, Task> read, CancellationToken ct)
+    {
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            await read(ct);
+            return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Tally reload failed ({ErrorType}).", ex.GetType().Name);
+        }
+        return false;
     }
 
     private bool Current(int trip, object? scope) => _trip == trip && _scope == scope;
@@ -118,6 +159,10 @@ public sealed partial class TallyPanel : BaseViewModel
 
     internal void Clear()
     {
+        _view?.Cancel();
+        _view?.Dispose();
+        _view = null;
+        _queue = null;
         _scope = null;
         _reload = null;
         Rows = [];
@@ -169,7 +214,7 @@ public sealed partial class TallyPanel : BaseViewModel
         IsBusy = true;
         try
         {
-            await PendingTaps;
+            if (_queue is not null) await _queue.Pending(key.TripId).WaitAsync(ct);
             if (!Current(key.TripId, scope) || !Editable) return;
             await _store.SetAsync(scope, key, present, ct);
             operation = "reload";
@@ -187,7 +232,8 @@ public sealed partial class TallyPanel : BaseViewModel
         if (error is not TripValidationException)
             _logger.LogWarning("Tally {Operation} failed ({ErrorType}).", operation, error.GetType().Name);
         if (scope != _choices.Scope) return;
-        var message = error is TripValidationException ? error.Message : "Could not update tallies. Reopen the trip and try again.";
+        var message = operation == "reload" ? "Tally saved. Reopen the trip to refresh the counts."
+            : error is TripValidationException ? error.Message : "Could not save your change. Reopen the trip to check the counts.";
         await _ui.DisplayAlertAsync("Tally", message, "OK");
     }
 }

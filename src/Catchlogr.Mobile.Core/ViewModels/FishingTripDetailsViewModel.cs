@@ -205,6 +205,8 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         var version = ++_loadVersion;
         var owner = _refresh?.Owner;
 
+        await WaitForTapsAsync(owner, id, ct);
+        if (!IsCurrent(version, owner)) return;
         var trip = await _tripRepo.GetByIdAsync(id, ct);
         ct.ThrowIfCancellationRequested();
         if (trip is null || !IsCurrent(version, owner)) return;
@@ -217,7 +219,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             var rows = await Tallies.ReadAsync(id, catches, ct);
             ct.ThrowIfCancellationRequested();
             if (!IsCurrent(version, owner)) return;
-            Tallies.Display(trip, rows, LoadAsync);
+            Tallies.Display(trip, rows, LoadAsync, owner?.Taps);
         }
         DisplayTrip(trip);
         Catches = new ObservableCollection<CatchLocalEntity>(catches);
@@ -253,36 +255,34 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     }
 
     [RelayCommand]
-    private Task EndTripAsync() => ResolveAsync(false, DateTime.UtcNow);
+    private Task EndTripAsync(CancellationToken ct) => ResolveAsync(false, DateTime.UtcNow, ct);
 
     [RelayCommand]
-    private Task EndUnknownAsync() => ResolveAsync(false, null);
+    private Task EndUnknownAsync(CancellationToken ct) => ResolveAsync(false, null, ct);
 
     [RelayCommand]
-    private Task KeepActiveAsync() => ResolveAsync(true, null);
+    private Task KeepActiveAsync(CancellationToken ct) => ResolveAsync(true, null, ct);
 
-    private async Task<bool> FinishTapsAsync(int trip)
-    {
-        var owner = _refresh?.Owner;
-        if (Tallies is not null) await Tallies.PendingTaps;
-        return trip == _tripLocalId && _refresh?.IsCurrent(owner) != false;
-    }
+    private static Task WaitForTapsAsync(AccountActivation? owner, int trip, CancellationToken ct) =>
+        owner?.Taps.Pending(trip).WaitAsync(ct) ?? Task.CompletedTask;
 
-    private async Task ResolveAsync(bool active, DateTime? end)
+    private async Task ResolveAsync(bool active, DateTime? end, CancellationToken ct)
     {
         if (IsBusy) return;
         IsBusy = true;
         try
         {
             var id = _tripLocalId;
-            if (!await FinishTapsAsync(id)) return;
-            var trip = await _tripRepo.GetByIdAsync(id);
+            var owner = _refresh?.Owner;
+            await WaitForTapsAsync(owner, id, ct);
+            if (id != _tripLocalId || _refresh?.IsCurrent(owner) == false) return;
+            var trip = await _tripRepo.GetByIdAsync(id, ct);
             if (trip is not { NeedsResolution: true }) return;
             var wasActive = trip.IsActive == true;
             trip.EndTime = end;
             trip.IsActive = active;
-            await _tripRepo.UpdateAsync(trip);
-            await LoadAsync();
+            await _tripRepo.UpdateAsync(trip, ct);
+            await LoadAsync(ct);
             if (wasActive && !active)
                 await ReturnToTripsAsync();
         }
