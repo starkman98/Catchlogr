@@ -16,7 +16,8 @@ public static class PrivateSpeciesName
         {
             if (Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format
                 or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator) return null;
-            letters |= Rune.IsLetter(rune);
+            // Hangul fillers have Unicode category Lo but display as blank space.
+            letters |= Rune.IsLetter(rune) && rune.Value is not (0x115F or 0x1160 or 0x3164 or 0xFFA0);
         }
         return letters ? name : null;
     }

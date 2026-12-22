@@ -124,7 +124,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
         CatchEditorData data,
         IPhotoCaptureService photoCaptureService)
     {
-        Picker = new(data.Choices);
+        Picker = new(data.Choices, interaction);
+        Picker.Invalidated += DiscardAccount;
         _interaction = interaction;
         _navigator = navigator;
         _catchRepo = data.Catches;
@@ -388,6 +389,14 @@ public partial class AddEditCatchViewModel : BaseViewModel
         localCatch.BaitLengthMm = BaitLengthMm;
 
         await _catchRepo.UpdateAsync(localCatch);
+    }
+
+    private void DiscardAccount()
+    {
+        _loadVersion++;
+        _tripLocalId = 0;
+        ResetForm();
+        CanSave = false;
     }
 
     private void ResetForm()

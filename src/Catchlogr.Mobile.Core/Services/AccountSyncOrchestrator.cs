@@ -37,7 +37,10 @@ internal sealed class AccountSyncOrchestrator(
         try
         {
             if (!automatic || await HasWorkAsync(saves, ct))
+            {
                 await sync.SyncAsync(ct);
+                saves.RecordRefresh(sync.CatchRefresh);
+            }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -51,22 +54,17 @@ internal sealed class AccountSyncOrchestrator(
         var parents = await trips.GetDirtyAsync(ct);
         var children = await catches.GetDirtyAsync(ct);
         var rows = parents.Cast<ILocalSyncRow>().Concat(children);
-        var retry = rows.Any(row => saves.CanUpload(row, parents)) || await HasPendingChoicesAsync(saves, ct);
+        var pendingChoices = saves.HasPendingChoices(await choices.PendingAsync(ct));
+        var retry = saves.NeedsSpeciesRefresh || pendingChoices || rows.Any(row => saves.CanUpload(row, parents));
         session.NotifyChecked(owner, retry, saves.RecordOutcome(rows, retry));
         return retry;
-    }
-
-    private async Task<bool> HasPendingChoicesAsync(PendingSaves saves, CancellationToken ct)
-    {
-        var pending = await choices.PendingAsync(ct);
-        saves.RejectedChoices.IntersectWith(pending.Select(c => c.Id));
-        return pending.Any(c => !saves.RejectedChoices.Contains(c.Id));
     }
 
     private async Task<bool> HasWorkAsync(PendingSaves saves, CancellationToken ct)
     {
         var parents = await trips.GetDirtyAsync(ct);
-        return await HasPendingChoicesAsync(saves, ct) || parents.Any(row => !saves.IsRejected(row)) ||
+        if (saves.NeedsSpeciesRefresh || saves.HasPendingChoices(await choices.PendingAsync(ct))) return true;
+        return parents.Any(row => !saves.IsRejected(row)) ||
                (await catches.GetDirtyAsync(ct)).Any(row => saves.CanUpload(row, parents));
     }
 }

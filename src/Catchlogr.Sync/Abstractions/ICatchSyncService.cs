@@ -5,6 +5,9 @@ namespace Catchlogr.Sync.Abstractions;
 /// </summary>
 public interface ICatchSyncService
 {
+    /// <summary>Outcome of the last catch refresh, including dependency resolution.</summary>
+    CatchRefreshResult LastRefresh { get; }
+
     /// <summary>
     /// Uploads dirty catches, then commits downloaded catches and their cursor together.
     /// </summary>

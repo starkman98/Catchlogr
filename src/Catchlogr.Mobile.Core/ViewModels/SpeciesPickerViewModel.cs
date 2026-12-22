@@ -1,15 +1,51 @@
 using Catchlogr.Application.Services;
 using Catchlogr.Contracts.CatchDTOs;
+using Catchlogr.Mobile.Core.Data;
+using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
 
 /// <summary>Keep search separate from saved text and commit only an explicit selection.</summary>
-public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = null) : ObservableObject
+public sealed partial class SpeciesPickerViewModel : ObservableObject
 {
+    private readonly ICustomSpeciesStore? _store;
+    private readonly IAppInteraction? _ui;
+    private object? _editingScope;
+
+    /// <summary>Observe account closure without keeping discarded pages alive.</summary>
+    public SpeciesPickerViewModel(ICustomSpeciesStore? store = null, IAppInteraction? ui = null)
+    {
+        _store = store;
+        _ui = ui;
+        WeakReferenceMessenger.Default.Register<SpeciesPickerViewModel, AccountClosed>(this,
+            static (picker, closed) => picker.AccountClosed(closed.Scope));
+    }
+
+    internal event Action? Invalidated;
+
+    private void AccountClosed(object scope)
+    {
+        if (_editingScope != scope) return;
+        if (_ui is null) ClearAccount(scope);
+        else _ui.BeginInvokeOnMainThread(() => ClearAccount(scope));
+    }
+
+    private void ClearAccount(object scope)
+    {
+        if (_editingScope != scope) return;
+        _version++;
+        _editingScope = _scope = null;
+        _choices = [];
+        PrivateError = null;
+        Load(null);
+        Invalidated?.Invoke();
+    }
+
     private CatalogueFish? _chosen;
     private PrivateChoice? _private;
     private Guid? _loadedCustom;
@@ -17,7 +53,7 @@ public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = 
     private object? _scope;
     private int _version;
     private int _searchVersion;
-    private bool Current => _scope is not null && _scope == store?.Scope;
+    private bool Current => _scope is not null && _scope == _store?.Scope;
     private bool LoadedIdentity => _loadedId is not null || _loadedCustom is not null;
     private bool IsCurrent(int version) => version == _version && Current;
 
@@ -37,7 +73,7 @@ public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = 
     private async Task RefreshAsync(CancellationToken ct)
     {
         var version = ++_version;
-        var scope = store?.Scope;
+        var scope = _editingScope = _store?.Scope;
         _scope = null;
         _choices = [];
         PrivateError = null;
@@ -45,13 +81,13 @@ public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = 
         if (scope is null) return;
         try
         {
-            var rows = await store!.ListAsync(ct);
-            if (version != _version || scope != store.Scope) return;
+            var rows = await _store!.ListAsync(ct);
+            if (version != _version || scope != _store.Scope) return;
             _scope = scope;
             _choices = rows.ConvertAll(row => new PrivateChoice(row));
             OnQueryChanged(Query);
         }
-        catch (Exception)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
             if (version == _version) PrivateError = "Could not read private species. Reopen this catch to retry.";
         }
@@ -82,13 +118,13 @@ public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = 
         var choice = new PrivateChoice(new CustomSpeciesDto(Guid.NewGuid(), name));
         try
         {
-            await store!.AddAsync(choice.Entry, ct);
+            await _store!.AddAsync(choice.Entry, ct);
             if (!IsCurrent(version)) return;
             _choices.Add(choice);
             if (search == _searchVersion) SelectPrivate(choice);
             else SearchPrivate(Query);
         }
-        catch (Exception)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
             if (version == _version) PrivateError = "Could not save this private species. Try again.";
         }
@@ -97,7 +133,7 @@ public sealed partial class SpeciesPickerViewModel(ICustomSpeciesStore? store = 
     [RelayCommand]
     private void SelectPrivate(PrivateChoice choice)
     {
-        if (_scope != store?.Scope || !_choices.Contains(choice)) return;
+        if (_scope != _store?.Scope || !_choices.Contains(choice)) return;
         _private = choice;
         _chosen = null;
         CommitChoice();

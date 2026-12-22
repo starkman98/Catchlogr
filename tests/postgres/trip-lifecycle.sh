@@ -92,5 +92,5 @@ END $$;
 SQL
 python3 tests/postgres/trip-chronology.py "$container"
 CATCHLOGR_TRIP_TEST_SOCKET="$tmp/socket" dotnet test tests/Catchlogr.Api.IntegrationTests -m:1 \
-  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~SpeciesSyncTests"
+  --filter "FullyQualifiedName~TripLifecycleTests.EndBoundaryCorrection|FullyQualifiedName~SpeciesSyncTests|FullyQualifiedName~PrivateSpecies_RejectsForeign"
 echo 'Trip lifecycle upgrade and constraints passed'

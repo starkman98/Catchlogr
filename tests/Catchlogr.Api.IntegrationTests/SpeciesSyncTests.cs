@@ -1,3 +1,7 @@
+using Catchlogr.Domain.Entities;
+using Catchlogr.Infrastructure.Persistence;
+using Catchlogr.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services.Authentication;
 using Catchlogr.Mobile.Core.ViewModels;
@@ -34,6 +38,49 @@ public sealed class SpeciesSyncTests
         var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(_email, Password, _ct);
         await services.GetRequiredService<ILocalDatabase>().ActivateAsync(user.Id, _ct);
         return user.Id;
+    }
+
+    /// <summary>Even the losing insert must never materialize another account's private name.</summary>
+    [Fact]
+    public async Task PrivateReplay_DoesNotLoadForeignRows()
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        var other = $"second-{Guid.NewGuid():N}@example.com";
+        await RegisterConfirmedAsync(factory, client, other);
+        using var scope = factory.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<CatchlogrDbContext>();
+        var owner = (await db.Users.SingleAsync(u => u.Email == _email, _ct)).Id;
+        var stranger = (await db.Users.SingleAsync(u => u.Email == other, _ct)).Id;
+        var winner = new CustomSpecies(Guid.NewGuid(), owner, "Private");
+        var repository = new CustomSpeciesRepository(db);
+        await repository.AddAsync(winner, _ct);
+        db.ChangeTracker.Clear();
+        var foreign = winner with { UserId = stranger, Name = "Other" };
+        (await repository.AddAsync(foreign, _ct)).Should().BeNull();
+        db.ChangeTracker.Entries<CustomSpecies>().Should().BeEmpty();
+
+        if (socket is null) return;
+        var options = services.GetRequiredService<DbContextOptions<CatchlogrDbContext>>();
+        await CheckConcurrentReplayAsync(options, winner, stranger);
+        await CheckConcurrentReplayAsync(options, winner, owner);
+    }
+
+    private async Task CheckConcurrentReplayAsync(DbContextOptions<CatchlogrDbContext> options,
+        CustomSpecies template, Guid claimant)
+    {
+        var winner = template with { Id = Guid.NewGuid() };
+        var settings = new DbContextOptionsBuilder<CatchlogrDbContext>(options)
+            .AddInterceptors(new ConcurrentSpeciesInsert(options, winner)).Options;
+        await using var losingContext = new CatchlogrDbContext(settings);
+        var repository = new CustomSpeciesRepository(losingContext);
+        var replay = await repository.AddAsync(winner with { UserId = claimant, Name = "Other" }, _ct);
+        replay.Should().Be(winner.UserId == claimant ? winner : null);
+        losingContext.ChangeTracker.Entries<CustomSpecies>().Should().NotContain(e => e.Entity.UserId != claimant);
     }
 
     /// <summary>A lost private create leaves both dependent writes pending until replay.</summary>

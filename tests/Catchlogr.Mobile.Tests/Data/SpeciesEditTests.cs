@@ -1,3 +1,5 @@
+using Catchlogr.Contracts.CatchDTOs;
+using Catchlogr.Sync.Abstractions;
 using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Data.Repositories;
 using Catchlogr.Mobile.Core.Services;
@@ -97,6 +99,58 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         corrected.CaughtAt.Should().Be(Exact);
     }
 
+    /// <summary>Invisible letters cannot create choices, alone or with punctuation.</summary>
+    [Fact]
+    public async Task PrivateName_RequiresVisibleLettersOffline()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var store = new CustomSpeciesStore(_db);
+        var picker = new SpeciesPickerViewModel(store);
+        await picker.RefreshCommand.ExecuteAsync(null);
+        foreach (var name in new[] { "\u3164", "-\uffa0!", "\u115f\u1160" })
+        {
+            picker.Query = name;
+            await picker.CreatePrivateCommand.ExecuteAsync(null);
+            picker.PrivateError.Should().NotBeNull();
+            picker.CustomSpeciesId.Should().BeNull();
+        }
+        (await store.ListAsync(_ct)).Should().BeEmpty();
+        foreach (var name in new[] { "Gädda", "魚" })
+        {
+            picker.Query = name;
+            await picker.CreatePrivateCommand.ExecuteAsync(null);
+            picker.Selection.Should().Contain(name);
+        }
+        (await store.PendingAsync(_ct)).Select(c => c.Name).Should().BeEquivalentTo("Gädda", "魚");
+    }
+
+    /// <summary>Requested cancellation must reach callers without showing a storage error.</summary>
+    [Fact]
+    public async Task PrivateName_CancelledRefreshAndCreatePropagate()
+    {
+        var store = Substitute.For<ICustomSpeciesStore>();
+        store.Scope.Returns(new object());
+        var picker = new SpeciesPickerViewModel(store);
+        store.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
+        await picker.RefreshCommand.ExecuteAsync(null);
+        picker.Query = "Fish";
+        store.AddAsync(Arg.Any<CustomSpeciesDto>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
+        var add = picker.CreatePrivateCommand.ExecuteAsync(null);
+        picker.CreatePrivateCommand.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => add);
+        picker.PrivateError.Should().BeNull();
+        store.ListAsync(Arg.Any<CancellationToken>()).Returns(async call =>
+        {
+            await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+            return new List<CustomSpeciesDto>();
+        });
+        var read = picker.RefreshCommand.ExecuteAsync(null);
+        picker.RefreshCommand.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
+        picker.PrivateError.Should().BeNull();
+    }
+
     /// <summary>Stale pickers cannot create or attach entries in another account or backend.</summary>
     [Fact]
     public async Task PrivateChoice_UsesActiveAccountAndBackend()
@@ -108,8 +162,13 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         picker.Query = "Test fish";
         await picker.CreatePrivateCommand.ExecuteAsync(null);
         var id = picker.CustomSpeciesId;
-        await _db.ActivateAsync(Guid.NewGuid(), _ct);
         picker.Query = "Test fish";
+        picker.PrivateResults.Should().ContainSingle();
+        picker.Selection.Should().Contain("Test fish");
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        picker.Query.Should().BeEmpty();
+        picker.Selection.Should().BeNull();
+        picker.CustomSpeciesId.Should().BeNull();
         picker.PrivateResults.Should().BeEmpty();
         await picker.CreatePrivateCommand.ExecuteAsync(null);
         (await store.ListAsync(_ct)).Should().BeEmpty();

@@ -25,6 +25,9 @@ public class SyncOrchestrator : ISyncOrchestrator
         _logger = logger;
     }
 
+    /// <summary>Outcome used to schedule recovery independently of local edits.</summary>
+    public CatchRefreshResult CatchRefresh => _catchSyncService.LastRefresh;
+
     /// <inheritdoc/>
     public async Task SyncAsync(CancellationToken ct = default)
     {

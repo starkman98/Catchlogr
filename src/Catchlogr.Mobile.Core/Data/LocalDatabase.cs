@@ -1,5 +1,6 @@
 using Catchlogr.Mobile.Core.Configuration;
 using Catchlogr.Sync.Entities;
+using CommunityToolkit.Mvvm.Messaging;
 using SQLite;
 
 namespace Catchlogr.Mobile.Core.Data;
@@ -152,6 +153,7 @@ public sealed class LocalDatabase : ILocalDatabase
 
         account.PhotoCache.Close();
         _session.Active = null;
+        WeakReferenceMessenger.Default.Send(new AccountClosed(account.Connection));
         await account.Connection.CloseAsync();
     }
 }

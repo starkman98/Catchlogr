@@ -175,11 +175,13 @@ shows up to eight catalogue candidates at a time. Narrow longer lists by typing 
 Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
 To reuse a missing name, type it in search and choose **Save as new private
-species**. Use a name containing a letter, up to 100 characters after trimming.
+species**. Use a name containing a visible letter, up to 100 characters after
+trimming. Blank Hangul fillers do not count as letters.
 The picker immediately saves and selects it offline. Undo or cancelling the
 catch leaves the choice available. Search again to reuse it. Private results
 show **Private** and a stable reference alongside the name so identical
-labels remain distinct. See [private species sync](SYNC_STRATEGY.md#private-species).
+labels remain distinct. Closing the account clears the picker and disables
+saving from a retained catch editor. See [private species sync](SYNC_STRATEGY.md#private-species).
 
 **Catalogue sources** displays the bundled credit without a network request.
 

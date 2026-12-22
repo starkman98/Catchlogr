@@ -121,6 +121,73 @@ public sealed class SaveRetryTests : IAsyncDisposable
         _retry.HasProblem.Should().BeFalse();
     }
 
+    /// <summary>One unavailable dependency defers the whole catch batch and retries without edits.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PrivateListFailure_FreshAccountRetriesMixedBatchWithoutDirtyRows(bool interruptRetry)
+    {
+        await _db.ActivateAsync(_user, _ct);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        var now = DateTime.UtcNow;
+        var parent = Guid.NewGuid();
+        var trip = new FishingTripResponse(parent, "Lake", null, null, null, null, null, now.AddHours(-1), null,
+            null, now, now, null, null, null, null, null, null, null, null, null, true);
+        _api.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([trip]);
+        var choice = new CustomSpeciesDto(Guid.NewGuid(), "Local");
+        var api = _services.GetRequiredService<ICustomSpeciesApi>();
+        var failure = new HttpRequestException("Temporary", null, HttpStatusCode.ServiceUnavailable);
+        api.ListAsync(Arg.Any<CancellationToken>()).Returns(
+            Task.FromException<List<CustomSpeciesDto>>(failure), Task.FromResult(new List<CustomSpeciesDto> { choice }));
+        var plain = new CatchResponse(Guid.NewGuid(), parent, "Pike", null, null, null, null, now, now, null, null, null, null);
+        var custom = plain with { Id = Guid.NewGuid(), Species = choice.Name, CustomSpeciesId = choice.Id };
+        var remote = _services.GetRequiredService<ICatchApiClient>();
+        var batch = Task.FromResult(new List<CatchResponse> { plain, custom });
+        remote.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(batch, interruptRetry ? Task.FromException<List<CatchResponse>>(failure) : batch, batch);
+        var local = _services.GetRequiredService<ICatchLocalRepository>();
+        var metadata = _services.GetRequiredService<ISyncMetadataRepository>();
+        var sync = _services.GetRequiredService<ISyncOrchestrator>();
+        await sync.RefreshAsync(_ct);
+        (await _trips.GetAllAsync(_ct)).Should().ContainSingle();
+        (await local.GetAllAsync(_ct)).Should().BeEmpty();
+        (await metadata.GetLastSyncAsync(Sync.SyncEntityType.Catch, _ct)).Should().BeNull();
+        _retry.Problem.Should().Contain("incomplete");
+        await AdvanceAsync(2);
+        if (interruptRetry)
+        {
+            (await local.GetAllAsync(_ct)).Should().BeEmpty();
+            await AdvanceAsync(4);
+        }
+        (await metadata.GetLastSyncAsync(Sync.SyncEntityType.Catch, _ct)).Should().Be(now);
+        (await local.GetAllAsync(_ct)).Should().HaveCount(2);
+        await sync.RefreshAsync(_ct);
+        var saved = await local.GetAllAsync(_ct);
+        saved.Should().HaveCount(2).And.ContainSingle(row => row.CustomSpeciesId == choice.Id);
+        _retry.HasProblem.Should().BeFalse();
+        _tick.Should().BeNull();
+    }
+
+    /// <summary>Incomplete refresh state and scheduled retries belong only to the old activation.</summary>
+    [Fact]
+    public async Task PrivateListFailure_AccountSwitchClearsRefreshWork()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        _retry.SetAvailable(true);
+        await AdvanceAsync(1);
+        var api = _services.GetRequiredService<ICustomSpeciesApi>();
+        api.ListAsync(Arg.Any<CancellationToken>()).Returns(
+            Task.FromException<List<CustomSpeciesDto>>(new HttpRequestException("Temporary")));
+        await _services.GetRequiredService<ISyncOrchestrator>().RefreshAsync(_ct);
+        _retry.HasProblem.Should().BeTrue();
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        await AdvanceAsync(1);
+        _retry.HasProblem.Should().BeFalse();
+        _tick.Should().BeNull();
+        await api.Received(1).ListAsync(Arg.Any<CancellationToken>());
+    }
+
     /// <summary>A standalone choice retries transient failures and pauses a rejected create.</summary>
     [Fact]
     public async Task PrivateCreation_RetriesUntilConfirmedOrRejected()

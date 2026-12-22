@@ -48,12 +48,16 @@ public class CatchSyncService : ICatchSyncService
     }
 
     /// <inheritdoc/>
+    public CatchRefreshResult LastRefresh { get; private set; }
+
+    /// <inheritdoc/>
     public async Task SyncAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("[Sync] Starting catch sync using {ApiClient}.", _apiClient.GetType().Name);
         if (_custom is not null) _confirmed = await _custom.ReconcileAsync(ct);
         await UploadDirtyCatchesAsync(ct);
-        await DownloadRemoteChangesAsync(ct);
+        var download = await DownloadRemoteChangesAsync(ct);
+        LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies : download;
         _logger.LogInformation("[Sync] Catch sync complete.");
     }
 
@@ -197,7 +201,7 @@ public class CatchSyncService : ICatchSyncService
         return true;
     }
 
-    private async Task DownloadRemoteChangesAsync(CancellationToken ct)
+    private async Task<CatchRefreshResult> DownloadRemoteChangesAsync(CancellationToken ct)
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.Catch, ct);
         var syncFrom = DownloadWindow.Since(lastSync);
@@ -216,26 +220,25 @@ public class CatchSyncService : ICatchSyncService
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "[Sync] Network error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (TaskCanceledException ex)
         {
             _logger.LogWarning(ex, "[Sync] Timeout during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[Sync] Unexpected error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
 
-        if (remoteCatches.Count == 0)
-            return;
-
-        await CommitDownloadAsync(remoteCatches, ct);
+        return remoteCatches.Count == 0
+            ? CatchRefreshResult.Complete
+            : await CommitDownloadAsync(remoteCatches, ct);
     }
 
-    private async Task CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
+    private async Task<CatchRefreshResult> CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
     {
         var writes = new List<CatchLocalEntity>();
         foreach (var remoteCatch in remoteCatches)
@@ -243,24 +246,25 @@ public class CatchSyncService : ICatchSyncService
             ct.ThrowIfCancellationRequested();
             var trip = await FindLiveParentAsync(remoteCatch.FishingTripId, ct);
             if (trip is null)
-                return;
+                return CatchRefreshResult.Deferred;
 
             var existing = await FindCatchAsync(remoteCatch, ct);
-            if (!HasIdentity(existing, remoteCatch))
+            if (!CanApplySpeciesIdentity(existing, remoteCatch))
             {
                 _logger.LogWarning("[Sync] Deferring catch download with missing species identity.");
-                return;
+                return remoteCatch.CustomSpeciesId is null ? CatchRefreshResult.Deferred : CatchRefreshResult.MissingSpecies;
             }
             if (!await CanUseParentAsync(existing, remoteCatch, trip.Id, ct))
             {
                 _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
-                return;
+                return CatchRefreshResult.Deferred;
             }
             if (await PrepareCatchAsync(existing, remoteCatch, trip, ct) is { } row)
                 writes.Add(row);
         }
 
         await _syncMetadata.CommitCatchesAsync(writes, remoteCatches.Max(c => c.LastModifiedAt), ct);
+        return CatchRefreshResult.Complete;
     }
 
     private async Task<bool> CanUseParentAsync(CatchLocalEntity? existing, CatchResponse remote,
@@ -328,7 +332,7 @@ public class CatchSyncService : ICatchSyncService
     private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
         => HasPendingPhotoWork(existing) || LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
 
-    private bool HasIdentity(CatchLocalEntity? existing, CatchResponse remote)
+    private bool CanApplySpeciesIdentity(CatchLocalEntity? existing, CatchResponse remote)
     {
         if (remote.CustomSpeciesId is Guid id)
             return remote.SpeciesId is null && _confirmed.Contains(id);

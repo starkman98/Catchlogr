@@ -160,6 +160,10 @@ PostgreSQL and real SQLite, including restart and a lost upload reply.
 The upgrade checks that ambiguous species text and fractional seconds survive
 with null identity columns. The fixture rejects unknown private references and
 dual identities and tests private create replay with two dependent catches.
+It exercises authenticated cross-account requests and commits a competing
+private create between lookup and insert for both same-owner and foreign
+collisions. Portable Mobile tests inject a private list outage on a clean
+account and verify automatic mixed-batch recovery and account switching.
 
 ```powershell
 ./scripts/validate-docs.ps1

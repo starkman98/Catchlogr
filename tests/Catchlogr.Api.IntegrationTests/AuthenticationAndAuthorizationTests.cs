@@ -561,13 +561,40 @@ public sealed class AuthenticationAndAuthorizationTests
         (await replay.Content.ReadFromJsonAsync<FishingTripResponse>(TestContext.Current.CancellationToken)).Should().Be(trip);
     }
 
+    /// <summary>Private names must contain at least one visible letter in any supported script.</summary>
+    [Fact]
+    public async Task PrivateName_RejectsFillersWithoutSavingAndAcceptsVisibleNames()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var owner = await RegisterAndLoginAsync(client, "private-names@example.com");
+        const string path = "/api/custom-species";
+        var ct = TestContext.Current.CancellationToken;
+        foreach (var name in new[] { "\u3164", "-\uffa0!", "\u115f\u1160" })
+        {
+            using var invalid = await SendAuthorizedJsonAsync(client, HttpMethod.Post, path, owner.AccessToken,
+                new CustomSpeciesDto(Guid.NewGuid(), name));
+            invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        }
+        using var list = await SendAuthorizedAsync(client, HttpMethod.Get, path, owner.AccessToken);
+        (await list.Content.ReadFromJsonAsync<List<CustomSpeciesDto>>(ct)).Should().BeEmpty();
+        foreach (var name in new[] { "Gädda", "魚" })
+        {
+            var choice = new CustomSpeciesDto(Guid.NewGuid(), name);
+            using var saved = await SendAuthorizedJsonAsync(client, HttpMethod.Post, path, owner.AccessToken, choice);
+            (await saved.Content.ReadFromJsonAsync<CustomSpeciesDto>(ct)).Should().Be(choice);
+        }
+    }
+
     /// <summary>Private names are immutable, owner-only and never looked up by label.</summary>
     [Fact]
     public async Task PrivateSpecies_RejectsForeignReadsReplaysAndAttachments()
     {
-        using var scenario = await ApiScenario.CreateAsync();
-        var client = scenario.Client;
-        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "private");
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(postgresSocket: socket);
+        await factory.InitializeAsync(TestContext.Current.CancellationToken);
+        using var client = factory.CreateClient();
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, $"private-{Guid.NewGuid():N}");
         var second = await CreateTripAsync(client, other.AccessToken, "Other");
         const string path = "/api/custom-species";
         var id = Guid.NewGuid();

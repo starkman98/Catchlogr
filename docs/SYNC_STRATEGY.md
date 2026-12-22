@@ -35,11 +35,12 @@ flowchart TD
     Private --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
     Bounds -.-> Pending
-    CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
+    CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
-    CatchDownload --> Check["Recheck dirty trips, species and catches under lock"]
-    Check -->|Retryable saves remain| Backoff["Wait up to 30 seconds"]
+    CatchDownload --> Check["Check pending edits and incomplete private species refresh under lock"]
+    Check -->|Private refresh incomplete| Warning["Warn that history may be incomplete"]
+    Check -->|Retryable work remains| Backoff["Wait up to 30 seconds"]
     Backoff --> Schedule
     Check -->|Rejected edit| Problem["Show recovery action"]
 ```
@@ -139,7 +140,11 @@ while preserving original text. Names never enter the catalogue.
 Before catch upload, retry private creates and merge the full account list.
 Only a matching GUID and name confirm a pending choice. Unconfirmed dependencies
 defer catch uploads including photo work. A download referencing a missing
-choice defers the catch batch and cursor. Private choices have no cursor,
+choice defers the entire catch batch and cursor. If the private list fails or
+a private identity is missing, the trip screens warn that catch history may
+be incomplete. The foreground scheduler retries for this activation even with
+no dirty rows. A subsequent failed catch download keeps recovery pending until
+both the private list and catch batch succeed. Private choices have no cursor,
 rename or deletion operation. They remain pending even if the catch is cancelled
 and count toward logout preparation.
 
@@ -304,13 +309,13 @@ re-reads SQLite inside the account lock and only runs full sync for eligible
 work. Stopping the window, losing connectivity or closing the account cancels
 automatic work. There is no guarantee of progress while the app is suspended.
 
-After sync, both dirty lists determine whether to retry, even when individual
-uploads failed and the overall run returned normally. Retry delays are 2, 4, 8,
+After sync, pending trips, catches, private creations and incomplete private
+species refreshes determine whether to retry. Retry delays are 2, 4, 8,
 16 and then 30 seconds. Timeouts, HTTP 408, 429 and server errors leave work
-eligible. After three incomplete checks, the list and details show a Retry
-action. Other 4xx responses except 401 and trip 409 flag the specific trip or catch for
-review. That revision waits for an edit or explicit retry while independent
-rows can proceed. A rejected parent can also block an unlinked catch. If the
+eligible. After three incomplete upload checks, the list and details show a
+Retry action. Other upload 4xx responses except 401 and trip 409 flag the
+specific trip, catch or private creation for review. That revision waits for
+an edit or explicit retry while independent rows can proceed. A rejected parent can also block an unlinked catch. If the
 trip list cannot reach the server for an explicit Retry, it explains that
 the user should retry again when connected. A 401, including during weather
 enrichment or private photo caching, or an expired refresh stops sync until

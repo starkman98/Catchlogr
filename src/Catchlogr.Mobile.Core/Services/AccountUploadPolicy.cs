@@ -8,12 +8,12 @@ namespace Catchlogr.Mobile.Core.Services;
 internal sealed class AccountUploadPolicy(AccountSession session) : IUploadPolicy
 {
     /// <inheritdoc/>
-    public bool IsRejected(Guid privateId) => session.Active?.Saves.RejectedChoices.Contains(privateId) == true;
+    public bool IsRejected(Guid privateId) => session.Active?.Saves.IsRejected(privateId) == true;
 
     /// <inheritdoc/>
     public void RecordFailure(Guid privateId, Exception error)
     {
-        if (Permanent(error)) session.Active?.Saves.RejectedChoices.Add(privateId);
+        if (Permanent(error)) session.Active?.Saves.Reject(privateId);
     }
 
     /// <inheritdoc/>

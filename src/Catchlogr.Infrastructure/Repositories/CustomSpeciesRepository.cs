@@ -19,8 +19,22 @@ public sealed class CustomSpeciesRepository(CatchlogrDbContext db) : ICustomSpec
     /// <inheritdoc/>
     public async Task<CustomSpecies?> AddAsync(CustomSpecies entry, CancellationToken ct)
     {
-        Task<CustomSpecies?> Winner() => db.CustomSpecies.SingleOrDefaultAsync(s => s.Id == entry.Id, ct);
-        var saved = await Winner() ?? await db.InsertOrRecoverAsync(entry, "PK_CustomSpecies", Winner, ct);
-        return saved.UserId == entry.UserId ? saved : null;
+        // The global key may already belong to another account. Only project existence.
+        if (await db.CustomSpecies.AnyAsync(s => s.Id == entry.Id, ct))
+            return await FindAsync(entry.UserId, entry.Id, ct);
+
+        db.CustomSpecies.Add(entry);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return entry;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+            { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_CustomSpecies" })
+        {
+            // A concurrent foreign winner is inaccessible, just like a pre-existing one.
+            db.Entry(entry).State = EntityState.Detached;
+            return await FindAsync(entry.UserId, entry.Id, ct);
+        }
     }
 }

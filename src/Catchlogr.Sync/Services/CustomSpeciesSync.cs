@@ -6,6 +6,8 @@ namespace Catchlogr.Sync.Services;
 /// <summary>Confirm immutable dependencies before uploading or applying dependent catches.</summary>
 public sealed class CustomSpeciesSync(ICustomSpeciesStore store, ICustomSpeciesApi api, IUploadPolicy policy, ILogger<CustomSpeciesSync> logger)
 {
+    internal bool RefreshFailed { get; private set; }
+
     internal async Task<HashSet<Guid>> ReconcileAsync(CancellationToken ct)
     {
         foreach (var choice in await store.PendingAsync(ct))
@@ -27,9 +29,11 @@ public sealed class CustomSpeciesSync(ICustomSpeciesStore store, ICustomSpeciesA
         try
         {
             await store.MergeAsync(await api.ListAsync(ct), ct);
+            RefreshFailed = false;
         }
         catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
         {
+            RefreshFailed = true;
             logger.LogWarning("Private species refresh deferred ({ErrorType}).", ex.GetType().Name);
         }
 
