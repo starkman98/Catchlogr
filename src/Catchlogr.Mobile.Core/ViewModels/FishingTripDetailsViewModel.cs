@@ -219,10 +219,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         {
             var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
             if (trip is not { NeedsResolution: true }) return;
+            var wasActive = trip.IsActive == true;
             trip.EndTime = end;
             trip.IsActive = active;
             await _tripRepo.UpdateAsync(trip);
             await LoadAsync();
+            if (wasActive && !active)
+                await ReturnToTripsAsync();
         }
         catch (TripValidationException ex)
         {

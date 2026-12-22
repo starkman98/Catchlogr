@@ -36,6 +36,8 @@ public partial class FishingTripsViewModel : BaseViewModel
     [ObservableProperty]
     public partial ObservableCollection<FishingTripLocalEntity> Trips { get; set; } = [];
 
+    private bool _returningFromDetails;
+    private int _appearance;
     private bool _isRefreshing;
 
     /// <summary>Gets or sets whether the pull-to-refresh spinner is active.</summary>
@@ -98,7 +100,43 @@ public partial class FishingTripsViewModel : BaseViewModel
     {
         // Ensure spinner is never stuck when the page re-appears
         _interaction.BeginInvokeOnMainThread(() => IsRefreshing = false);
+        var resume = !_returningFromDetails;
+        _returningFromDetails = false;
+        var appearance = ++_appearance;
+        await LoadDashboardAsync(appearance, resume);
         await RunSyncAsync(showRefreshSpinner: false);
+        if (resume && appearance == _appearance)
+            await OpenActiveAsync();
+    }
+
+    /// <summary>Resume only while the dashboard is still visible, never over a draft.</summary>
+    public Task ResumeActiveAsync() => LoadDashboardAsync(++_appearance, true);
+
+    private async Task LoadDashboardAsync(int appearance, bool resume)
+    {
+        try
+        {
+            var rows = await _tripRepo.GetAllAsync();
+            if (appearance != _appearance) return;
+            Trips = new(rows);
+            if (resume) await OpenActiveAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unable to open the local trip dashboard.");
+        }
+    }
+
+    private Task OpenActiveAsync() => Trips.FirstOrDefault(IsActive) is { } active
+        ? SelectTripAsync(active) : Task.CompletedTask;
+
+    private static bool IsActive(FishingTripLocalEntity trip)
+        => trip.IsActive == true && trip.NeedsResolution;
+
+    private Task NavigateAsync(string route)
+    {
+        ++_appearance;
+        return _navigator.GoToAsync(route);
     }
 
     /// <summary>Runs the sync service then reloads the list. Used by pull-to-refresh.</summary>
@@ -120,8 +158,8 @@ public partial class FishingTripsViewModel : BaseViewModel
             if (showRefreshSpinner)
                 IsRefreshing = true;
 
-            var localTrips = await _tripRepo.GetAllAsync();
-            Trips = new ObservableCollection<FishingTripLocalEntity>(localTrips);
+            if (showRefreshSpinner)
+                await LoadTripsAsync();
 
             if (!await CanSyncAsync(showRefreshSpinner))
                 return;
@@ -164,14 +202,23 @@ public partial class FishingTripsViewModel : BaseViewModel
 
     /// <summary>Navigates to the add trip page.</summary>
     [RelayCommand]
-    private async Task AddTripAsync()
+    private Task AddTripAsync() => OpenFormAsync(logCatch: false);
+
+    [RelayCommand]
+    private Task LogCatchAsync() => OpenFormAsync(logCatch: true);
+
+    private async Task OpenFormAsync(bool logCatch)
     {
+        var appearance = ++_appearance;
         var open = (await _tripRepo.GetAllAsync()).Where(t => t.NeedsResolution).ToList();
-        if (open.Count == 0)
-            await _navigator.GoToAsync("AddEditFishingTripPage");
+        if (appearance != _appearance) return;
+        if (logCatch && open.FirstOrDefault(IsActive) is { } active)
+            await NavigateAsync($"AddEditCatchPage?tripLocalId={active.Id}");
+        else if (open.Count == 0)
+            await NavigateAsync(logCatch ? "AddEditCatchPage?firstCatch=1" : "AddEditFishingTripPage");
         else if (await _interaction.DisplayAlertAsync("Resolve previous trips",
             $"End open trips before starting another. Review {open[0].Name}? " +
-            "To keep one active, end the others first. Then tap + again.", "Review", "Cancel"))
+            "To keep one active, end the others first. Then try again.", "Review", "Cancel"))
             await SelectTripAsync(open[0]);
     }
 
@@ -179,6 +226,7 @@ public partial class FishingTripsViewModel : BaseViewModel
     [RelayCommand]
     private async Task LogoutAsync(CancellationToken ct)
     {
+        ++_appearance;
         await _syncLock.WaitAsync(ct);
         try
         {
@@ -211,7 +259,11 @@ public partial class FishingTripsViewModel : BaseViewModel
     /// <summary>Navigates to the details page for the selected trip.</summary>
     [RelayCommand]
     private async Task SelectTripAsync(FishingTripLocalEntity trip)
-        => await _navigator.GoToAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}");
+    {
+        // Back and History must expose the list without immediately reopening details.
+        _returningFromDetails = true;
+        await NavigateAsync($"FishingTripDetailsPage?tripLocalId={trip.Id}");
+    }
 
     /// <summary>Soft-deletes a trip after confirmation.</summary>
     [RelayCommand]

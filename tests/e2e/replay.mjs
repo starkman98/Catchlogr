@@ -71,7 +71,7 @@ export async function recoverReplies(android) {
   target = undefined;
   await android.restart();
   await android.waitText('Offline E2E trip');
-  await android.tapText('Offline E2E trip');
+  await android.waitText('AddCatchButton');
   await android.waitText('Offline E2E perch');
   await android.waitText('Catches (1)');
   await android.capture(`${process.env.E2E_ARTIFACTS}/recovered`);

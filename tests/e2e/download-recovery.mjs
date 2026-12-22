@@ -48,6 +48,7 @@ export async function recoverDownload(android, tokens) {
     held?.outgoing.destroy();
     held = undefined;
   }
+  await android.click('TripHistoryButton');
   await android.tapText(outing);
   await android.waitText('Catches (2)');
   for (const name of species) await android.waitVisibleText(name);

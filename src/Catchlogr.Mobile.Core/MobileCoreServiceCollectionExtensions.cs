@@ -30,6 +30,7 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddSingleton<ILocalDatabase>(provider => provider.GetRequiredService<LocalDatabase>());
         services.AddSingleton<IAccountStorageContext>(provider => provider.GetRequiredService<LocalDatabase>());
         services.AddTransient<IFishingTripLocalRepository, FishingTripLocalRepository>();
+        services.AddTransient<ICatchTripRepository, FishingTripLocalRepository>();
         services.AddTransient<ICatchLocalRepository, CatchLocalRepository>();
         services.AddTransient<ISyncMetadataRepository, SyncMetadataRepository>();
         services.AddSingleton<IPhotoCaptureService, PhotoCaptureService>();

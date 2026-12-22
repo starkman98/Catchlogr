@@ -559,6 +559,20 @@ for a fresh account, offline default start and end, zero after restart,
 automatic upload, and interrupted review of two legacy rows with one fish.
 The fixture inserts ambiguous rows into the disposable backend after migration.
 It exercises Android reconciliation separately from physical database upgrades.
+Run each dashboard journey separately on the isolated emulator.
+
+```sh
+python3 tests/e2e/run.py --scenario dashboard-light
+python3 tests/e2e/run.py --scenario dashboard-dark
+```
+
+Each starts with a fresh empty account, cancels a detail, saves a first
+fish offline and checks direct resume after restart. Reconnection must
+produce exactly one trip and one linked fish. The journey checks History,
+review before another start and idle entry after ending. It captures the
+offline, reconnected and idle screens and restores the emulator night mode
+on normal cleanup.
+
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 

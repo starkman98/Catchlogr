@@ -7,7 +7,7 @@ namespace Catchlogr.Mobile.Core.Data.Repositories;
 /// <summary>
 /// sqlite-net-pcl implementation of the local fishing trip repository.
 /// </summary>
-public class FishingTripLocalRepository : IFishingTripLocalRepository
+public class FishingTripLocalRepository : ICatchTripRepository
 {
     private readonly TimeProvider _clock;
     private readonly ILocalDatabase _localDatabase;
@@ -73,18 +73,46 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
     {
+        await _localDatabase.WriteAsync(db => Insert(db, trip), ct);
+        return trip.Id;
+    }
+
+    /// <inheritdoc/>
+    public async Task StartWithCatchAsync(CatchLocalEntity fish, CancellationToken ct = default)
+    {
+        try
+        {
+            await _localDatabase.WriteAsync(db => InsertPair(db, fish, ct), ct);
+        }
+        catch (SQLiteException ex)
+        {
+            throw new IOException("Unable to save the trip and catch.", ex);
+        }
+    }
+
+    private void InsertPair(SQLiteConnection db, CatchLocalEntity fish, CancellationToken ct)
+    {
+        var trip = new FishingTripLocalEntity
+        {
+            Name = $"Fishing trip {fish.CaughtAt.ToLocalTime():g}",
+            StartTime = fish.CaughtAt,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime
+        };
+        Insert(db, trip);
+        fish.FishingTripLocalId = trip.Id;
+        CatchLocalRepository.Insert(db, fish);
         ct.ThrowIfCancellationRequested();
+    }
+
+    private void Insert(SQLiteConnection db, FishingTripLocalEntity trip)
+    {
         trip.ClientCreateId = Guid.NewGuid();
         trip.LocalRevision = 1;
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
         trip.IsActive ??= !trip.EndTime.HasValue;
-        await _localDatabase.WriteAsync(db =>
-        {
-            TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
-            db.Insert(trip);
-        }, ct);
-        return trip.Id;
+        TripRules.Validate(db, trip, _clock.GetUtcNow().UtcDateTime);
+        db.Insert(trip);
     }
 
     /// <inheritdoc/>
