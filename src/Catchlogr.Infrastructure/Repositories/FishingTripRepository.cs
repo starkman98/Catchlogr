@@ -1,3 +1,5 @@
+using Catchlogr.Contracts.FishingTripDTOs;
+using Catchlogr.Application.Exceptions;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.ValueObjects;
 using Catchlogr.Domain.Interfaces;
@@ -27,9 +29,40 @@ public class FishingTripRepository : IFishingTripRepository
             .SingleOrDefaultAsync(x => x.ClientCreateId == identity.ClientCreateId, ct);
 
     /// <inheritdoc/>
-    public Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default)
-        => _context.InsertOrRecoverAsync(entity, "UX_FishingTrip_Create",
-            () => FindCreateAsync(new CreateIdentity(entity.UserId, entity.ClientCreateId!.Value), ct), ct);
+    public Task<bool> ExcludesCatchesAsync(FishingTrip trip, CancellationToken ct)
+    {
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
+        return _context.FishingTrips.Where(t => t.Id == trip.Id && t.UserId == trip.UserId)
+            .SelectMany(t => t.Catches)
+            .AnyAsync(c => c.CaughtAt < bounds.First || c.CaughtAt > bounds.Last, ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<bool?[]> GetOtherActivityFlagsAsync(Guid userId, Guid exceptId, CancellationToken ct)
+        => _context.FishingTrips
+            .Where(t => t.UserId == userId && t.Id != exceptId && t.EndTime == null)
+            .Select(t => t.IsActive).Distinct().ToArrayAsync(ct);
+
+    /// <inheritdoc/>
+    public async Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default)
+    {
+        Task<FishingTrip?> Replay() => entity.ClientCreateId is Guid key
+            ? FindCreateAsync(new CreateIdentity(entity.UserId, key), ct)
+            : Task.FromResult<FishingTrip?>(null);
+
+        try
+        {
+            return await _context.InsertOrRecoverAsync(entity, "UX_FishingTrip_Create", Replay, ct);
+        }
+        catch (DbUpdateException ex) when (ActiveCollision(ex))
+        {
+            _context.Entry(entity).State = EntityState.Detached;
+            return await Replay() ?? throw new ResourceConflictException("Another trip has already started.");
+        }
+    }
+
+    private static bool ActiveCollision(DbUpdateException ex)
+        => ex.InnerException is Npgsql.PostgresException { ConstraintName: "UX_FishingTrip_Active" };
 
     /// <inheritdoc/>
     public Task<List<FishingTrip>> GetAllAsync(Guid userId ,CancellationToken ct = default)
@@ -53,8 +86,14 @@ public class FishingTripRepository : IFishingTripRepository
     /// <inheritdoc/>
     public async Task UpdateAsync(FishingTrip trip, CancellationToken ct = default)
     {
-        _context.FishingTrips.Update(trip);
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ActiveCollision(ex) || ex is DbUpdateConcurrencyException)
+        {
+            throw new ResourceConflictException("Trip status changed. Refresh and resolve the trip.");
+        }
     }
 
     /// <inheritdoc/>

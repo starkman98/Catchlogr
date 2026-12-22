@@ -30,10 +30,18 @@
                 Text="{Binding LocationName}"
                 TextColor="Gray" />
 
-            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+            <Label Text="{Binding Status}" />
+            <Button Text="Keep active" IsVisible="{Binding CanKeepActive}" Command="{Binding KeepActiveCommand}" AutomationId="KeepTripActive" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanEnd}">
+                <Button Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />
+                <Button Grid.Column="1" Text="End · time unknown" Command="{Binding EndUnknownCommand}" AutomationId="EndUnknownButton" />
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
                 <Label Grid.Row="0" Grid.Column="0" FontAttributes="Bold" Text="Start" />
                 <Label Grid.Row="0" Grid.Column="1" Text="{Binding StartDate, StringFormat='{0:MMM dd, yyyy}'}" />
 
+                <Label Grid.Column="2" Text="{Binding StartTimeOfDay, StringFormat='{0:hh\:mm}'}" />
+                <Label Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasEndDate}" Text="{Binding EndTimeOfDay, StringFormat='{0:hh\:mm}'}" />
                 <Label Grid.Row="1" Grid.Column="0" FontAttributes="Bold" IsVisible="{Binding HasEndDate}" Text="End" />
                 <Label Grid.Row="1" Grid.Column="1" IsVisible="{Binding HasEndDate}" Text="{Binding EndDate, StringFormat='{0:MMM dd, yyyy}'}" />
             </Grid>

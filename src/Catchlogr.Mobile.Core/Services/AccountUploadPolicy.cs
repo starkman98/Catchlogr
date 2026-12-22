@@ -13,6 +13,9 @@ internal sealed class AccountUploadPolicy(AccountSession session) : IUploadPolic
     /// <inheritdoc/>
     public void RecordFailure(ILocalSyncRow row, Exception error)
     {
+        // A trip may be waiting for another closure or for pending child edits to reach the API.
+        if (row is FishingTripLocalEntity && error is HttpRequestException { StatusCode: HttpStatusCode.Conflict })
+            return;
         if (error is HttpRequestException { StatusCode: >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError
             and not HttpStatusCode.RequestTimeout and not HttpStatusCode.TooManyRequests })
             session.Active?.Saves.Reject(row);

@@ -85,6 +85,8 @@ public sealed class LocalDatabase : ILocalDatabase
                 await connection.CreateTableAsync<CatchLocalEntity>();
                 await connection.RunInTransactionAsync(db =>
                 {
+                    db.Execute("UPDATE FishingTripLocalEntity SET IsActive = 0 WHERE EndTime IS NOT NULL AND IsActive IS NULL");
+                    db.Execute("CREATE UNIQUE INDEX IF NOT EXISTS UX_Active ON FishingTripLocalEntity(IsActive) WHERE IsActive = 1 AND IsDeleted = 0");
                     AssignPendingKeys(db, nameof(FishingTripLocalEntity));
                     AssignPendingKeys(db, nameof(CatchLocalEntity));
                 });

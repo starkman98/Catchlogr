@@ -55,36 +55,40 @@ public class FishingTripSyncService : IFishingTripSyncService
         var dirtyTrips = await _localRepository.GetDirtyAsync(ct);
         _logger.LogInformation("[Sync] Upload: {Count} dirty trip(s) found.", dirtyTrips.Count);
 
-        foreach (var trip in dirtyTrips)
+        foreach (var trip in dirtyTrips.OrderBy(t => t.IsActive == true && !t.IsDeleted))
         {
             ct.ThrowIfCancellationRequested();
-            if (_policy?.IsRejected(trip) == true)
+            if (await MustWaitAsync(trip, ct))
                 continue;
 
             try
             {
-                if (trip.ServerId is null && !trip.IsDeleted)
-                {
-                    _logger.LogInformation("[Sync] Uploading new trip LocalId={Id} Name={Name}", trip.Id, trip.Name);
-                    await UploadNewTripAsync(trip, ct);
-                    _logger.LogInformation("[Sync] Upload succeeded for LocalId={Id}", trip.Id);
-                }
-                else if (trip.IsDeleted)
-                {
-                    _logger.LogInformation("[Sync] Deleting trip ServerId={ServerId}", trip.ServerId);
-                    await DeleteTripOnServerAsync(trip, ct);
-                }
-                else
-                {
-                    _logger.LogInformation("[Sync] Updating trip ServerId={ServerId}", trip.ServerId);
-                    await UpdateTripOnServerAsync(trip, ct);
-                }
+                await UploadTripAsync(trip, ct);
             }
             catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
                 SyncFailure.RecordUpload(_policy, _logger, trip, ex);
             }
         }
+    }
+
+    private Task UploadTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        if (trip.IsDeleted)
+            return DeleteTripOnServerAsync(trip, ct);
+        return trip.ServerId is null ? UploadNewTripAsync(trip, ct) : UpdateTripOnServerAsync(trip, ct);
+    }
+
+    private async Task<bool> MustWaitAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        if (_policy?.IsRejected(trip) == true)
+            return true;
+        if (trip.IsDeleted || !trip.NeedsResolution)
+            return false;
+        if (trip.IsActive is null)
+            return trip.ServerId is null; // Never turn a legacy pending create into an active trip.
+        // A replayed POST may have linked a previously active trip without uploading its closure.
+        return (await _localRepository.GetDirtyAsync(ct)).Any(t => t.Id != trip.Id && _policy?.IsRejected(t) != true);
     }
 
     private async Task UploadNewTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
@@ -295,7 +299,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.StartTime,
         t.EndTime,
         t.Note,
-        t.ClientCreateId);
+        t.ClientCreateId,
+        t.IsActive);
 
     private static UpdateFishingTripRequest MapToUpdateRequest(FishingTripLocalEntity t) => new(
         t.Name,
@@ -306,7 +311,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.Longitude,
         t.StartTime,
         t.EndTime,
-        t.Note);
+        t.Note,
+        t.IsActive);
 
     private static FishingTripLocalEntity MapToLocalEntity(FishingTripResponse r) => new()
     {
@@ -323,6 +329,7 @@ public class FishingTripSyncService : IFishingTripSyncService
         Longitude = r.Longitude,
         StartTime = r.StartTime,
         EndTime = r.EndTime,
+        IsActive = r.IsActive,
         Note = r.Note,
         CreatedAt = r.CreatedAt,
         AirTemperatureC = r.AirTemperatureC,
@@ -345,8 +352,9 @@ public class FishingTripSyncService : IFishingTripSyncService
         local.WeatherDescription = remote.WeatherDescription;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;
-        local.StartTime = remote.StartTime;
-        local.EndTime = remote.EndTime;
+        local.StartTime = LocalIntent.PreservePrecision(local.StartTime, remote.StartTime);
+        local.EndTime = LocalIntent.PreservePrecision(local.EndTime, remote.EndTime);
+        local.IsActive = remote.IsActive;
         local.Note = remote.Note;
         local.LastModifiedUtc = remote.LastModified;
         local.IsDirty = false;

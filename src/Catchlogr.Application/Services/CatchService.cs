@@ -1,3 +1,4 @@
+using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Application.Interfaces;
 using Catchlogr.Contracts.CatchDTOs;
@@ -49,7 +50,7 @@ public class CatchService : ICatchService
     private static CatchResponse MapCreateResult(Catch result, Guid tripId)
     {
         if (result.TripId != tripId)
-            throw new CreateConflictException("This catch create key belongs to a different trip.");
+            throw new ResourceConflictException("This catch create key belongs to a different trip.");
         return MapFromCatchToResponse(result);
     }
 
@@ -192,10 +193,11 @@ public class CatchService : ICatchService
 
     private static void ValidateCatchTime(DateTime catchTime, FishingTrip trip)
     {
-        if (catchTime < trip.StartTime)
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
+        if (catchTime < bounds.First)
             throw new BusinessRuleException("Catch time cannot be before the trip started.");
 
-        if (trip.EndTime.HasValue && catchTime > trip.EndTime.Value)
+        if (catchTime > bounds.Last)
             throw new BusinessRuleException("Catch time cannot be after the trip ended.");
     }
 }

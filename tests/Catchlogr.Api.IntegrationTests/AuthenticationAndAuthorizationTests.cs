@@ -505,6 +505,38 @@ public sealed class AuthenticationAndAuthorizationTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>Active trips are account-scoped and legacy edits cannot reopen an unknown end.</summary>
+    [Fact]
+    public async Task TripLifecycle_RejectsOverlapAndPreservesUnknownEnd()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "lifecycle");
+        trip.IsActive.Should().BeTrue();
+        var path = $"/api/fishing-trips/{trip.Id}";
+        Task<HttpResponseMessage> Put(object change) =>
+            SendAuthorizedJsonAsync(client, HttpMethod.Put, path, owner.AccessToken, change);
+        var edit = CreateUpdateTripRequest("Updated");
+        using var duplicate = await SendAuthorizedJsonAsync(client, HttpMethod.Post, "/api/fishing-trips",
+            owner.AccessToken, CreateTripRequest("Duplicate"));
+        duplicate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await CreateTripAsync(client, other.AccessToken, "Other")).IsActive.Should().BeTrue();
+        using var planned = await Put(edit with { EndTime = DateTime.UtcNow.AddDays(1) });
+        planned.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var invalid = await Put(edit with { EndTime = edit.StartTime });
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var ended = await Put(edit with { IsActive = false });
+        ended.EnsureSuccessStatusCode();
+        using var legacy = await Put(new { edit.Name, edit.StartTime });
+        legacy.EnsureSuccessStatusCode();
+        var saved = (await GetTripsAsync(client, owner.AccessToken)).Single();
+        saved.IsActive.Should().BeFalse();
+        saved.EndTime.Should().BeNull();
+        using var corrected = await Put(edit with { EndTime = edit.StartTime.AddMinutes(10) });
+        corrected.EnsureSuccessStatusCode();
+        (await CreateTripAsync(client, owner.AccessToken, "Next")).IsActive.Should().BeTrue();
+    }
+
     /// <summary>A lost create reply can be recovered without overwriting the first trip.</summary>
     [Fact]
     public async Task ReplayTrip_ReturnsOriginalForOwner()
@@ -536,7 +568,7 @@ public sealed class AuthenticationAndAuthorizationTests
         using var scenario = await ApiScenario.CreateAsync();
         var client = scenario.Client;
         var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "replay");
-        var second = await CreateTripAsync(client, owner.AccessToken, "Another trip");
+        var second = await CreateTripAsync(client, owner.AccessToken, "Another trip", active: false);
         var separate = await CreateTripAsync(client, other.AccessToken, "Separate");
         var payload = new { species = "Perch", caughtAt = DateTime.UtcNow, clientCreateId = Guid.NewGuid() };
         Task<HttpResponseMessage> Post(Guid parent, string token) => SendAuthorizedJsonAsync(
@@ -589,14 +621,14 @@ public sealed class AuthenticationAndAuthorizationTests
     private static async Task<FishingTripResponse> CreateTripAsync(
         HttpClient client,
         string accessToken,
-        string name)
+        string name, bool? active = null)
     {
         using var response = await SendAuthorizedJsonAsync(
             client,
             HttpMethod.Post,
             "/api/fishing-trips",
             accessToken,
-            CreateTripRequest(name));
+            CreateTripRequest(name) with { IsActive = active });
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<FishingTripResponse>()
             ?? throw new InvalidOperationException("Trip creation returned no trip.");

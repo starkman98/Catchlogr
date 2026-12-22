@@ -43,7 +43,7 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
         catches.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(call => _fish.Where(c => c.LastModifiedAt > call.Arg<DateTime>()).ToList());
         _sync = new(new FishingTripSyncService(_parents, _metadata, trips, NullLogger<FishingTripSyncService>.Instance),
-            new CatchSyncService(_children, _parents, _metadata, catches, _photos, NullLogger<CatchSyncService>.Instance),
+            new CatchSyncService(_children, _parents, _metadata, catches, _photos, NullLogger<CatchSyncService>.Instance, trips),
             NullLogger<SyncOrchestrator>.Instance);
     }
 
@@ -174,7 +174,8 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
         {
             case "dirty":
                 retained.Species = "Edited";
-                await _children.UpdateAsync(retained, _ct);
+                retained.IsDirty = true; // Pre-validation orphan from an older client.
+                retained.LocalRevision = 2;
                 break;
             case "different-guid":
                 retained.FishingTripServerId = _trips[1].Id.ToString();
@@ -212,7 +213,10 @@ public sealed class DownloadRecoveryTests : IAsyncDisposable
         _photos.DownloadAsync("photo", Arg.Any<CancellationToken>()).Returns(async _ =>
         {
             retained.Species = "Edited";
-            await _children.UpdateAsync(retained, _ct);
+            // Simulate an older writer during download. The current editor rejects missing parents.
+            retained.IsDirty = true;
+            retained.LocalRevision = 2;
+            await _db.Connection.UpdateAsync(retained);
             return "cached";
         });
 

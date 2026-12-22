@@ -51,7 +51,7 @@
                             <!--  Tap anywhere on the row to edit  -->
                             <Grid
                                 Padding="16,12"
-                                RowDefinitions="Auto,Auto,Auto">
+                                RowDefinitions="Auto,Auto,Auto,Auto">
                                 <Grid.GestureRecognizers>
                                     <TapGestureRecognizer
                                         Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectTripCommand}"
@@ -73,8 +73,12 @@
                                 <Label
                                     Grid.Row="2" Grid.Column="0"
                                     FontSize="12"
-                                    Text="{Binding StartTime, StringFormat='{0:MMM dd, yyyy  HH:mm}'}"
+                                    Text="{Binding LocalStart, StringFormat='{0:MMM dd, yyyy  HH:mm}'}"
                                     TextColor="Gray" />
+                                <HorizontalStackLayout Grid.Row="3" Spacing="12">
+                                    <Label Text="{Binding Status}" />
+                                    <Label Text="{Binding CatchCount, StringFormat='Catches ({0})'}" />
+                                </HorizontalStackLayout>
                             </Grid>
 
                         </SwipeView>

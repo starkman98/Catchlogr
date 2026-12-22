@@ -27,10 +27,12 @@ flowchart TD
     Schedule --> Gate
     Trigger["Page refresh or logout preparation"] --> Gate["Wait for the active account and backend sync lock"]
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
-    Candidates --> TripUpload["Upload dirty trips: create, update or delete"]
+    Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
-    Weather --> CatchUpload["Upload dirty catches and pending photo changes"]
+    Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
+    Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
+    Bounds -.-> Pending
     CatchUpload --> CatchDownload["Commit guarded catches and catch cursor together"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
     CatchUpload -.-> Pending
@@ -90,7 +92,54 @@ for a subsequent PUT. This may require an extra sync even if the first POST
 already carried the latest fields.
 Deploy the API and migration before relying on replay in the client.
 
+### Trip lifecycle
+
+Upgrade the API and PostgreSQL before the client. The optional JSON field
+`isActive` complements `endTime`. Both stores mark pre-existing known ends
+inactive and leave null ends unresolved. Losing the flag on downgrade loses
+the distinction between active, unknown and unresolved.
+
+| isActive | endTime | Meaning |
+| --- | --- | --- |
+| true | null | Active |
+| false | UTC instant | Ended at that instant |
+| false | null | Ended with unknown time |
+| null | null | Needs review |
+
+POST without the flag starts an outing unless it supplies an end. PUT with
+neither value retains the previous activity flag. Clearing a known end keeps
+the trip inactive. Known ends must follow the start at PostgreSQL microsecond
+precision. The API and local store allow at most two minutes of clock skew
+ahead of the current UTC time for actual ends. Changed bounds must include
+existing catches. Both boundary microseconds are inclusive in SQLite, sync and
+the API. A downloaded trip or catch timestamp matching the stored instant
+truncated to microseconds retains its original device ticks. Changes to a
+different microsecond replace the local value. SQLite rechecks the live parent and catch time in the
+catch write transaction. PostgreSQL serializes catch inserts and time edits
+with trip corrections on the parent row. At the API's default Read Committed
+isolation, triggers recheck both directions and a conflicting write returns 409.
+
+SQLite checks starts in the local write transaction. The server checks for
+other active or unresolved trips belonging to the caller. Partial unique
+indexes enforce one active trip per account, excluding local soft deletes.
+Competing starts return 409, while create-key replay still returns the
+original trip. A downloaded active trip that competes with a local active
+one appears as **Needs review**. Both rows remain accessible.
+
 ### Upload
+
+- Process closures and deletions before active trips. Defer the active upload
+  while other eligible trip writes remain pending, including a replay that
+  still needs a PUT. Unlinked unresolved creates wait for an explicit decision.
+- Trip HTTP 409 remains retryable. Resolving a competing outing or syncing a
+  pending catch correction can unblock the next attempt.
+- A linked trip can still be dirty when catch uploads begin. Before sending a
+  live catch for that trip, read the authenticated server trip. If the catch
+  falls outside the server interval, widen it to include both the old and
+  corrected intervals, preserving server activity and other fields. This PUT
+  never clears the pending local edit. A failed or lost response defers the
+  catch and the next attempt reads the bounds again. Once the fish fit, the
+  next trip pass can apply the final bounds and start the next outing.
 
 - A live row without `ServerId` is created on the API.
 - An existing non-deleted row is updated on the API.
@@ -208,7 +257,7 @@ After sync, both dirty lists determine whether to retry, even when individual
 uploads failed and the overall run returned normally. Retry delays are 2, 4, 8,
 16 and then 30 seconds. Timeouts, HTTP 408, 429 and server errors leave work
 eligible. After three incomplete checks, the list and details show a Retry
-action. Other 4xx responses except 401 flag the specific trip or catch for
+action. Other 4xx responses except 401 and trip 409 flag the specific trip or catch for
 review. That revision waits for an edit or explicit retry while independent
 rows can proceed. A rejected parent can also block an unlinked catch. If the
 trip list cannot reach the server for an explicit Retry, it explains that
