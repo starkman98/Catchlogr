@@ -12,17 +12,26 @@
     <ScrollView>
         <VerticalStackLayout Padding="20" Spacing="8" IsEnabled="{Binding IsNotBusy}">
             <Label FontAttributes="Bold" Text="Species *" />
-            <pages:SpeciesPicker BindingContext="{Binding Picker}" />
-            <Entry
-                AutomationId="CatchSpeciesEntry"
-                IsVisible="{Binding Picker.IsUnidentified}"
-                MaxLength="100"
-                Placeholder="Or record text without identification"
-                Text="{Binding Species}" />
-            <Button
-                Command="{Binding ShowCreditCommand}"
-                FontSize="13"
-                Text="Catalogue sources" />
+            <Label Text="{Binding Species}" AutomationId="CountedSpecies">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding CanChooseSpecies}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <VerticalStackLayout IsVisible="{Binding CanChooseSpecies}" Spacing="8">
+                <pages:SpeciesPicker BindingContext="{Binding Picker}" />
+                <Entry
+                    AutomationId="CatchSpeciesEntry"
+                    IsVisible="{Binding Picker.IsUnidentified}"
+                    MaxLength="100"
+                    Placeholder="Or record text without identification"
+                    Text="{Binding Species}" />
+                <Button
+                    Command="{Binding ShowCreditCommand}"
+                    FontSize="13"
+                    Text="Catalogue sources" />
+            </VerticalStackLayout>
 
             <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Photo" />
             <Border
@@ -67,11 +76,19 @@
                 </VerticalStackLayout>
             </Grid>
 
-            <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Caught Date" />
-            <DatePicker Date="{Binding CaughtDate}" />
-
-            <Label FontAttributes="Bold" Margin="0,6,0,0" Text="Caught Time" />
-            <TimePicker Time="{Binding CaughtTimeOfDay}" />
+            <VerticalStackLayout IsVisible="{Binding CanRefine}">
+                <Label Text="{Binding InheritedTiming}" AutomationId="InheritedTiming" />
+                <HorizontalStackLayout Spacing="8">
+                    <CheckBox IsChecked="{Binding ExactTime}" AutomationId="RefineTiming" />
+                    <Label Text="Set an exact time" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+            <VerticalStackLayout IsVisible="{Binding ExactTime}">
+                <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Caught Date" />
+                <DatePicker Date="{Binding CaughtDate}" />
+                <Label FontAttributes="Bold" Margin="0,6,0,0" Text="Caught Time" />
+                <TimePicker Time="{Binding CaughtTimeOfDay}" />
+            </VerticalStackLayout>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,10,0,0">
                 <VerticalStackLayout Grid.Column="0" Spacing="8">

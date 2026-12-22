@@ -640,6 +640,18 @@ against the tap windows, no detailed catches and nine in History. Capture ten,
 burst, restart, reconnect and History. Portable tests inject delayed writes,
 equal or reversed clocks, navigation, account changes and failed count reads.
 
+Run `python3 tests/e2e/run.py --scenario counted-details` with an empty active
+trip on the isolated emulator. The journey prepares gös offline, counts ten,
+subtracts one, then opens **Detail a counted fish** for the newest remaining
+tap. Expect eight quick and nine total. **Log detailed catch** adds a second
+detail for ten total. Capture the conversion, restart offline and reconnect.
+Check eight quick, ten total and two server details with the selected instant
+preserved. Go offline again and add two fish in a rough interval, then detail
+one. Repeat with two unknown fish. Restart and reconnect with ten quick and
+four details. Check the two saved precisions and bounds against the additions.
+Repeat in both themes and manually check cancellation, exact refinement,
+editing species, photo retention and ending during a pending save.
+
 Run each dashboard journey separately on the isolated emulator.
 
 ```sh

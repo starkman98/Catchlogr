@@ -384,6 +384,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private async Task AddCatchAsync()
         => await _navigator.GoToAsync(AppRoutes.NewCatch(_tripLocalId));
 
+    [RelayCommand]
+    private Task DetailAsync(TallyRow row)
+    {
+        if (Tallies?.CanDetail(row) != true || row.Selected is not { } choice) return Task.CompletedTask;
+        return _navigator.GoToAsync($"{AppRoutes.NewCatch(_tripLocalId)}&tally={choice.Tally}&source={choice.Addition}");
+    }
+
     /// <summary>Navigates to the edit catch page for the selected catch.</summary>
     [RelayCommand]
     private async Task SelectCatchAsync(CatchLocalEntity localCatch)

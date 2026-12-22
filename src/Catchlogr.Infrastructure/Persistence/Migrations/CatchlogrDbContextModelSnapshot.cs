@@ -45,7 +45,7 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("CaughtAt")
+                    b.Property<DateTime?>("CaughtAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ClientCreateId")
@@ -91,6 +91,9 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("TimingJson")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("TripId")
                         .HasColumnType("uuid");
 
@@ -112,6 +115,8 @@ namespace Catchlogr.Infrastructure.Persistence.Migrations
                     b.ToTable("Catches", t =>
                         {
                             t.HasCheckConstraint("CK_Catch_Species", "\"SpeciesId\" IS NULL OR \"CustomSpeciesId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_Catch_Timing", "(\"CaughtAt\" IS NULL) <> (\"TimingJson\" IS NULL)");
                         });
                 });
         }

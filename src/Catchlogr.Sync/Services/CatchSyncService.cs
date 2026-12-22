@@ -56,9 +56,10 @@ public class CatchSyncService : ICatchSyncService
     {
         _logger.LogInformation("[Sync] Starting catch sync using {ApiClient}.", _apiClient.GetType().Name);
         if (_custom is not null) _confirmed = await _custom.ReconcileAsync(ct);
-        var complete = _tallies is null || await _tallies.ReconcileAsync(_confirmed, ct);
+        var complete = _tallies is null || await _tallies.ReconcileAsync(_confirmed, _tripWindow, ct);
         await UploadDirtyCatchesAsync(ct);
         var download = await DownloadRemoteChangesAsync(ct);
+        if (download == CatchRefreshResult.Deferred && _tallies?.HasConversions == true) complete = false;
         LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies
             : complete ? download : CatchRefreshResult.MissingTallies;
         _logger.LogInformation("[Sync] Catch sync complete.");
@@ -76,6 +77,7 @@ public class CatchSyncService : ICatchSyncService
         var dirtyCatches = await _localRepository.GetDirtyAsync(ct);
         _logger.LogInformation("[Sync] Upload: {Count} dirty catch(es) found.", dirtyCatches.Count);
 
+        var linked = new Lazy<Task<List<CatchResponse>>>(() => _apiClient.GetAllAsync(ct));
         foreach (var dirtyCatch in dirtyCatches)
         {
             ct.ThrowIfCancellationRequested();
@@ -84,27 +86,31 @@ public class CatchSyncService : ICatchSyncService
 
             try
             {
-                if (dirtyCatch.IsDeleted)
-                {
-                    _logger.LogInformation("[Sync] Deleting catch ServerId={ServerId}", dirtyCatch.ServerId);
-                    await DeleteCatchOnServerAsync(dirtyCatch, ct);
-                }
-                else if (dirtyCatch.ServerId is null)
-                {
-                    _logger.LogInformation("[Sync] Uploading new catch LocalId={Id}", dirtyCatch.Id);
-                    await UploadNewCatchAsync(dirtyCatch, ct);
-                }
-                else
-                {
-                    _logger.LogInformation("[Sync] Updating catch ServerId={ServerId}", dirtyCatch.ServerId);
-                    await UpdateCatchOnServerAsync(dirtyCatch, ct);
-                }
+                if (await LinkDetailAsync(dirtyCatch, linked, ct))
+                    await UploadCatchAsync(dirtyCatch, ct);
             }
             catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
                 SyncFailure.RecordUpload(_policy, _logger, dirtyCatch, ex);
             }
         }
+    }
+
+    private Task UploadCatchAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish.IsDeleted) return DeleteCatchOnServerAsync(fish, ct);
+        return fish.ServerId is null ? UploadNewCatchAsync(fish, ct) : UpdateCatchOnServerAsync(fish, ct);
+    }
+
+    // Never POST a detail separately, including when a tally PUT lost its reply.
+    private async Task<bool> LinkDetailAsync(CatchLocalEntity fish, Lazy<Task<List<CatchResponse>>> lookup, CancellationToken ct)
+    {
+        if (fish.DetailOf is null || fish.ServerId is not null) return true;
+        var remote = await lookup.Value;
+        var match = remote.SingleOrDefault(c => c.ClientCreateId == fish.ClientCreateId);
+        if (match is null || match.FishingTripId != await GetFishingTripServerIdAsync(fish, ct)) return false;
+        LinkCreate(fish, match);
+        return await _localRepository.SaveFromServerAsync(fish, ct);
     }
 
     private async Task UploadNewCatchAsync(CatchLocalEntity localCatch, CancellationToken ct)
@@ -385,7 +391,7 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId);
+        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId, CatchTiming.Read(c.TimingJson));
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
@@ -405,6 +411,7 @@ public class CatchSyncService : ICatchSyncService
         PhotoUrl = r.PhotoUrl,
         Note = r.Note,
         CaughtAt = r.CaughtAt,
+        TimingJson = r.Timing?.Write(),
         Depth = r.Depth,
         Latitude = r.Latitude,
         Longitude = r.Longitude,
@@ -439,6 +446,7 @@ public class CatchSyncService : ICatchSyncService
         ApplyPhotoReference(local, remote.PhotoUrl);
         local.Note = remote.Note;
         local.CaughtAt = LocalIntent.PreservePrecision(local.CaughtAt, remote.CaughtAt);
+        local.TimingJson = remote.Timing?.Write();
         local.Depth = remote.Depth;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;

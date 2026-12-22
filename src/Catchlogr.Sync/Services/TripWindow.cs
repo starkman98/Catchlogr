@@ -17,11 +17,11 @@ internal sealed class TripWindow(IFishingTripLocalRepository trips, IFishingTrip
         var local = await trips.GetByIdAsync(fish.FishingTripLocalId, ct);
         if (local is not { IsDeleted: false })
             return false;
-        if (!local.IsDirty)
+        if (!local.IsDirty || fish.CaughtAt is null)
             return true;
         if (!Guid.TryParse(local.ServerId, out var id))
             return false;
-        return await EnsureBoundsAsync(local, id, fish.CaughtAt, ct);
+        return await EnsureBoundsAsync(local, id, fish.CaughtAt.Value, ct);
     }
 
     private async Task<bool> EnsureBoundsAsync(FishingTripLocalEntity local, Guid id, DateTime caughtAt, CancellationToken ct)

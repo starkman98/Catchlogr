@@ -35,10 +35,12 @@ flowchart TD
     Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Private["Replay pending private names and merge the account list"]
     Private -.-> Pending
-    Private --> Tallies["Upload tally revisions with taps and groups and merge the account snapshot"]
+    Private --> Conversion["Check pending parent bounds for exact conversions"]
+    Conversion --> Tallies["Upload tally revisions and new details atomically per tally, then merge the snapshot"]
     Tallies -.-> Pending
     Tallies --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
-    Bounds --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
+    Bounds --> Link["Link converted catches by create key before edits, deletion or photo work"]
+    Link --> CatchUpload["Upload eligible catches with confirmed species and pending photo changes"]
     Bounds -.-> Pending
     CatchUpload --> CatchDownload["Apply catch batch and cursor together or defer if dependencies are missing"]
     TripUpload -.-> Pending["Failed uploads and later local edits stay pending"]
@@ -189,6 +191,33 @@ in the history. The API validates the entire sequence and
 requires the saved history as an unchanged prefix. A single upload can include
 several offline operations. The snapshot grows with the number of taps.
 
+A conversion uses `detailOf` to select an available addition, even an older
+one. Its operation ID is the catch create key. SQLite inserts the catch,
+appends the operation and saves the pending detail together. PUT includes
+a transient `details` array matching new conversions by key. The server
+checks the caller's trip, species, available quantity and timing, then saves
+the tally revision and new catches in one EF transaction. Only new markers
+create catches. Retrying a saved prefix cannot recreate a deleted detail.
+A timing correction or deletion before acknowledgement revises the queued
+draft. A draft marked deleted skips the insert and still consumes its unit.
+
+A matching acknowledgement clears the pending drafts. Before ordinary catch
+updates, sync looks up unlinked conversions in the authenticated catch list
+once per pass. It never submits a separate create for them. A lost reply can
+also link through catch download. After a confirmed cancellation the usual
+delete lookup handles any earlier commit. The tally snapshot and catch
+download remain separate. A failed dependent download with conversions
+schedules recovery with the incomplete tally warning.
+
+An exact detail uses UTC `caughtAt` and no `timing`. Otherwise `caughtAt`
+is null and `timing` carries the group's precision and bounds without a
+quantity. Only an explicit exact choice replaces uncertain timing in the
+editor. Weather and moon phase remain trip data. Existing exact rows and
+photo links stay in place. Both stores add nullable timing JSON. PostgreSQL
+requires exactly one timing representation and the application validates
+the bounds. Use a conversion-aware client and API together. A server downgrade
+requires resolving uncertain rows first because the old column requires an instant.
+
 Both stores keep the history as nullable JSON text to preserve device ticks.
 The optional batch object needs no new columns. Exact taps and corrections
 omit it to keep old serialized histories unchanged on retry. Upgrade the API
@@ -242,7 +271,7 @@ neither value retains the previous activity flag. Clearing a known end keeps
 the trip inactive. Known ends must follow the start at PostgreSQL microsecond
 precision. The API and local store allow at most two minutes of clock skew
 ahead of the current UTC time for actual ends. Changed bounds must include
-existing detailed catches. The chronology checks do not constrain tally tap
+existing exact detailed catches. The chronology checks do not constrain tally tap
 instants. Both boundary microseconds are inclusive in SQLite, sync and
 the API. A downloaded trip or catch timestamp matching the stored instant
 truncated to microseconds retains its original device ticks. Changes to a

@@ -32,8 +32,8 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
         builder.Property(c => c.Note)
             .HasMaxLength(2000);
 
-        builder.Property(c => c.CaughtAt)
-            .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        builder.ToTable(t => t.HasCheckConstraint("CK_Catch_Timing",
+            """("CaughtAt" IS NULL) <> ("TimingJson" IS NULL)"""));
 
         builder.Property(c => c.LastModified)
             .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

@@ -147,7 +147,7 @@ public class CatchService : ICatchService
         c.ClientCreateId,
         c.SpeciesId,
         c.OriginalSpecies,
-        c.CustomSpeciesId);
+        c.CustomSpeciesId, CatchTiming.Read(c.TimingJson));
 
     private static BaitDto? MapFromBaitToBaitDto(Bait? b)
         => b is null ? null : new(
@@ -167,7 +167,7 @@ public class CatchService : ICatchService
         dto.LengthMm
         );
 
-    private static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId, Guid userId) => new()
+    internal static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId, Guid userId) => new()
     {
         Id = Guid.NewGuid(),
         ClientCreateId = r.ClientCreateId,
@@ -181,7 +181,8 @@ public class CatchService : ICatchService
         Weight = r.Weight,
         PhotoUrl = null,
         Note = r.Note,
-        CaughtAt = DateTime.SpecifyKind(r.CaughtAt, DateTimeKind.Utc),
+        CaughtAt = r.CaughtAt,
+        TimingJson = r.Timing?.Write(),
         LastModified = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc),
         Depth = r.Depth,
         Latitude = r.Latitude,
@@ -194,7 +195,8 @@ public class CatchService : ICatchService
         existing.Length = r.Length;
         existing.Weight = r.Weight;
         existing.Note = r.Note;
-        existing.CaughtAt = DateTime.SpecifyKind(r.CaughtAt, DateTimeKind.Utc);
+        existing.CaughtAt = r.CaughtAt;
+        existing.TimingJson = r.Timing?.Write();
         existing.LastModified = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc);
         existing.Depth = r.Depth;
         existing.Latitude = r.Latitude;
@@ -237,7 +239,7 @@ public class CatchService : ICatchService
         existing.Species = text;
     }
 
-    private static void ValidateCatchTime(DateTime catchTime, FishingTrip trip)
+    internal static void ValidateCatchTime(DateTime? catchTime, FishingTrip trip)
     {
         var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
         if (catchTime < bounds.First)

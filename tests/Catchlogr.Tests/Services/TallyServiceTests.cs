@@ -108,4 +108,17 @@ public sealed class TallyServiceTests
         Assert.Equal((long)int.MaxValue + 1, QuickFish.Count(QuickTap.Write(history[..2])));
         Assert.Equal(tap, history[1]);
     }
+
+    /// <summary>A selected older unit leaves the newest addition available for minus.</summary>
+    [Fact]
+    public void DetailConsumesSelectedUnitOnly()
+    {
+        var group = new QuickTap(Guid.NewGuid(), null) { Batch = new(2, QuickBatch.Unknown) };
+        var latest = new QuickTap(Guid.NewGuid(), DateTime.UtcNow);
+        QuickTap Detail() => System.Text.Json.JsonSerializer.Deserialize<QuickTap>(
+            $$"""{"Id":"{{Guid.NewGuid()}}","DetailOf":"{{group.Id}}"}""");
+        QuickTap[] history = [group, latest, Detail(), new(Guid.NewGuid(), null, latest.Id)];
+        Assert.Equal(1, Assert.Single(QuickFish.Remaining(history)).Batch!.Quantity);
+        Assert.Throws<BusinessRuleException>(() => QuickFish.Remaining([.. history, Detail(), Detail()]));
+    }
 }

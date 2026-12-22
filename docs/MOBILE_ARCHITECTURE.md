@@ -28,7 +28,7 @@ flowchart TD
     Taps -->|Save in input order| Repositories
     ViewModels -->|Dashboard refresh completes| Visible["Reload current details if the outing and account activation still match"]
     Visible -->|Read updated outing, tallies and catches| Repositories
-    Repositories -->|Local writes including atomic first trip and catch| SQLite
+    Repositories -->|Atomic first trip and catch or tally conversion, and other local writes| SQLite
     Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
     Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
     Repositories -->|Local edit committed| Retry
@@ -184,7 +184,7 @@ start, status and live catch total including zero. Open details for **End trip**
 (now) or **End · time unknown**. Edit the actual end date and time to correct it.
 Clearing a known end keeps the outing closed.
 
-On an active trip, **Add tally** beside **Add Catch** opens the shared offline
+On an active trip, **Add tally** above **Log detailed catch** opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.
 **+** records one quick fish at the instant of the tap. **Add several**
@@ -195,6 +195,16 @@ or nonexistent local times during clock changes require correction. **Add fish**
 queues the group once. Only that row's **Add several** is disabled while
 the local write is pending. A failed write restores the draft and an unchanged
 resubmission reuses the same operation ID. Cancel discards the draft.
+
+To add information to a fish already counted, choose its addition by local
+time, interval or unknown timing. The list shows newest first, numbered
+with the remaining quantity. **Detail a counted fish** opens the catch form
+with the species fixed. Save moves one quick fish into the detail list.
+Cancel leaves the count unchanged. Uncertain timing stays visible until
+the angler checks **Set an exact time**. Editing a saved detail can change
+species. Both species totals refresh on return. Deleting a detail removes
+that fish without restoring a quick unit. **Log detailed catch** opens a
+separate draft that adds one fish, even without a tally.
 
 **−** consumes one fish from the last remaining addition for that species,
 regardless of its reported time. A partial group keeps its timing. The Quick count excludes
@@ -246,7 +256,7 @@ closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and co
 
 ### Offline catch identification
 
-From trip details, choose **Add Catch** or tap a saved catch. Search the
+From trip details, choose **Log detailed catch** or tap a saved catch. Search the
 [embedded Swedish fish catalogue](../catalogue/README.md) in Swedish, English
 or scientific names. With search empty, browse all fish by label. Use
 **Favourite** or **Unfavourite** beside a catalogue or private fish. Favourites

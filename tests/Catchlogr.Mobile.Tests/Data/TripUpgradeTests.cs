@@ -38,6 +38,9 @@ public sealed class TripUpgradeTests
                 FishingTripLocalId = 1, Species = "Pike", CaughtAt = start.AddMinutes(5),
                 LocalPhotoPath = "pike.jpg", IsPhotoUploadPending = true
             });
+            await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN TimingJson");
+            await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN DetailOf");
+            await db.Connection.ExecuteAsync("ALTER TABLE TallyLocalEntity DROP COLUMN PendingDetails");
             await db.Connection.ExecuteAsync("DROP TABLE CustomSpeciesLocalEntity");
             await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN CustomSpeciesId");
             await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");

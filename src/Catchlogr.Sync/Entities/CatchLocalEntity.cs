@@ -1,4 +1,5 @@
 using SQLite;
+using Catchlogr.Contracts.CatchDTOs;
 
 namespace Catchlogr.Sync.Entities;
 
@@ -90,8 +91,24 @@ public class CatchLocalEntity : ILocalSyncRow
     /// <summary>Free-text note about the catch.</summary>
     public string? Note { get; set; }
 
-    /// <summary>When this was caught (UTC).</summary>
-    public DateTime CaughtAt { get; set; } = DateTime.UtcNow;
+    private DateTime? _caughtAt;
+
+    /// <summary>SQLite stores UTC ticks without a DateTime kind.</summary>
+    public DateTime? CaughtAt
+    {
+        get => _caughtAt;
+        set => _caughtAt = value is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null;
+    }
+
+    /// <summary>Unknown timing or an approximate interval when CaughtAt is absent.</summary>
+    public string? TimingJson { get; set; }
+
+    /// <summary>Initial creation belongs exclusively to a tally PUT.</summary>
+    public Guid? DetailOf { get; set; }
+
+    /// <summary>Local timing without fabricating a moment for uncertain fish.</summary>
+    [Ignore]
+    public string TimingLabel => CatchTiming.Label(CaughtAt, CatchTiming.Read(TimingJson));
 
     /// <summary>The water depth at the catch position.</summary>
     public double? Depth { get; set; }

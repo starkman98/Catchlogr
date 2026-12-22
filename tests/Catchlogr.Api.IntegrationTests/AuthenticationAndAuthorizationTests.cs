@@ -16,6 +16,44 @@ public sealed class AuthenticationAndAuthorizationTests
 {
     private const string Password = "reeds beside quiet water";
 
+    /// <summary>Reject unauthorized, malformed and exhausted conversions before committing either side.</summary>
+    [Fact]
+    public async Task Tally_DetailRequiresOneAvailableOwnedUnit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(postgresSocket: Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET"));
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, $"detail-{Guid.NewGuid():N}");
+        var source = new QuickTap(Guid.NewGuid(), null) { Batch = new(1, QuickBatch.Unknown) };
+        var marker = new QuickTap(Guid.NewGuid(), null) { DetailOf = source.Id };
+        const string species = "urn:lsid:dyntaxa.se:Taxon:206139";
+        var fish = new CreateCatchRequest("Pike", null, null, null, null, null, null, null, null, null,
+            marker.Id, species, Timing: new(QuickBatch.Unknown));
+        var request = new TallyDto(Guid.NewGuid(), trip.Id, species, null, 2, false, [source, marker], [new(fish)]);
+        var path = $"/api/tallies/{request.Id}";
+        Task<HttpResponseMessage> Put(TallyDto body) =>
+            SendAuthorizedJsonAsync(client, HttpMethod.Put, path, owner.AccessToken, body);
+        (await client.PutAsJsonAsync(path, request, ct)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await SendAuthorizedJsonAsync(client, HttpMethod.Put, path, other.AccessToken, request))
+            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Put(request with { Details = null })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var invalid = fish with { Timing = new(QuickBatch.Approximate, DateTime.UtcNow) };
+        (await Put(request with { Details = [new(invalid)] })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Put(request with { Details = [new(fish with { CaughtAt = DateTime.UtcNow })] }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Put(request)).StatusCode.Should().Be(HttpStatusCode.Created);
+        (await Put(request)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var next = marker with { Id = Guid.NewGuid() };
+        (await Put(request with { Revision = 3, Taps = [source, marker, next],
+            Details = [new(fish with { ClientCreateId = next.Id })] })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var response = await SendAuthorizedAsync(client, HttpMethod.Get, "/api/catches", owner.AccessToken);
+        var saved = (await response.Content.ReadFromJsonAsync<CatchResponse[]>(ct)).Should().ContainSingle().Which;
+        saved.ClientCreateId.Should().Be(marker.Id);
+        saved.CaughtAt.Should().BeNull();
+        saved.Timing.Should().Be(fish.Timing);
+    }
+
     /// <summary>Tally replay cannot resurrect a removal or cross an ownership boundary.</summary>
     [Fact]
     public async Task Tally_RequiresOwnedTripAndSpeciesAndPreservesNewestRevision()

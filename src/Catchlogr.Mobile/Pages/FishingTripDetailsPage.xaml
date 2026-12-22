@@ -47,7 +47,7 @@
             </Grid>
         </VerticalStackLayout>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="4">
             <Label
                 FontAttributes="Bold"
                 FontSize="18"
@@ -58,10 +58,10 @@
                 Grid.Column="1" Text="Add tally" AutomationId="OpenTally"
                 IsVisible="{Binding Tallies.CanEdit}" Command="{Binding Tallies.OpenCommand}" />
             <Button
-                Grid.Column="2"
+                Grid.Row="1" Grid.ColumnSpan="2"
                 AutomationId="AddCatchButton"
                 Command="{Binding AddCatchCommand}"
-                Text="Add Catch" />
+                Text="Log detailed catch" />
         </Grid>
 
         <RefreshView Grid.Row="2" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
@@ -80,7 +80,7 @@
                                             <Button Text="Remove" IsEnabled="{Binding CanRemove}"
                                                     Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
                                                     CommandParameter="{Binding .}" />
-                                            <Label Grid.Column="1" Text="{Binding Quick, StringFormat='Quick {0}'}" VerticalOptions="Center" />
+                                            <Label Grid.Column="1" AutomationId="QuickCount" Text="{Binding Quick, StringFormat='Quick {0}'}" VerticalOptions="Center" />
                                             <Button Grid.Column="2" Text="−" FontSize="24" WidthRequest="56" HeightRequest="52"
                                                     IsEnabled="{Binding CanUndo}" SemanticProperties.Hint="Undo latest quick fish"
                                                     Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.MinusCommand}"
@@ -92,7 +92,7 @@
                                         </Grid>
                                         <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="4"
                                             IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
-                                            <Button Text="Add several" HorizontalOptions="Start" Command="{Binding Editor.OpenCommand}" />
+                                            <Button Text="Add several" AutomationId="OpenBatch" HorizontalOptions="Start" Command="{Binding Editor.OpenCommand}" />
                                             <VerticalStackLayout IsVisible="{Binding Editor.IsOpen}" Spacing="6">
                                                 <Entry AutomationId="BatchQuantity" Keyboard="Numeric" Placeholder="Number of fish"
                                                        Text="{Binding Editor.Quantity}" />
@@ -116,6 +116,19 @@
                                                             Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.SaveBatchCommand}"
                                                             CommandParameter="{Binding .}" />
                                                 </Grid>
+                                            </VerticalStackLayout>
+                                            <VerticalStackLayout IsVisible="{Binding CanUndo}">
+                                                <Picker Title="Choose an addition by time" AutomationId="DetailSource"
+                                                        ItemsSource="{Binding Sources}" SelectedItem="{Binding Selected}" />
+                                                <Button Text="Detail a counted fish" AutomationId="DetailCounted"
+                                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.DetailCommand}"
+                                                        CommandParameter="{Binding .}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button" Binding="{Binding Selected}" Value="{x:Null}">
+                                                            <Setter Property="IsEnabled" Value="False" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
                                             </VerticalStackLayout>
                                         </VerticalStackLayout>
                                     </Grid>
@@ -317,7 +330,7 @@
                                     Grid.Row="1"
                                     Grid.Column="1"
                                     FontSize="13"
-                                    Text="{Binding CaughtAt, StringFormat='{0:MMM dd, yyyy HH:mm}'}"
+                                    Text="{Binding TimingLabel}"
                                     TextColor="Gray" />
 
                                 <Label

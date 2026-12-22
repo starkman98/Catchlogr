@@ -31,45 +31,55 @@ public static class QuickFish
     public static Stack<QuickTap> Remaining(IEnumerable<QuickTap> taps)
     {
         var seen = new HashSet<Guid>();
-        var live = new Stack<QuickTap>();
+        var live = new Dictionary<Guid, LinkedListNode<QuickTap>>();
+        var order = new LinkedList<QuickTap>();
         foreach (var tap in taps)
         {
-            if (tap.Id == Guid.Empty || !seen.Add(tap.Id))
-                throw new BusinessRuleException("Each tap requires a unique operation ID.");
-            if (tap.UndoOf.HasValue) Undo(live, tap);
+            RequireUnique(seen, tap.Id);
+            if (tap.DetailOf.HasValue || tap.UndoOf.HasValue)
+                Consume(live, order, tap);
             else
             {
                 ValidateAddition(tap);
-                live.Push(tap);
+                live.Add(tap.Id, order.AddLast(tap));
             }
         }
-        return live;
+        return new(order);
+    }
+
+    private static void RequireUnique(HashSet<Guid> seen, Guid id)
+    {
+        if (id == Guid.Empty || !seen.Add(id))
+            throw new BusinessRuleException("Each tap requires a unique operation ID.");
+    }
+
+    private static void Consume(Dictionary<Guid, LinkedListNode<QuickTap>> live, LinkedList<QuickTap> order, QuickTap tap)
+    {
+        var source = Target(tap, order.Last);
+        if (!live.TryGetValue(source, out var node))
+            throw new BusinessRuleException("This quick fish is no longer available.");
+        if (node.Value.Batch is { Quantity: > 1 } batch)
+            node.Value = node.Value with { Batch = batch with { Quantity = batch.Quantity - 1 } };
+        else
+        {
+            order.Remove(node);
+            live.Remove(source);
+        }
+    }
+
+    private static Guid Target(QuickTap tap, LinkedListNode<QuickTap>? newest)
+    {
+        if (tap is not { CaughtAt: null, Batch: null })
+            throw new BusinessRuleException("A correction cannot add fish.");
+        if (tap is { DetailOf: Guid detail, UndoOf: null }) return detail;
+        if (tap is { UndoOf: Guid undo, DetailOf: null } && newest?.Value.Id == undo) return undo;
+        throw new BusinessRuleException("Detail one available unit or undo the newest quick fish.");
     }
 
     private static void ValidateAddition(QuickTap tap)
     {
-        if (tap is { CaughtAt.Kind: DateTimeKind.Utc, Batch: null }) return;
-        if (tap.CaughtAt.HasValue || tap.Batch is not { Quantity: > 0 } batch)
-            throw new BusinessRuleException("Supply an exact UTC instant or a positive group quantity.");
-        ValidateTiming(batch);
-    }
-
-    private static void ValidateTiming(QuickBatch batch)
-    {
-        if (batch is { Precision: QuickBatch.Unknown, FromUtc: null, ToUtc: null }) return;
-        if (batch is { Precision: QuickBatch.Approximate, FromUtc.Kind: DateTimeKind.Utc, ToUtc.Kind: DateTimeKind.Utc }
-            && batch.FromUtc < batch.ToUtc) return;
-        throw new BusinessRuleException("Choose unknown timing or supply an increasing UTC interval.");
-    }
-
-    private static void Undo(Stack<QuickTap> live, QuickTap tap)
-    {
-        if (tap.CaughtAt.HasValue || tap.Batch is not null)
-            throw new BusinessRuleException("An undo cannot add fish.");
-        if (!live.TryPop(out var newest) || newest.Id != tap.UndoOf)
-            throw new BusinessRuleException("Undo the newest remaining quick fish.");
-        if (newest.Batch is { Quantity: > 1 } batch)
-            live.Push(newest with { Batch = batch with { Quantity = batch.Quantity - 1 } });
+        if (tap.Batch is { Quantity: <= 0 } || !CatchTiming.Valid(tap.CaughtAt, CatchTiming.From(tap.Batch)))
+            throw new BusinessRuleException("Supply an exact UTC instant or a positive group with valid timing.");
     }
 
     /// <summary>Membership changes cannot discard or rewrite existing operations.</summary>

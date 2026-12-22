@@ -107,6 +107,17 @@ query < "$tmp/taps.sql"
 query <<'SQL'
 DO $$
 BEGIN
+ ASSERT (SELECT count(*) FROM "Catches" WHERE "TimingJson" IS NULL AND extract(microseconds from "CaughtAt")::int % 1000000 = 123456) = 3;
+ BEGIN
+   UPDATE "Catches" SET "CaughtAt"=NULL;
+   RAISE EXCEPTION 'Missing catch timing accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
+ BEGIN
+   UPDATE "Catches" SET "TimingJson"='{"Precision":"Unknown"}';
+   RAISE EXCEPTION 'Two catch timings accepted';
+ EXCEPTION WHEN check_violation THEN NULL;
+ END;
  ASSERT (SELECT count(*) FROM "Tallies" WHERE "TapHistory" IS NULL AND "Revision"=2 AND "Removed") = 3;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE "IsActive") = 2;
  ASSERT (SELECT count(*) FROM "FishingTrips" WHERE NOT "IsActive" AND "EndTime" IS NULL) = 1;

@@ -21,7 +21,7 @@ public static class CatchRequestMapping
         c.ClientCreateId,
         c.SpeciesId,
         c.OriginalSpecies,
-        c.CustomSpeciesId);
+        c.CustomSpeciesId, CatchTiming.Read(c.TimingJson));
 
     private static bool HasBait(CatchLocalEntity c)
     {

@@ -77,6 +77,12 @@ public sealed partial class TallyPanel : BaseViewModel
             var next = rows[i];
             if (!existing.TryGetValue(Identity(next), out var current)) continue;
             rows[i] = current;
+            if (!current.Sources.SequenceEqual(next.Sources))
+            {
+                var selected = current.Selected;
+                current.Sources = next.Sources;
+                current.Selected = next.Sources.SingleOrDefault(s => s.Addition == selected?.Addition);
+            }
             current.Quick = next.Quick;
             if (_queue?.Pending(_trip).IsCompleted == true) current.AdditionPending = false;
             current.Total = next.Total;
@@ -121,6 +127,8 @@ public sealed partial class TallyPanel : BaseViewModel
             return _ui.DisplayAlertAsync("Add several", error.Message, "OK");
         }
     }
+
+    internal bool CanDetail(TallyRow row) => CanCount(row) && row.Selected is { } source && row.Sources.Contains(source);
 
     private bool CanCount(TallyRow row) => Editable && Rows.Contains(row);
 

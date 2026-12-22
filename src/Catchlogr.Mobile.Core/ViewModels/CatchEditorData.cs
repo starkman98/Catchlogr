@@ -8,4 +8,8 @@ public sealed record CatchEditorData(
     ICatchLocalRepository Catches,
     ICatchTripRepository Trips,
     ICustomSpeciesStore Choices,
-    ISpeciesPreferences? Preferences = null);
+    ISpeciesPreferences? Preferences = null)
+{
+    /// <summary>Optional in portable editor fixtures.</summary>
+    public CountedFishEditor? Counted { get; init; }
+}

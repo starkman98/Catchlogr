@@ -1,4 +1,5 @@
 using Catchlogr.Sync.Abstractions;
+using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Sync.Entities;
 using SQLite;
 
@@ -59,13 +60,33 @@ public class CatchLocalRepository : ICatchLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
-        await _localDatabase.WriteAsync(db => Insert(db, localCatch), ct);
+        await WriteAsync(_localDatabase, db => Insert(db, localCatch), ct);
         return localCatch.Id;
+    }
+
+    internal static async Task WriteAsync(ILocalDatabase database, Action<SQLiteConnection> edit, CancellationToken ct)
+    {
+        try
+        {
+            await database.WriteAsync(edit, ct);
+        }
+        catch (SQLiteException ex)
+        {
+            throw new IOException("Unable to save the catch.", ex);
+        }
     }
 
     internal static void Insert(SQLiteConnection db, CatchLocalEntity localCatch)
     {
-        localCatch.ClientCreateId = Guid.NewGuid();
+        localCatch.ClientCreateId ??= Guid.NewGuid();
+        var existing = db.Find<CatchLocalEntity>(c => c.ClientCreateId == localCatch.ClientCreateId);
+        if (existing is not null)
+        {
+            if (existing.FishingTripLocalId != localCatch.FishingTripLocalId || existing.DetailOf != localCatch.DetailOf)
+                throw new TripValidationException("This catch was already saved elsewhere.");
+            localCatch.Id = existing.Id;
+            return;
+        }
         localCatch.LocalRevision = 1;
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
@@ -75,7 +96,7 @@ public class CatchLocalRepository : ICatchLocalRepository
 
     /// <inheritdoc/>
     public Task UpdateAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
-        => _localDatabase.WriteAsync(db =>
+        => WriteAsync(_localDatabase, db =>
         {
             ValidateParent(db, localCatch);
             LocalWrites.Edit(db, localCatch);
@@ -83,6 +104,8 @@ public class CatchLocalRepository : ICatchLocalRepository
 
     private static void ValidateParent(SQLiteConnection db, CatchLocalEntity fish)
     {
+        if (!CatchTiming.Valid(fish.CaughtAt, CatchTiming.Read(fish.TimingJson)))
+            throw new TripValidationException("Choose a valid catch time or interval, or mark the time unknown.");
         if (fish.CustomSpeciesId is Guid id)
         {
             if (fish.SpeciesId is not null || db.Find<CustomSpeciesLocalEntity>(id)?.Name != fish.Species)

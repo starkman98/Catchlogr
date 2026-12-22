@@ -10,11 +10,12 @@ public record UpdateCatchRequest(
     int? Weight,
     string? PhotoUrl,
     string? Note,
-    DateTime CaughtAt,
+    DateTime? CaughtAt,
     double? Depth,
     double? Latitude,
     double? Longitude,
     BaitDto? Bait,
     string? SpeciesId = null,
     string? OriginalSpecies = null,
-    Guid? CustomSpeciesId = null);
+    Guid? CustomSpeciesId = null,
+    CatchTiming? Timing = null);

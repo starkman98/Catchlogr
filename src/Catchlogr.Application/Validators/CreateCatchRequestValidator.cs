@@ -20,7 +20,8 @@ public sealed class CreateCatchRequestValidator : AbstractValidator<CreateCatchR
         RuleFor(c => c.SpeciesId).MaximumLength(200);
 
         RuleFor(c => c.CaughtAt)
-            .NotEmpty().WithMessage("CaughtAt is required.");
+            .Must((c, instant) => CatchTiming.Valid(instant, c.Timing))
+            .WithMessage("Choose an exact UTC instant, increasing UTC interval or unknown timing.");
 
         RuleFor(c => c.Length)
             .GreaterThan(0).WithMessage("Length must be greater than 0.")

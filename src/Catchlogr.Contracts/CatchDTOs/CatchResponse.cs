@@ -12,7 +12,7 @@ public record CatchResponse(
     int? Weight,
     string? PhotoUrl,
     string? Note,
-    DateTime CaughtAt,
+    DateTime? CaughtAt,
     DateTime LastModifiedAt,
     double? Depth,
     double? Latitude,
@@ -21,4 +21,5 @@ public record CatchResponse(
     Guid? ClientCreateId = null,
     string? SpeciesId = null,
     string? OriginalSpecies = null,
-    Guid? CustomSpeciesId = null);
+    Guid? CustomSpeciesId = null,
+    CatchTiming? Timing = null);

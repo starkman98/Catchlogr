@@ -114,10 +114,11 @@ public class FishingTripLocalRepository : ICatchTripRepository
 
     private void InsertPair(SQLiteConnection db, CatchLocalEntity fish, CancellationToken ct)
     {
+        var instant = fish.CaughtAt ?? throw new TripValidationException("Choose a start time.");
         var trip = new FishingTripLocalEntity
         {
-            Name = $"Fishing trip {fish.CaughtAt.ToLocalTime():g}",
-            StartTime = fish.CaughtAt,
+            Name = $"Fishing trip {instant.ToLocalTime():g}",
+            StartTime = instant,
             CreatedAt = _clock.GetUtcNow().UtcDateTime
         };
         Insert(db, trip);

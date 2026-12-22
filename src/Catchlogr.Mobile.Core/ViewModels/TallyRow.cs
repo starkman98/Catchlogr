@@ -8,6 +8,12 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// <summary>Keep the same button targets while the counts change under rapid taps.</summary>
 public sealed partial class TallyRow : ObservableObject
 {
+    /// <summary>Available sources, newest first.</summary>
+    [ObservableProperty] public partial DetailSource[] Sources { get; internal set; } = [];
+
+    /// <summary>Explicit timing choice for detailing one fish.</summary>
+    [ObservableProperty] public partial DetailSource? Selected { get; set; }
+
     /// <summary>Group entry stays within this species row.</summary>
     public BatchEditor Editor { get; } = new();
 
@@ -47,9 +53,11 @@ public sealed partial class TallyRow : ObservableObject
         var names = choices.ToDictionary(c => c.Id, c => new PrivateChoice(c).Description);
         return rows.Select(row =>
         {
-            var quick = QuickFish.Count(row.TapHistory);
+            var live = QuickFish.Remaining(QuickTap.Read(row.TapHistory));
+            var quick = live.Sum(t => (long)(t.Batch?.Quantity ?? 1));
             return new TallyRow
             {
+                Sources = live.Select((tap, i) => DetailSource.For(row.ClientCreateId!.Value, tap, i)).ToArray(),
                 SpeciesId = row.SpeciesId,
                 CustomSpeciesId = row.CustomSpeciesId,
                 Label = row.CustomSpeciesId is Guid custom ? names[custom] : FishCatalogue.Find(row.SpeciesId!)?.Description ?? row.SpeciesId!,

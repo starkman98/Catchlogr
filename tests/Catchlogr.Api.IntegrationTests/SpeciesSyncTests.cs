@@ -64,6 +64,163 @@ public sealed class SpeciesSyncTests
             .Concat(Enumerable.Repeat<Guid?>(additions[1].Id, 6)).Append(additions[0].Id));
     }
 
+    private bool DropTally(HttpRequestMessage request)
+    {
+        if (_dropped) return _offline;
+        if (request.Method == HttpMethod.Put && request.RequestUri!.AbsolutePath.StartsWith("/api/tallies/", StringComparison.Ordinal))
+            _offline = _dropped = true;
+        return _offline;
+    }
+
+    /// <summary>Retry a committed conversion after restart, then edit and delete without restoring quick units.</summary>
+    [Theory]
+    [InlineData("Exact")]
+    [InlineData("Unknown")]
+    [InlineData("Approximate")]
+    public async Task Tally_DetailLostReply(string precision)
+    {
+        var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true, postgresSocket: socket);
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), DropTally))));
+        var services = session.Services;
+        var user = await LoginAsync(services);
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var trip = await trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        var now = DateTime.UtcNow;
+        QuickBatch? batch = precision switch
+        {
+            "Exact" => null,
+            "Unknown" => new(10, precision),
+            _ => new(10, precision, now.AddMinutes(-10), now)
+        };
+        var timing = await ConvertAsync(services, new(trip, Pike, null), batch);
+        await sync.SyncAsync(_ct);
+        _dropped.Should().BeTrue();
+        await db.CloseAsync(_ct);
+        await db.ActivateAsync(user, _ct);
+        (await trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(9);
+        var attached = (await catches.GetAllAsync(_ct)).Single();
+        attached.Note = "edited after lost reply";
+        await catches.UpdateAsync(attached, _ct);
+        await catches.AddAsync(new() { FishingTripLocalId = trip, Species = "Pike", SpeciesId = Pike, CaughtAt = DateTime.UtcNow }, _ct);
+        _offline = false;
+        await sync.SyncAsync(_ct);
+        (await catches.GetDirtyAsync(_ct)).Should().BeEmpty();
+        await CheckDownloadAsync(factory, timing);
+        await MoveAndDeleteAsync(services, (await catches.GetByIdAsync(attached.Id, _ct))!);
+    }
+
+    /// <summary>A pending exact detail can be corrected or deleted before a narrower trip first uploads.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Tally_ChangeBeforeFirstUpload(bool delete)
+    {
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true,
+            postgresSocket: Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET"));
+        await factory.InitializeAsync(_ct);
+        using var client = factory.CreateClient();
+        await RegisterConfirmedAsync(factory, client, _email);
+        await using var session = CreateSession(factory, new());
+        var services = session.Services;
+        await LoginAsync(services);
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var id = await trips.AddAsync(new() { Name = "Lake", StartTime = DateTime.UtcNow.AddDays(-1) }, _ct);
+        await ConvertAsync(services, new(id, Pike, null), null);
+        var fish = (await catches.GetAllAsync(_ct)).Single();
+        var trip = (await trips.GetByIdAsync(id, _ct))!;
+        trip.EndTime = fish.CaughtAt!.Value.AddMinutes(-1);
+        trip.IsActive = false;
+        if (delete) await catches.DeleteAsync(fish.Id, _ct);
+        else
+        {
+            fish.CaughtAt = trip.EndTime;
+            await catches.UpdateAsync(fish, _ct);
+        }
+        await trips.UpdateAsync(trip, _ct);
+        await services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        (await catches.GetDirtyAsync(_ct)).Should().BeEmpty();
+        (await services.GetRequiredService<ITallyStore>().PendingAsync(_ct)).Should().BeEmpty();
+        (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().HaveCount(delete ? 0 : 1);
+        (await trips.GetAllAsync(_ct)).Single().CatchCount.Should().Be(delete ? 8 : 9);
+    }
+
+    private async Task<CatchTiming?> ConvertAsync(IServiceProvider services, Sync.Entities.TallyKey key, QuickBatch? batch)
+    {
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var store = services.GetRequiredService<ITallyStore>();
+        var trip = key.TripId;
+        await store.SetAsync(db.Connection, key, true, _ct);
+        var now = DateTime.UtcNow;
+        var first = new QuickTap(Guid.NewGuid(), batch is null ? now : null) { Batch = batch };
+        QuickTap[] additions = batch is null
+            ? [first, .. Enumerable.Range(1, 9).Select(i => new QuickTap(Guid.NewGuid(), now.AddTicks(i)))] : [first];
+        await CountAndUndoAsync(store, db, trip, additions);
+        var timing = CatchTiming.From(batch);
+        var fish = new Sync.Entities.CatchLocalEntity
+        {
+            ClientCreateId = Guid.NewGuid(), DetailOf = first.Id, FishingTripLocalId = trip, Species = "Pike",
+            SpeciesId = Pike, CaughtAt = first.CaughtAt, TimingJson = timing?.Write()
+        };
+        await store.AttachAsync(db.Connection, key, fish, _ct);
+        await store.AttachAsync(db.Connection, key, fish, _ct);
+        return timing;
+    }
+
+    private async Task CheckDownloadAsync(CatchlogrApiFactory factory, CatchTiming? timing)
+    {
+        await using var fresh = CreateSession(factory, new());
+        await LoginAsync(fresh.Services);
+        await fresh.Services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        var catches = await fresh.Services.GetRequiredService<ICatchLocalRepository>().GetAllAsync(_ct);
+        catches.Should().HaveCount(2);
+        var fish = catches.Single(c => c.Note == "edited after lost reply");
+        CatchTiming.Read(fish.TimingJson).Should().Be(timing);
+        fish.CaughtAt.HasValue.Should().Be(timing is null);
+        await VerifyTotalsAsync(fresh.Services, fish);
+    }
+
+    private async Task VerifyTotalsAsync(IServiceProvider services, Sync.Entities.CatchLocalEntity fish)
+    {
+        var view = services.GetRequiredService<FishingTripDetailsViewModel>();
+        view.TripLocalIdQuery = fish.FishingTripLocalId.ToString();
+        await view.OnPageAppearingAsync(_ct);
+        view.CatchesCount.Should().Be(10);
+        view.Tallies!.Rows.Single().Quick.Should().Be(8);
+        view.Tallies.Rows.Single().Total.Should().Be(10);
+    }
+
+    private async Task MoveAndDeleteAsync(IServiceProvider services, Sync.Entities.CatchLocalEntity fish)
+    {
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var store = services.GetRequiredService<ITallyStore>();
+        var db = services.GetRequiredService<ILocalDatabase>();
+        var trip = fish.FishingTripLocalId;
+        fish.SpeciesId = Perch;
+        fish.Species = "abborre";
+        await catches.UpdateAsync(fish, _ct);
+        await store.SetAsync(db.Connection, new(trip, Perch, null), true, _ct);
+        var view = services.GetRequiredService<FishingTripDetailsViewModel>();
+        view.TripLocalIdQuery = trip.ToString();
+        await view.OnPageAppearingAsync(_ct);
+        view.Tallies!.Rows.Single(t => t.SpeciesId == Pike).Total.Should().Be(9);
+        view.Tallies.Rows.Single(t => t.SpeciesId == Perch).Total.Should().Be(1);
+        await catches.DeleteAsync(fish.Id, _ct);
+        await services.GetRequiredService<ISyncOrchestrator>().SyncAsync(_ct);
+        await view.LoadAsync(_ct);
+        view.CatchesCount.Should().Be(9);
+        view.Tallies.Rows.Single(t => t.SpeciesId == Pike).Quick.Should().Be(8);
+        (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().ContainSingle();
+    }
+
     private async Task<QuickTap[]> ReplayAsync(QuickTap[] additions)
     {
         var socket = Environment.GetEnvironmentVariable("CATCHLOGR_TRIP_TEST_SOCKET");
@@ -71,13 +228,6 @@ public sealed class SpeciesSyncTests
         await factory.InitializeAsync(_ct);
         using var client = factory.CreateClient();
         await RegisterConfirmedAsync(factory, client, _email);
-        bool DropTally(HttpRequestMessage request)
-        {
-            if (_dropped) return _offline;
-            if (request.Method == HttpMethod.Put && request.RequestUri!.AbsolutePath.StartsWith("/api/tallies/", StringComparison.Ordinal))
-                _offline = _dropped = true;
-            return _offline;
-        }
         await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
             builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), DropTally))));
         var services = session.Services;

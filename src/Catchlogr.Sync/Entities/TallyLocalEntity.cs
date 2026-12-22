@@ -1,5 +1,6 @@
 using Catchlogr.Contracts.CatchDTOs;
 using SQLite;
+using System.Text.Json;
 
 namespace Catchlogr.Sync.Entities;
 
@@ -46,6 +47,13 @@ public sealed class TallyLocalEntity : ILocalSyncRow
 
     /// <summary>Local receipts for surplus minus commands that never changed the server state.</summary>
     public string? EmptyUndoIds { get; set; }
+
+    /// <summary>Detail creates retained until the matching tally revision is acknowledged.</summary>
+    public string? PendingDetails { get; set; }
+
+    /// <summary>Read the local outbox without adding catch data to permanent tap history.</summary>
+    public CountedDetail[] Drafts() => PendingDetails is null ? [] :
+        JsonSerializer.Deserialize<CountedDetail[]>(PendingDetails) ?? throw new InvalidDataException();
 
     /// <summary>Compare round-tripped operations by value, including their order.</summary>
     public bool Matches(TallyDto remote)

@@ -21,7 +21,11 @@ internal static class LocalWrites
         edit.IsDirty = true;
         edit.LastModifiedUtc = DateTime.UtcNow;
         if (edit is CatchLocalEntity fish && current is CatchLocalEntity stored)
+        {
+            fish.DetailOf = stored.DetailOf;
             MergeCatchState(fish, stored);
+            TallyStore.ReviseDraft(db, fish);
+        }
         db.Update(edit);
     }
 
@@ -60,6 +64,7 @@ internal static class LocalWrites
         current.IsDirty = true;
         current.LocalRevision = (current.LocalRevision ?? 1) + 1;
         current.LastModifiedUtc = DateTime.UtcNow;
+        if (current is CatchLocalEntity fish) TallyStore.ReviseDraft(db, fish);
         db.Update(current);
     }
 

@@ -12,5 +12,6 @@ public interface ITallyRepository
     Task<SpeciesTally?> FindAsync(Guid owner, SpeciesTally key, CancellationToken ct);
 
     /// <summary>Insert or advance the observed revision atomically.</summary>
-    Task SaveAsync(SpeciesTally change, SpeciesTally? previous, CancellationToken ct);
+    Task SaveAsync(SpeciesTally change, SpeciesTally? previous, CancellationToken ct,
+        IReadOnlyList<Catch>? details = null);
 }

@@ -15,6 +15,9 @@ public interface ITallyStore
     /// <summary>Record one tap. A null instant requests undo at the head of the queue.</summary>
     Task TapAsync(object scope, TallyKey key, PendingTap command, CancellationToken ct);
 
+    /// <summary>Consume one selected unit and insert its detail in the same transaction.</summary>
+    Task AttachAsync(object scope, TallyKey key, CatchLocalEntity fish, CancellationToken ct);
+
     /// <summary>Read pending revisions including removals.</summary>
     Task<List<TallyLocalEntity>> PendingAsync(CancellationToken ct);
 

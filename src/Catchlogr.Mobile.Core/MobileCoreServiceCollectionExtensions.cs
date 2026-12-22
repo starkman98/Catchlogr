@@ -47,7 +47,10 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         AddClients(services, settings, apiBaseUri);
         AddSynchronization(services);
-        services.AddTransient<CatchEditorData>();
+        services.AddTransient<CountedFishEditor>();
+        services.AddTransient(sp => new CatchEditorData(sp.GetRequiredService<ICatchLocalRepository>(),
+            sp.GetRequiredService<ICatchTripRepository>(), sp.GetRequiredService<ICustomSpeciesStore>(),
+            sp.GetRequiredService<ISpeciesPreferences>()) { Counted = sp.GetRequiredService<CountedFishEditor>() });
         AddEditors(services);
         return services;
     }

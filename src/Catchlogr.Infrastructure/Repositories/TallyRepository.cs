@@ -23,7 +23,8 @@ public sealed class TallyRepository(CatchlogrDbContext db) : ITallyRepository
             && t.CustomSpeciesId == key.CustomSpeciesId, ct);
 
     /// <inheritdoc/>
-    public async Task SaveAsync(SpeciesTally change, SpeciesTally? previous, CancellationToken ct)
+    public async Task SaveAsync(SpeciesTally change, SpeciesTally? previous, CancellationToken ct,
+        IReadOnlyList<Catch>? details = null)
     {
         if (previous is null)
         {
@@ -32,6 +33,8 @@ public sealed class TallyRepository(CatchlogrDbContext db) : ITallyRepository
             db.Tallies.Add(change);
         }
         else db.Entry(previous).CurrentValues.SetValues(change);
+
+        await StageDetailsAsync(details, ct);
 
         try
         {
@@ -46,6 +49,16 @@ public sealed class TallyRepository(CatchlogrDbContext db) : ITallyRepository
         {
             throw Conflict();
         }
+    }
+
+    private async Task StageDetailsAsync(IReadOnlyList<Catch>? details, CancellationToken ct)
+    {
+        if (details is not { Count: > 0 }) return;
+        var owner = details[0].CreateUserId;
+        var keys = details.Select(c => c.ClientCreateId).ToArray();
+        if (await db.Catches.AnyAsync(c => c.CreateUserId == owner && keys.Contains(c.ClientCreateId), ct))
+            throw Conflict();
+        db.Catches.AddRange(details);
     }
 
     private static ResourceConflictException Conflict() => new("Tally changed during save. Refresh and retry.");

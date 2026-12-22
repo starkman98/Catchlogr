@@ -25,6 +25,26 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private readonly ICatchTripRepository _tripRepo;
     private readonly IPhotoCaptureService _photoCaptureService;
 
+    private readonly CatchEditorData _data;
+    private object? _scope;
+    private Guid _createId = Guid.NewGuid();
+    private Guid _tally;
+    private Guid _source;
+    private CatchLocalEntity? _selected;
+    private string? _timing;
+
+    /// <summary>Show the inherited timing and offer an explicit refinement.</summary>
+    [ObservableProperty] public partial string? InheritedTiming { get; private set; }
+
+    /// <summary>Whether this detail has uncertain timing to refine.</summary>
+    [ObservableProperty] public partial bool CanRefine { get; private set; }
+
+    /// <summary>Use the exact date and time pickers only by choice for uncertain fish.</summary>
+    [ObservableProperty] public partial bool ExactTime { get; set; } = true;
+
+    /// <summary>Conversions keep their source identity until a subsequent edit.</summary>
+    [ObservableProperty] public partial bool CanChooseSpecies { get; private set; } = true;
+
     private bool _firstCatch;
     private bool _saved;
     private int _tripLocalId;
@@ -129,6 +149,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IPhotoCaptureService photoCaptureService,
         ILogger<SpeciesPickerViewModel>? pickerLogger = null)
     {
+        _data = data;
         Picker = new(data.Choices, interaction, data.Preferences, pickerLogger);
         Picker.Invalidated += DiscardAccount;
         _interaction = interaction;
@@ -143,12 +164,24 @@ public partial class AddEditCatchViewModel : BaseViewModel
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
         _loadVersion++;
+        _scope = _data.Choices.Scope;
+        _selected = null;
+        _saved = false;
+        _createId = Guid.NewGuid();
         _ = Picker.RefreshCommand.ExecuteAsync(null);
         _tripLocalId = GetQueryInt(query, "tripLocalId");
         _catchLocalId = GetQueryInt(query, "catchLocalId");
 
         _firstCatch = GetQueryInt(query, "firstCatch") == 1 && _tripLocalId == 0 && !IsEditMode;
-        if (_catchLocalId > 0)
+        if (query.ContainsKey("source") || query.ContainsKey("tally"))
+        {
+            ResetForm();
+            _firstCatch = false;
+            _source = QueryGuid(query, "source");
+            _tally = QueryGuid(query, "tally");
+            _ = LoadCatchAsync(0, _loadVersion);
+        }
+        else if (_catchLocalId > 0)
             _ = LoadCatchAsync(_catchLocalId, _loadVersion);
         else
             ResetForm();
@@ -294,8 +327,9 @@ public partial class AddEditCatchViewModel : BaseViewModel
             var row = await ReadCatchAsync(id);
             if (version != _loadVersion)
                 return;
-            if (row is not null)
+            if (row is not null && _scope == _data.Choices.Scope)
             {
+                if (id == 0) _selected = row;
                 PopulateForm(row);
                 CanSave = true;
             }
@@ -316,6 +350,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
     {
         try
         {
+            if (id == 0) return await _data.Counted!.SourceAsync(_tripLocalId, _tally, _source);
             return await _catchRepo.GetByIdAsync(id);
         }
         catch (Exception)
@@ -348,19 +383,32 @@ public partial class AddEditCatchViewModel : BaseViewModel
         BaitWeightGrams = localCatch.BaitWeightGrams;
         BaitLengthMm = localCatch.BaitLengthMm;
 
-        _loadedLocal = DateTime.SpecifyKind(localCatch.CaughtAt, DateTimeKind.Utc).ToLocalTime();
+        LoadTiming(localCatch);
+        Title = IsEditMode ? "Edit Catch" : "Detail a counted fish";
+    }
+
+    private void LoadTiming(CatchLocalEntity localCatch)
+    {
+        CanChooseSpecies = _selected is null;
+        _timing = localCatch.TimingJson;
+        CanRefine = _timing is not null;
+        ExactTime = !CanRefine;
+        InheritedTiming = CanRefine ? localCatch.TimingLabel : null;
+        _loadedLocal = DateTime.SpecifyKind(localCatch.CaughtAt ?? DateTime.UtcNow, DateTimeKind.Utc).ToLocalTime();
         CaughtDate = _loadedLocal.Date;
         CaughtTimeOfDay = _loadedLocal.TimeOfDay;
-        Title = "Edit Catch";
     }
 
     private async Task AddNewCatchAsync(CancellationToken ct)
     {
-        var caughtAtUtc = CatchInstant();
-        if (!_firstCatch)
-            CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
+        var version = _loadVersion;
+        DateTime? caughtAtUtc = ExactTime ? CatchInstant(_selected?.CaughtAt) : null;
+        var parent = _firstCatch ? null : CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
+        RequireCurrent(version);
         var localCatch = new CatchLocalEntity
         {
+            ClientCreateId = _createId,
+            TimingJson = ExactTime ? null : _timing,
             FishingTripLocalId = _tripLocalId,
             Length = Length,
             Weight = Weight,
@@ -380,12 +428,28 @@ public partial class AddEditCatchViewModel : BaseViewModel
             BaitLengthMm = BaitLengthMm
         };
 
+        if (_selected is { } source)
+        {
+            localCatch.Species = source.Species;
+            localCatch.SpeciesId = source.SpeciesId;
+            localCatch.CustomSpeciesId = source.CustomSpeciesId;
+            localCatch.DetailOf = source.DetailOf;
+            await _data.Counted!.AttachAsync(_scope, localCatch, ct);
+            return;
+        }
         Picker.Apply(localCatch, Species);
+        await SaveIndependentAsync(localCatch, parent, ct);
+    }
+
+    private async Task SaveIndependentAsync(CatchLocalEntity localCatch, FishingTripLocalEntity? parent, CancellationToken ct)
+    {
         if (_firstCatch)
         {
             ValidateFirstCatch(localCatch);
             await _tripRepo.StartWithCatchAsync(localCatch, ct);
         }
+        else if (parent?.IsActive == true && _data.Counted is { } editor)
+            await editor.SaveAsync(_scope, parent.Id, token => _catchRepo.AddAsync(localCatch, token), ct);
         else
             await _catchRepo.AddAsync(localCatch, ct);
     }
@@ -398,14 +462,26 @@ public partial class AddEditCatchViewModel : BaseViewModel
             throw new TripValidationException(validation.Errors[0].ErrorMessage);
     }
 
+    private void RequireCurrent(int version)
+    {
+        if (version != _loadVersion || _scope != _data.Choices.Scope)
+            throw new TripValidationException("Reopen the trip.");
+    }
+
     private async Task UpdateExistingCatchAsync(CancellationToken ct)
     {
+        var version = _loadVersion;
         var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId, ct);
+        RequireCurrent(version);
         if (localCatch is null)
             return;
 
-        var caughtAtUtc = CatchInstant(localCatch.CaughtAt);
+        if (localCatch.TimingJson != _timing)
+            throw new TripValidationException("The timing changed. Reopen this catch.");
+        DateTime? caughtAtUtc = ExactTime ? CatchInstant(localCatch.CaughtAt) : null;
+        localCatch.TimingJson = ExactTime ? null : _timing;
         CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId, ct), caughtAtUtc);
+        RequireCurrent(version);
         localCatch.FishingTripLocalId = _tripLocalId;
         Picker.Apply(localCatch, Species);
         localCatch.Length = Length;
@@ -443,6 +519,10 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private void ResetForm()
     {
         _catchLocalId = 0;
+        _selected = null;
+        _timing = InheritedTiming = null;
+        CanChooseSpecies = ExactTime = true;
+        CanRefine = false;
         CanSave = true;
         IsBusy = false;
         Picker.Load(null);
@@ -470,6 +550,9 @@ public partial class AddEditCatchViewModel : BaseViewModel
         Title = "New Catch";
         OnPropertyChanged(nameof(IsEditMode));
     }
+
+    private static Guid QueryGuid(IDictionary<string, object> query, string key) =>
+        query.TryGetValue(key, out var value) && Guid.TryParse(value?.ToString(), out var id) ? id : Guid.Empty;
 
     private static int GetQueryInt(IDictionary<string, object> query, string key)
     {

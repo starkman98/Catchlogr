@@ -10,6 +10,10 @@ public readonly record struct QuickTap(Guid Id, DateTime? CaughtAt, Guid? UndoOf
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public QuickBatch? Batch { get; init; }
 
+    /// <summary>Consume one selected unit. Id is also the new catch create key.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? DetailOf { get; init; }
+
     /// <summary>Legacy tallies have no history.</summary>
     public static QuickTap[] Read(string? history) =>
         history is null ? [] : JsonSerializer.Deserialize<QuickTap[]>(history) ?? throw new InvalidDataException();

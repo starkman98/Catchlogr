@@ -51,7 +51,10 @@ public class Catch
     public string? Note { get; set; }
 
     /// <summary>When this was caught (UTC).</summary>
-    public DateTime CaughtAt { get; set; } = DateTime.UtcNow;
+    public DateTime? CaughtAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Unknown timing or an approximate interval when CaughtAt is absent.</summary>
+    public string? TimingJson { get; set; }
 
     /// <summary>
     /// When this record was last modified (UTC).

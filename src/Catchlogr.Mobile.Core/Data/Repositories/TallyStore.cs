@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Catchlogr.Sync.Services;
+using Catchlogr.Application.Validators;
 using Catchlogr.Application.Services;
 using Catchlogr.Contracts.CatchDTOs;
 using Catchlogr.Sync.Abstractions;
@@ -66,6 +68,67 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
             row.TapHistory = QuickTap.Write([.. taps, tap]);
             SaveEdit(db, row, true);
         }, ct);
+
+    /// <inheritdoc/>
+    public Task AttachAsync(object scope, TallyKey key, CatchLocalEntity fish, CancellationToken ct) =>
+        CatchLocalRepository.WriteAsync(database, db =>
+        {
+            if (Editable(db, scope, key) is not { IsDeleted: false } row || fish.ClientCreateId is not Guid id)
+                throw new TripValidationException("Reopen the tally.");
+            var taps = QuickTap.Read(row.TapHistory);
+            var marker = new QuickTap(id, null) { DetailOf = fish.DetailOf };
+            if (taps.Contains(marker)) return;
+            if (db.Find<CatchLocalEntity>(c => c.ClientCreateId == fish.ClientCreateId) is not null)
+                throw new TripValidationException("This fish was already saved.");
+            ValidateDetail(key, fish, taps);
+            CatchLocalRepository.Insert(db, fish);
+            row.TapHistory = QuickTap.Write([.. taps, marker]);
+            QueueDetail(row, fish);
+            SaveEdit(db, row, true);
+            ct.ThrowIfCancellationRequested();
+        }, ct);
+
+    private static void QueueDetail(TallyLocalEntity row, CatchLocalEntity fish) =>
+        row.PendingDetails = JsonSerializer.Serialize<CountedDetail[]>([.. row.Drafts(), new(fish.ToCreateRequest())]);
+
+    private static void ValidateDetail(TallyKey key, CatchLocalEntity fish, QuickTap[] taps)
+    {
+        if (key != new TallyKey(fish.FishingTripLocalId, fish.SpeciesId, fish.CustomSpeciesId))
+            throw new TripValidationException("Choose the tally species.");
+        var source = QuickFish.Remaining(taps).SingleOrDefault(t => t.Id == fish.DetailOf);
+        if (source.Id == Guid.Empty || taps.Any(t => t.Id == fish.ClientCreateId))
+            throw new TripValidationException("This fish is no longer available.");
+        ValidateTiming(fish.ToCreateRequest(), source);
+    }
+
+    private static void ValidateTiming(CreateCatchRequest request, QuickTap source)
+    {
+        if (request.Timing is not null && request.Timing != CatchTiming.From(source.Batch))
+            throw new TripValidationException("Keep the original timing or choose an exact time.");
+        var validation = new CreateCatchRequestValidator().Validate(request);
+        if (!validation.IsValid) throw new TripValidationException(validation.Errors[0].ErrorMessage);
+    }
+
+    // A later trip correction may exclude an earlier draft time. Advance the tally revision
+    // with the edit so an in-flight reply cannot acknowledge the corrected draft.
+    internal static void ReviseDraft(SQLiteConnection db, CatchLocalEntity fish)
+    {
+        if (fish.DetailOf is null || fish.ServerId is not null) return;
+        var rows = db.Table<TallyLocalEntity>().Where(t => t.TripId == fish.FishingTripLocalId && t.PendingDetails != null);
+        foreach (var row in rows.ToList())
+        {
+            var drafts = row.Drafts();
+            var index = Array.FindIndex(drafts, d => d.Fish.ClientCreateId == fish.ClientCreateId);
+            if (index < 0) continue;
+            var draft = drafts[index];
+            var request = draft.Fish with { CaughtAt = fish.CaughtAt, Timing = CatchTiming.Read(fish.TimingJson) };
+            drafts[index] = new(request, fish.IsDeleted);
+            if (draft == drafts[index]) return;
+            row.PendingDetails = JsonSerializer.Serialize(drafts);
+            SaveEdit(db, row, !row.IsDeleted);
+            return;
+        }
+    }
 
     private static HashSet<Guid> ReadEmptyUndos(TallyLocalEntity row) =>
         row.EmptyUndoIds is null ? [] : JsonSerializer.Deserialize<HashSet<Guid>>(row.EmptyUndoIds) ?? throw new InvalidDataException();
@@ -162,6 +225,11 @@ public sealed class TallyStore(ILocalDatabase database) : ITallyStore
         row.IsDeleted = remote.Removed;
         row.LocalRevision = remote.Revision;
         row.ServerId = remote.Id.ToString();
+        // Once the cancellation is durable, normal deletion can look up an earlier lost reply.
+        foreach (var draft in row.Drafts().Where(d => d.Deleted))
+            db.Execute("UPDATE CatchLocalEntity SET DetailOf = NULL WHERE ClientCreateId = ? AND IsDeleted = 1",
+                draft.Fish.ClientCreateId);
+        row.PendingDetails = null;
         row.IsDirty = false;
         Persist(db, row);
     }

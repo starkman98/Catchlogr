@@ -409,7 +409,7 @@ public sealed class SaveRetryTests : IAsyncDisposable
                 ? throw new HttpRequestException("Rejected", null, HttpStatusCode.UnprocessableEntity)
                 : reply);
         remote.UpdateAsync(id, Arg.Any<UpdateCatchRequest>(), Arg.Any<CancellationToken>()).Returns(reply);
-        var key = await local.AddAsync(new() { FishingTripLocalId = parent, Species = "Invalid" }, _ct);
+        var key = await local.AddAsync(new() { FishingTripLocalId = parent, Species = "Invalid", CaughtAt = now }, _ct);
         await AdvanceAsync(1);
         _retry.Problem.Should().Contain("Invalid");
         _tick.Should().BeNull();
