@@ -79,7 +79,7 @@ public class FishingTripLocalEntity : ILocalSyncRow
     /// <summary>True for rows that need a decision before starting another trip.</summary>
     [Ignore] public bool NeedsResolution => !EndTime.HasValue && IsActive != false;
 
-    /// <summary>Number of live detailed catches in history.</summary>
+    /// <summary>Remaining quick fish plus live detailed catches in trip history.</summary>
     [Ignore] public long CatchCount { get; set; }
 
     /// <summary>Trip state displayed in history and details.</summary>

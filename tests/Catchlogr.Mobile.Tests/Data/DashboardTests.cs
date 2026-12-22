@@ -344,12 +344,11 @@ public sealed class DashboardTests : IAsyncDisposable
         merged.Taps!.Select(t => t.Id).Should().Equal(earlier.Id, local.Id);
     }
 
-    /// <summary>A local failure after commit keeps the same operation on resubmission.</summary>
+    /// <summary>Trying to reopen a pending group cannot replace its ID before a lost local result.</summary>
     [Fact]
     public async Task Tally_BatchRetryAfterLocalAcknowledgementLoss()
     {
         var (trip, store, release) = await DelayedTapsAsync();
-        release.SetResult();
         var real = new TallyStore(_db);
         var details = Details(trip, store: store);
         await details.OnPageAppearingAsync(_ct);
@@ -360,21 +359,34 @@ public sealed class DashboardTests : IAsyncDisposable
         await real.SetAsync(_db.Connection, new(trip, "urn:lsid:dyntaxa.se:Taxon:206198", null), true, _ct);
         await details.OnPageAppearingAsync(_ct);
         panel.Rows.Should().HaveCount(2).And.Contain(row);
-        var failed = false;
+        var attempts = new List<Guid>();
         store.TapAsync(_db.Connection, Arg.Any<TallyKey>(), Arg.Any<PendingTap>(), Arg.Any<CancellationToken>())
             .Returns(async call =>
             {
+                attempts.Add(call.Arg<PendingTap>().Id);
+                await release.Task.WaitAsync(_ct);
                 await real.TapAsync(_db.Connection, call.Arg<TallyKey>(), call.Arg<PendingTap>(), _ct);
-                if (failed) return;
-                failed = true;
-                throw new IOException("lost result");
+                if (attempts.Count == 1) throw new IOException("lost result");
             });
-        await panel.SaveBatchCommand.ExecuteAsync(row);
+        var save = panel.SaveBatchCommand.ExecuteAsync(row);
+        var canReopen = row.Editor.OpenCommand.CanExecute(null);
+        var otherAvailable = panel.Rows.Single(r => r != row).Editor.OpenCommand.CanExecute(null);
+        row.Editor.OpenCommand.Execute(null);
+        var reopened = row.Editor.IsOpen;
+        release.SetResult();
+        await save;
         row.Editor.IsOpen.Should().BeTrue();
-        row.Editor.Quantity.Should().Be("3");
+        var restored = row.Editor.Quantity;
+        row.Editor.Quantity = "3";
         await panel.SaveBatchCommand.ExecuteAsync(row);
         row.Editor.IsOpen.Should().BeFalse();
         row.Quick.Should().Be(3);
+        attempts.Should().Equal(attempts[0], attempts[0]);
+        restored.Should().Be("3");
+        canReopen.Should().BeFalse();
+        reopened.Should().BeFalse();
+        otherAvailable.Should().BeTrue();
+        row.Editor.OpenCommand.CanExecute(null).Should().BeTrue();
     }
 
     /// <summary>Grouped input drains before closure, even when submitted twice and immediately corrected.</summary>
@@ -416,7 +428,7 @@ public sealed class DashboardTests : IAsyncDisposable
         var day = DateTime.Today.AddDays(-1);
         row.Editor.OpenCommand.Execute(null);
         row.Editor.Quantity = "3";
-        row.Editor.TimingIndex = 1;
+        row.Editor.Timing = BatchEditor.Interval;
         row.Editor.FromDate = row.Editor.ToDate = day;
         row.Editor.FromTime = "09:15";
         row.Editor.ToTime = "10:30";

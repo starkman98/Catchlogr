@@ -98,12 +98,8 @@
                                                        Text="{Binding Editor.Quantity}" />
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <Label Text="Timing" VerticalOptions="Center" />
-                                                    <Picker Grid.Column="1" AutomationId="BatchTiming" SelectedIndex="{Binding Editor.TimingIndex}">
-                                                        <Picker.Items>
-                                                            <x:String>Unknown</x:String>
-                                                            <x:String>Approximate interval</x:String>
-                                                        </Picker.Items>
-                                                    </Picker>
+                                                    <Picker Grid.Column="1" AutomationId="BatchTiming"
+                                                            ItemsSource="{Binding Editor.TimingChoices}" SelectedItem="{Binding Editor.Timing}" />
                                                 </Grid>
                                                 <Grid IsVisible="{Binding Editor.Approximate}" ColumnDefinitions="Auto,*,*" ColumnSpacing="8"
                                                       RowDefinitions="Auto,Auto">

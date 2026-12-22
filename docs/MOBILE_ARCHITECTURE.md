@@ -192,8 +192,9 @@ opens a form within the species row. Enter a positive whole number. Leave
 timing **Unknown** or choose **Approximate interval** and enter both local
 dates and 24-hour times (HH:mm). The end must follow the start. Ambiguous
 or nonexistent local times during clock changes require correction. **Add fish**
-queues the group once. Cancel discards the draft. An unchanged resubmission
-after a failed local write reuses the same operation ID.
+queues the group once. Only that row's **Add several** is disabled while
+the local write is pending. A failed write restores the draft and an unchanged
+resubmission reuses the same operation ID. Cancel discards the draft.
 
 **−** consumes one fish from the last remaining addition for that species,
 regardless of its reported time. A partial group keeps its timing. The Quick count excludes

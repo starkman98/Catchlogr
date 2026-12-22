@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Android } from './android.mjs';
 import { fixtureHeaders, seedFixture, signIntoFixture, TRIP } from './fixture.mjs';
 import { API, PACKAGE, jsonRequest, waitFor } from './support.mjs';
@@ -59,7 +60,21 @@ async function addSeveral(quantity, earlier) {
   await android.click('SaveBatch');
 }
 
+// Keep the tap and editor opening on the same local day, after the 00:00–00:01 interval.
+async function avoidMidnight() {
+  const device = process.env.E2E_DEVICE;
+  assert.match(device, /^emulator-\d+$/);
+  const clock = execFileSync(`${process.env.ANDROID_HOME}/platform-tools/adb`,
+    ['-s', device, 'shell', 'date', '+%H:%M:%S'], { encoding: 'utf8', timeout: 15000 }).trim();
+  assert.match(clock, /^\d{2}:\d{2}:\d{2}$/);
+  const [hours, minutes, seconds] = clock.split(':').map(Number);
+  const elapsed = hours * 3600 + minutes * 60 + seconds;
+  const sinceMidnight = elapsed >= 86400 - 60 ? elapsed - 86400 : elapsed;
+  if (sinceMidnight < 61) await delay((61 - sinceMidnight) * 1000);
+}
+
 async function mixed() {
+  await avoidMidnight();
   await step('Add an exact fish, three earlier fish and two unknown fish');
   await android.tapText('+');
   await counts(1);

@@ -111,6 +111,7 @@ public sealed class SpeciesSyncTests
         await RecreateAfterPartialDownloadAsync(factory);
         var saved = (await api.ListAsync(_ct)).Single();
         saved.Id.Should().Be(key.Value);
+        saved.Removed.Should().BeFalse();
         saved.Revision.Should().Be(taps.Length + 12);
         saved.Taps.Should().HaveCount(taps.Length + 9);
         (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(_ct)).Should().BeEmpty();

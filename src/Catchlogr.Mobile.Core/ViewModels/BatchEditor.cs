@@ -12,19 +12,29 @@ public sealed partial class BatchEditor : ObservableObject
 {
     private PendingTap _submission;
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenCommand))]
+    private partial bool CanOpen { get; set; } = true;
+
     /// <summary>Whether this row is accepting a group.</summary>
     [ObservableProperty] public partial bool IsOpen { get; private set; }
 
     /// <summary>Unparsed input so invalid or fractional quantities cannot become rounded counts.</summary>
     [ObservableProperty] public partial string Quantity { get; set; } = "";
 
-    /// <summary>Unknown or approximate interval in picker order.</summary>
+    /// <summary>Picker label for a group with two reported bounds.</summary>
+    public const string Interval = "Approximate interval";
+
+    /// <summary>Available timing choices, independent of picker position.</summary>
+    public string[] TimingChoices { get; } = [QuickBatch.Unknown, Interval];
+
+    /// <summary>The selected timing label.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Approximate))]
-    public partial int TimingIndex { get; set; }
+    public partial string? Timing { get; set; } = QuickBatch.Unknown;
 
     /// <summary>Show bounds only for an approximate interval.</summary>
-    public bool Approximate => TimingIndex == 1;
+    public bool Approximate => Timing == Interval;
 
     /// <summary>First local day.</summary>
     [ObservableProperty] public partial DateTime FromDate { get; set; } = DateTime.Today;
@@ -38,14 +48,14 @@ public sealed partial class BatchEditor : ObservableObject
     /// <summary>End in local 24-hour time.</summary>
     [ObservableProperty] public partial string ToTime { get; set; } = "";
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanOpen))]
     private void Open()
     {
-        if (IsOpen) return;
+        if (!CanOpen || IsOpen) return;
         _submission = default;
         Quantity = FromTime = ToTime = "";
         FromDate = ToDate = DateTime.Today;
-        TimingIndex = 0;
+        Timing = QuickBatch.Unknown;
         IsOpen = true;
     }
 
@@ -56,20 +66,23 @@ public sealed partial class BatchEditor : ObservableObject
     {
         var batch = Read();
         if (_submission.Batch != batch) _submission = new(Guid.NewGuid(), null, batch);
+        CanOpen = false;
         IsOpen = false;
         return _submission;
     }
 
-    internal void Restore(PendingTap failed)
+    internal void Complete(PendingTap operation, bool saved)
     {
-        if (_submission == failed) IsOpen = true;
+        if (_submission != operation) return;
+        IsOpen = !saved;
+        CanOpen = true;
     }
 
     internal QuickBatch Read()
     {
         if (!int.TryParse(Quantity, NumberStyles.None, CultureInfo.InvariantCulture, out var quantity) || quantity <= 0)
             throw new TripValidationException("Enter a positive whole number of fish.");
-        if (TimingIndex == 0) return new(quantity, QuickBatch.Unknown);
+        if (Timing == QuickBatch.Unknown) return new(quantity, QuickBatch.Unknown);
         if (!Approximate) throw new TripValidationException("Choose a timing option.");
         var from = Utc(FromDate, FromTime);
         var to = Utc(ToDate, ToTime);

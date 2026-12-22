@@ -111,6 +111,7 @@ public sealed partial class TallyPanel : BaseViewModel
     private Task SaveBatchAsync(TallyRow row)
     {
         if (!CanCount(row) || !row.Editor.IsOpen) return Task.CompletedTask;
+        if (_scope is null || _queue is null) return Task.CompletedTask;
         try
         {
             return Enqueue(row, row.Editor.Submit());
@@ -134,7 +135,7 @@ public sealed partial class TallyPanel : BaseViewModel
         var key = new TallyKey(_trip, row.SpeciesId, row.CustomSpeciesId);
         if (operation.IsAddition) row.AdditionPending = true;
         var saved = await SaveTapAsync(queue, scope, key, operation);
-        if (!saved) row.Editor.Restore(operation);
+        row.Editor.Complete(operation, saved);
         if (queue.Pending(key.TripId).IsCompleted && Current(key.TripId, scope))
             await RefreshCountsAsync(saved);
     }

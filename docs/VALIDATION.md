@@ -624,8 +624,9 @@ with its clock within two seconds of the host. Resume an empty active trip,
 stop the API, prepare gös, tap **+** ten times and **−** once. Expect Quick,
 Total and Catches to agree at each step. Undo the remaining nine.
 
-Run away from local midnight so today's 00:00–00:01 interval precedes the
-next tap. Tap **+** once, use **Add several** for three fish in that interval
+During the last minute of the emulator's day or the first minute of the next,
+the journey waits until 00:01:01 so the 00:00–00:01 interval precedes the tap.
+Tap **+** once, use **Add several** for three fish in that interval
 and two with unknown timing. Expect six. Undo once and restart offline with
 five. Check the persisted interval and unknown group, undo the other unknown
 fish, then the three earlier fish and the exact tap. Expect the row at zero.

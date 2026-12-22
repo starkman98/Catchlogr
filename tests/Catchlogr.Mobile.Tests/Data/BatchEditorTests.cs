@@ -20,7 +20,7 @@ public sealed class BatchEditorTests
     [InlineData("2", "10:00", "10:00")]
     public void RejectsInvalidGroup(string quantity, string start, string end)
     {
-        var editor = new BatchEditor { Quantity = quantity, TimingIndex = 1, FromTime = start, ToTime = end };
+        var editor = new BatchEditor { Quantity = quantity, Timing = BatchEditor.Interval, FromTime = start, ToTime = end };
         Assert.Throws<TripValidationException>(() => editor.Read());
     }
 }
