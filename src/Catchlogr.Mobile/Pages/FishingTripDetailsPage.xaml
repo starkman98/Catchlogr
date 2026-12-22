@@ -31,6 +31,13 @@
                 TextColor="Gray" />
 
             <Label Text="{Binding Status}" />
+            <Label Text="{Binding PlanLabel}" AutomationId="TripPlanLabel">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding PlanLabel}" Value="{x:Null}">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
             <Button Text="Keep active" IsVisible="{Binding CanKeepActive}" Command="{Binding KeepActiveCommand}" AutomationId="KeepTripActive" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanEnd}">
                 <Button Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />

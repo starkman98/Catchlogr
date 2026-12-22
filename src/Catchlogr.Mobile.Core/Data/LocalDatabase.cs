@@ -133,6 +133,16 @@ public sealed class LocalDatabase : ILocalDatabase
         _session.NotifyEdit(account);
     }
 
+    /// <inheritdoc/>
+    public async Task ApplyTripSyncAsync(Action<SQLiteConnection> apply, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var owner = _session.Active ?? throw new InvalidOperationException("No active database.");
+        await owner.Connection.RunInTransactionAsync(apply);
+        // A later catch/photo request may stall or fail. Never defer this to the end of sync.
+        await _session.NotifyTripsCommittedAsync(owner);
+    }
+
     private static void AssignPendingKeys(SQLiteConnection db, string table)
     {
         // A pre-upgrade dirty row may already have been submitted before its last edit.

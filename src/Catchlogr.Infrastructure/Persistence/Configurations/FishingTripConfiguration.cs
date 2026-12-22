@@ -59,6 +59,11 @@ public sealed class FishingTripConfiguration
             ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)
             : v);
 
+        builder.Property(t => t.PlannedEndTime)
+            .HasConversion(v => v, v => v.HasValue
+                ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc)
+                : v);
+
         builder.Property(t => t.CreatedAt)
             .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
 

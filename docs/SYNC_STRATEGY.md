@@ -18,6 +18,8 @@ repositories and authenticated typed API clients through dependency injection.
 The diagram shows phase order for a normal full sync. Each entity service
 uploads before downloading; the trip service also handles weather retries.
 Each download commits separately. Uploads and weather retries can succeed independently.
+Mobile refreshes reminders after each committed trip download or saved server
+reply, even when subsequent weather, catch or photo requests stall.
 
 ```mermaid
 flowchart TD
@@ -29,7 +31,8 @@ flowchart TD
     Gate --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload closures and deletions before active trips"]
     TripUpload --> TripDownload["Commit guarded trips and trip cursor together"]
-    TripDownload --> Weather["Revalidate candidates and retry missing weather"]
+    TripDownload --> Reminder["Refresh the account reminder after a trip commit"]
+    Reminder --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> Bounds["For each changed catch, check pending parent bounds and widen if needed"]
     Bounds --> CatchUpload["Upload eligible catches and pending photo changes"]
     Bounds -.-> Pending
@@ -105,6 +108,13 @@ the distinction between active, unknown and unresolved.
 | false | UTC instant | Ended at that instant |
 | false | null | Ended with unknown time |
 | null | null | Needs review |
+
+Optional UTC `plannedEndTime` travels on POST, full PUT and responses.
+Omission or null means no plan, including on replacement by older clients.
+Existing rows upgrade with null in PostgreSQL and SQLite. An active plan
+must follow the start at microsecond precision and may be in the future.
+It never bounds catches or changes activity. Closing retains the plan for
+history and stops reminders. Downgrading the server drops the plan column.
 
 POST without the flag starts an outing unless it supplies an end. PUT with
 neither value retains the previous activity flag. Clearing a known end keeps

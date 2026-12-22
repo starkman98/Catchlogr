@@ -7,6 +7,12 @@ namespace Catchlogr.Mobile.Core.Data.Repositories;
 
 internal static class TripRules
 {
+    internal static void CheckSnapshot(FishingTripLocalEntity edit, FishingTripLocalEntity saved)
+    {
+        if (edit.OriginalTiming != saved.Timing || edit.ClientCreateId != saved.ClientCreateId)
+            throw new TripValidationException("This trip changed. Reopen it before editing.");
+    }
+
     internal static void PrepareDownload(SQLiteConnection db, FishingTripLocalEntity trip)
     {
         if (trip.IsActive == true && db.ExecuteScalar<int>("""
@@ -17,11 +23,11 @@ internal static class TripRules
 
     internal static void Validate(SQLiteConnection db, FishingTripLocalEntity trip, DateTime utcNow)
     {
-        if (TripChronology.EndError(trip.StartTime, trip.EndTime, trip.IsActive, utcNow) is { } error)
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
+        if (TripChronology.TimeError(bounds, trip.IsActive, trip.PlannedEndTime, utcNow) is { } error)
             throw new TripValidationException(error);
         if (trip.IsActive == true)
             ValidateStart(db, trip.Id);
-        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
         if (trip.Id != 0 && db.ExecuteScalar<int>("""
             SELECT COUNT(*) FROM CatchLocalEntity WHERE FishingTripLocalId = ? AND IsDeleted = 0
             AND (CaughtAt < ? OR CaughtAt > ?)

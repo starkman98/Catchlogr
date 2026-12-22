@@ -155,6 +155,7 @@ write fails and no fish lies outside the committed trip bounds.
 On Linux the script mounts a temporary Unix socket inside the isolated
 container to run the authenticated end-boundary correction tests against
 PostgreSQL and real SQLite, including restart and a lost upload reply.
+The same fixture checks planned-end creation, remote editing and removal.
 
 ```powershell
 ./scripts/validate-docs.ps1
@@ -563,6 +564,12 @@ for a fresh account, offline default start and end, zero after restart,
 automatic upload, and interrupted review of two legacy rows with one fish.
 The fixture inserts ambiguous rows into the disposable backend after migration.
 It exercises Android reconciliation separately from physical database upgrades.
+Run `python3 tests/e2e/run.py --scenario planned-end` to cache a future plan
+in a fresh account, force-stop across its due time and relaunch with the API
+stopped. Capture the prompt, choose **Keep fishing**, check **Active**, then
+end explicitly, restart and verify both instants after reconnect. This tests
+the return path. Separately check notification permission, background delivery,
+rescheduling, removal, logout and account switching on Android.
 To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 

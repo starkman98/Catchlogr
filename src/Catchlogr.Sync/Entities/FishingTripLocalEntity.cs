@@ -70,6 +70,12 @@ public class FishingTripLocalEntity : ILocalSyncRow
     /// <summary>True while active, false once ended, null for unresolved legacy trips.</summary>
     public bool? IsActive { get; set; }
 
+    /// <summary>Current lifecycle and reminder values, independent of sync metadata.</summary>
+    [Ignore] public TripTiming Timing => new(IsActive, EndTime, PlannedEndTime);
+
+    /// <summary>Values read before editing. Downloads need not advance the local revision.</summary>
+    [Ignore] public TripTiming? OriginalTiming { get; set; }
+
     /// <summary>True for rows that need a decision before starting another trip.</summary>
     [Ignore] public bool NeedsResolution => !EndTime.HasValue && IsActive != false;
 
@@ -89,6 +95,9 @@ public class FishingTripLocalEntity : ILocalSyncRow
 
     /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
+
+    /// <summary>Optional UTC reminder, independent of the actual end and active state.</summary>
+    public DateTime? PlannedEndTime { get; set; }
 
     /// <summary>Free-text notes about the trip.</summary>
     public string? Note { get; set; }

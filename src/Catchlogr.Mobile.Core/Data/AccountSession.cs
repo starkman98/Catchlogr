@@ -26,7 +26,11 @@ public sealed class AccountSession
 
     internal event Action? ActivationChanged;
     internal event Action<AccountActivation>? Edited;
+    internal event Func<AccountActivation, Task>? TripsCommitted;
     internal event Action<AccountActivation, bool, string>? Checked;
+
+    internal Task NotifyTripsCommittedAsync(AccountActivation owner)
+        => TripsCommitted?.Invoke(owner) ?? Task.CompletedTask;
 
     internal void NotifyEdit(AccountActivation owner) => Edited?.Invoke(owner);
 
