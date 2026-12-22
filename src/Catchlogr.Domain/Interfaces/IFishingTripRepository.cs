@@ -1,4 +1,5 @@
 using Catchlogr.Domain.Entities;
+using Catchlogr.Domain.ValueObjects;
 
 namespace Catchlogr.Domain.Interfaces;
 
@@ -20,8 +21,11 @@ public interface IFishingTripRepository
     /// </summary>
     Task<List<FishingTrip>> GetModifiedSinceAsync(Guid userId, DateTime since, CancellationToken ct = default);
 
-    /// <summary>Persists a new trip to the database.</summary>
-    Task AddAsync(FishingTrip trip, CancellationToken ct = default);
+    /// <summary>Finds a previous create in the authenticated account.</summary>
+    Task<FishingTrip?> FindCreateAsync(CreateIdentity identity, CancellationToken ct);
+
+    /// <summary>Inserts a create or returns the winner of a concurrent insert.</summary>
+    Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default);
 
     /// <summary>Saves changes to an existing trip.</summary>
     Task UpdateAsync(FishingTrip trip, CancellationToken ct = default);

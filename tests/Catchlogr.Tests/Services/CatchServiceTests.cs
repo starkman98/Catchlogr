@@ -26,6 +26,8 @@ public class CatchServiceTests
     public CatchServiceTests()
     {
         _repo = Substitute.For<ICatchRepository>();
+        _repo.AddAsync(Arg.Any<Catch>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Catch>());
         _tripRepo = Substitute.For<IFishingTripRepository>();
         _currentUserContext = Substitute.For<ICurrentUserContext>();
         _currentUserContext.UserId.Returns(_userId);

@@ -9,6 +9,12 @@ namespace Catchlogr.Domain.Entities;
 /// </summary>
 public class Catch
 {
+    /// <summary>Stable create key supplied by replay-aware clients.</summary>
+    public Guid? ClientCreateId { get; init; }
+
+    /// <summary>Authenticated account for create uniqueness. Access still follows the trip.</summary>
+    public Guid? CreateUserId { get; init; }
+
     /// <summary>Unique identifier for the catch.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 

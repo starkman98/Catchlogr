@@ -18,6 +18,7 @@ internal sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> log
         var (statusCode, message) = exception switch
         {
             NotFoundException ex => (StatusCodes.Status404NotFound, ex.Message),
+            CreateConflictException ex => (StatusCodes.Status409Conflict, ex.Message),
             BusinessRuleException ex => (StatusCodes.Status400BadRequest, ex.Message),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.")
         };

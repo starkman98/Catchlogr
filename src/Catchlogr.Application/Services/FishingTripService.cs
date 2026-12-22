@@ -3,6 +3,7 @@ using Catchlogr.Application.Interfaces;
 using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.Interfaces;
+using Catchlogr.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
@@ -68,13 +69,18 @@ public class FishingTripService : IFishingTripService
         if (request.EndTime.HasValue && request.EndTime.Value <= request.StartTime)
             throw new BusinessRuleException("EndTime must be after StartTime.");
 
+        var userId = _currentUserContext.UserId;
+        if (request.ClientCreateId is Guid key &&
+            await _repository.FindCreateAsync(new CreateIdentity(userId, key), ct) is { } existing)
+            return MapFromTripToResponse(existing);
+
         var trip = MapFromCreateToTrip(request);
-        trip.UserId = _currentUserContext.UserId;
+        trip.UserId = userId;
         trip.MoonPhase = _moonPhaseService.Calculate(trip.StartTime);
 
         await TryEnrichWeatherAsync(trip, ct);
 
-        await _repository.AddAsync(trip, ct);
+        trip = await _repository.AddAsync(trip, ct);
         return MapFromTripToResponse(trip);
     }
 
@@ -220,11 +226,13 @@ public class FishingTripService : IFishingTripService
         t.PressureHpa,
         t.WeatherSampleTimeUtc,
         t.WeatherProvider,
-        t.MoonPhase?.ToString());
+        t.MoonPhase?.ToString(),
+        t.ClientCreateId);
 
     private static FishingTrip MapFromCreateToTrip(CreateFishingTripRequest request) => new()
     {
         Id = Guid.NewGuid(),
+        ClientCreateId = request.ClientCreateId,
         Name = request.Name,
         LocationName = request.LocationName,
         WaterTemp = request.WaterTemp,

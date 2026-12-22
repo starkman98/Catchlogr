@@ -34,6 +34,8 @@ public class FishingTripServiceTests
     public FishingTripServiceTests()
     {
         _repository = Substitute.For<IFishingTripRepository>();
+        _repository.AddAsync(Arg.Any<FishingTrip>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<FishingTrip>());
         _weatherService = Substitute.For<IWeatherService>();
         _moonPhaseService = Substitute.For<IMoonPhaseService>();
         _moonPhaseService.Calculate(Arg.Any<DateTime>()).Returns(MoonPhase.FullMoon);

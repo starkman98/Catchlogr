@@ -1,3 +1,4 @@
+import { dropTripReply, recoverReplies } from './replay.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { API, PACKAGE, jsonRequest, waitFor } from './support.mjs';
@@ -79,10 +80,12 @@ async function recoverOffline(android, headers) {
     try { return (await fetch(`${API}/health`, { signal: AbortSignal.timeout(2000) })).ok; }
     catch { return false; }
   });
+  dropTripReply();
   // Navigate away/back to trigger the documented list appearance sync.
   await android.tapText('Offline E2E trip');
   await android.waitText('Offline E2E perch');
   await android.back();
+  await recoverReplies(android);
   await verifyUpload(headers, 'Offline E2E trip', 'Offline E2E perch');
 }
 

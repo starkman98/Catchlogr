@@ -78,6 +78,7 @@ flowchart TD
         Runner["Runner labelled catchlogr-e2e"]
         Python["Python: ci.py calls run.py"]
         Lock["Host lock shared with local verification"]
+        Proxy["Loopback proxy for lost create replies"]
         Scenarios["JavaScript test scenarios"]
         Appium[Appium]
         App["Android emulator: Catchlogr E2E app"]
@@ -97,8 +98,9 @@ flowchart TD
     Python -->|Run| Scenarios
     Scenarios -->|WebDriver commands| Appium
     Appium --> App
-    App -->|Authentication and sync| API
-    Scenarios -->|Verify saved data and ownership| API
+    App -->|Authentication and sync| Proxy
+    Scenarios -->|Verify saved data and ownership| Proxy
+    Proxy -->|Forward requests| API
     Scenarios -->|Read confirmation email| Mailpit
     Scenarios --> Browser
     Browser -->|Open confirmation link| Web

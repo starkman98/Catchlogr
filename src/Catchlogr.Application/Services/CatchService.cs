@@ -33,13 +33,24 @@ public class CatchService : ICatchService
         var trip = await _tripRepo.GetByIdAsync(tripId, _currentUserContext.UserId, ct)
             ?? throw new NotFoundException($"Trip {tripId} not found");
 
+        var userId = _currentUserContext.UserId;
+        if (request.ClientCreateId is Guid key &&
+            await _repo.FindCreateAsync(new CreateIdentity(userId, key), ct) is { } existing)
+            return MapCreateResult(existing, tripId);
+
         ValidateCatchTime(request.CaughtAt, trip);
 
-        var newCatch = MapFromCreateToCatch(request, tripId);
+        var newCatch = MapFromCreateToCatch(request, tripId, userId);
 
-        await _repo.AddAsync(newCatch, ct);
+        newCatch = await _repo.AddAsync(newCatch, ct);
+        return MapCreateResult(newCatch, tripId);
+    }
 
-        return MapFromCatchToResponse(newCatch);
+    private static CatchResponse MapCreateResult(Catch result, Guid tripId)
+    {
+        if (result.TripId != tripId)
+            throw new CreateConflictException("This catch create key belongs to a different trip.");
+        return MapFromCatchToResponse(result);
     }
 
     /// <inheritdoc/>
@@ -125,8 +136,8 @@ public class CatchService : ICatchService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapFromBaitToBaitDto(c.Bait)
-        );
+        MapFromBaitToBaitDto(c.Bait),
+        c.ClientCreateId);
 
     private static BaitDto? MapFromBaitToBaitDto(Bait? b)
         => b is null ? null : new(
@@ -146,9 +157,11 @@ public class CatchService : ICatchService
         dto.LengthMm
         );
 
-    private static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId) => new()
+    private static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId, Guid userId) => new()
     {
         Id = Guid.NewGuid(),
+        ClientCreateId = r.ClientCreateId,
+        CreateUserId = r.ClientCreateId.HasValue ? userId : null,
         TripId = tripId,
         Species = r.Species,
         Length = r.Length,

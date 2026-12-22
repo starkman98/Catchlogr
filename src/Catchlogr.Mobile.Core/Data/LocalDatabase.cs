@@ -79,6 +79,11 @@ public sealed class LocalDatabase : ILocalDatabase
                 await connection.CreateTableAsync<FishingTripLocalEntity>();
                 await connection.CreateTableAsync<SyncMetadataEntity>();
                 await connection.CreateTableAsync<CatchLocalEntity>();
+                await connection.RunInTransactionAsync(db =>
+                {
+                    AssignPendingKeys(db, nameof(FishingTripLocalEntity));
+                    AssignPendingKeys(db, nameof(CatchLocalEntity));
+                });
             }
             catch
             {
@@ -108,6 +113,14 @@ public sealed class LocalDatabase : ILocalDatabase
         {
             _activationLock.Release();
         }
+    }
+
+    private static void AssignPendingKeys(SQLiteConnection db, string table)
+    {
+        var ids = db.QueryScalars<int>(
+            $"SELECT Id FROM {table} WHERE ServerId IS NULL AND ClientCreateId IS NULL AND IsDirty = 1");
+        foreach (var id in ids)
+            db.Execute($"UPDATE {table} SET ClientCreateId = ? WHERE Id = ?", Guid.NewGuid(), id);
     }
 
     private async Task CloseConnectionAsync()

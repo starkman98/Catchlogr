@@ -1,3 +1,4 @@
+import { startProxy, stopProxy } from './replay.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -65,6 +66,7 @@ async function verifyAuthenticatedAccess() {
 }
 
 try {
+  if (android) await startProxy();
   for (const [name, action] of [
     ['registration', register],
     ['unconfirmed login rejection', rejectUnconfirmedLogin],
@@ -96,6 +98,7 @@ try {
   process.exitCode = 1;
 } finally {
   try {
+    if (android) stopProxy();
     await browser?.close();
   } finally {
     await android?.stop();

@@ -8,6 +8,9 @@ namespace Catchlogr.Domain.Entities;
 /// </summary>
 public class FishingTrip
 {
+    /// <summary>Stable create key supplied by replay-aware clients.</summary>
+    public Guid? ClientCreateId { get; init; }
+
     /// <summary>Unique identifier for the trip.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 

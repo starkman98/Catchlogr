@@ -30,6 +30,7 @@ def execute(args, artifacts, ci=False):
     print("Checking dedicated E2E ports and prerequisites...", flush=True)
     require_free_ports()
     env = os.environ.copy()
+    env["E2E_API_PORT"] = api_port(args)
     env["E2E_DEVICE"] = args.device
     env["E2E_ARTIFACTS"] = str(artifacts)
     env["E2E_CAPTURE_SUCCESS"] = "1" if ci else "0"
@@ -45,6 +46,14 @@ def execute(args, artifacts, ci=False):
                 explore(args.state, args.minutes, env)
             else:
                 run_scenario(args, artifacts, env)
+
+
+def api_port(args):
+    """Leave the app port for the lost-reply proxy during the full journey."""
+    if requested_scenario(args) != "android-e2e":
+        return "15001"
+    require_free_ports(15002)
+    return "15002"
 
 
 def should_start_hosts(args, ci):
@@ -84,7 +93,7 @@ def disposable_backend(env):
         try:
             run(*compose, "up", "--build", "--detach", env=env)
             print("Waiting for API, Web, and inbox readiness...", flush=True)
-            wait_http("http://127.0.0.1:15001/health")
+            wait_http(f"http://127.0.0.1:{env['E2E_API_PORT']}/health")
             wait_http("https://localhost:17056/confirm-email", ssl.create_default_context(cafile=str(certs / "ca.crt")))
             wait_http("http://127.0.0.1:18025/api/v1/info")
             yield
@@ -144,7 +153,7 @@ def new_report(args):
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
         "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
         "backend-auth": "Register, confirm email, and sign in.",
-        "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage, and isolate accounts.",
+        "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage and lost create replies, verify Catches (1), and isolate accounts.",
     }
     report = {
         "commit": commit,

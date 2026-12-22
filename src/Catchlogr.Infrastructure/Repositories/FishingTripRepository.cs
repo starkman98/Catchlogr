@@ -1,4 +1,5 @@
 using Catchlogr.Domain.Entities;
+using Catchlogr.Domain.ValueObjects;
 using Catchlogr.Domain.Interfaces;
 using Catchlogr.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +22,16 @@ public class FishingTripRepository : IFishingTripRepository
     }
 
     /// <inheritdoc/>
+    public Task<FishingTrip?> FindCreateAsync(CreateIdentity identity, CancellationToken ct)
+        => _context.FishingTrips.Where(x => x.UserId == identity.UserId)
+            .SingleOrDefaultAsync(x => x.ClientCreateId == identity.ClientCreateId, ct);
+
+    /// <inheritdoc/>
+    public Task<FishingTrip> AddAsync(FishingTrip entity, CancellationToken ct = default)
+        => _context.InsertOrRecoverAsync(entity, "UX_FishingTrip_Create",
+            () => FindCreateAsync(new CreateIdentity(entity.UserId, entity.ClientCreateId!.Value), ct), ct);
+
+    /// <inheritdoc/>
     public Task<List<FishingTrip>> GetAllAsync(Guid userId ,CancellationToken ct = default)
         => _context.FishingTrips
             .Where(t => t.UserId == userId)
@@ -38,13 +49,6 @@ public class FishingTripRepository : IFishingTripRepository
             .Where(t => t.LastModified > since && t.UserId == userId)
             .OrderBy(t => t.LastModified)
             .ToListAsync(ct);
-
-    /// <inheritdoc/>
-    public async Task AddAsync(FishingTrip trip, CancellationToken ct = default)
-    {
-        await _context.FishingTrips.AddAsync(trip, ct);
-        await _context.SaveChangesAsync(ct);
-    }
 
     /// <inheritdoc/>
     public async Task UpdateAsync(FishingTrip trip, CancellationToken ct = default)

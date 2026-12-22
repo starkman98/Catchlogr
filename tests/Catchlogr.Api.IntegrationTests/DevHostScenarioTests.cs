@@ -123,6 +123,132 @@ public sealed class DevHostScenarioTests
         (await tokens.GetAccessTokenAsync()).Should().BeNull();
     }
 
+    /// <summary>Reopen SQLite after each lost reply and recover the same trip, fish and private photo.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LostCreateReplies_ReconcileBeforeOrAfterDownload(bool downloadFirst)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        const string email = "lost@example.com";
+        await RegisterConfirmedAsync(factory, client, email);
+        var remaining = new Queue<string>(["/fishing-trips", "/catches"]);
+        var blockDownload = false;
+        bool Interrupt(HttpRequestMessage request)
+        {
+            if (request.Method == HttpMethod.Get)
+                return blockDownload;
+            if (request.Method != HttpMethod.Post || !remaining.TryPeek(out var suffix))
+                return false;
+            if (!request.RequestUri!.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
+                return false;
+            remaining.Dequeue();
+            blockDownload = !downloadFirst;
+            return true;
+        }
+
+        await using var session = DevHostSession.Create(new(), services => services.ConfigureHttpClientDefaults(builder =>
+            builder.ConfigurePrimaryHttpMessageHandler(() => new LostCreateReplyHandler(factory.Server.CreateHandler(), Interrupt))));
+        var services = session.Services;
+        var user = await services.GetRequiredService<IAuthenticationService>().LoginAsync(email, Password, ct);
+        var database = services.GetRequiredService<ILocalDatabase>();
+        await database.ActivateAsync(user.Id, ct);
+        var trips = services.GetRequiredService<IFishingTripLocalRepository>();
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var start = new DateTime(2025, 6, 1, 10, 0, 0, DateTimeKind.Utc);
+        var id = await trips.AddAsync(new() { Name = "Lake", StartTime = start }, ct);
+        var photo = Path.Combine(database.ActiveAccountDirectory, "fish.jpg");
+        await File.WriteAllBytesAsync(photo, [0xff, 0xd8, 0xff, 0xd9], ct);
+        var fishId = await catches.AddAsync(new()
+        {
+            FishingTripLocalId = id, Species = "Pike", CaughtAt = start.AddHours(1),
+            LocalPhotoPath = photo, IsPhotoUploadPending = true
+        }, ct);
+
+        do
+        {
+            var before = remaining.Count;
+            await sync.SyncAsync(ct);
+            remaining.Count.Should().BeLessThan(before);
+            await database.CloseAsync(ct);
+            await database.ActivateAsync(user.Id, ct);
+            (await trips.GetAllAsync(ct)).Should().ContainSingle().Which.Id.Should().Be(id);
+            var pending = (await catches.GetByTripIdAsync(id, ct)).Should().ContainSingle().Subject;
+            pending.Id.Should().Be(fishId);
+            pending.LocalPhotoPath.Should().Be(photo);
+            pending.IsPhotoUploadPending.Should().BeTrue();
+            if (!downloadFirst)
+            {
+                if (remaining.Count == 1)
+                {
+                    var trip = await trips.GetByIdAsync(id, ct);
+                    trip!.Name = "Edited lake";
+                    await trips.UpdateAsync(trip, ct);
+                }
+                else
+                {
+                    pending.Note = "Edited fish";
+                    await catches.UpdateAsync(pending, ct);
+                }
+            }
+            blockDownload = false;
+        } while (remaining.Count > 0);
+
+        await sync.SyncAsync(ct);
+        await sync.SyncAsync(ct);
+        var remote = (await services.GetRequiredService<IFishingTripApiClient>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        var fish = (await services.GetRequiredService<ICatchApiClient>().GetAllAsync(ct)).Should().ContainSingle().Subject;
+        remote.Name.Should().Be(downloadFirst ? "Lake" : "Edited lake");
+        fish.Note.Should().Be(downloadFirst ? null : "Edited fish");
+        fish.FishingTripId.Should().Be(remote.Id);
+        fish.PhotoUrl.Should().NotBeNullOrEmpty();
+        (await trips.GetByIdAsync(id, ct))!.ServerId.Should().Be(remote.Id.ToString());
+        (await catches.GetByTripIdAsync(id, ct)).Should().ContainSingle().Which.ServerId.Should().Be(fish.Id.ToString());
+        (await catches.GetDirtyAsync(ct)).Should().BeEmpty();
+    }
+
+    /// <summary>Two separate saves of identical fish survive restart and repeated synchronization.</summary>
+    [Fact]
+    public async Task IdenticalFish_KeepBothLocalAndServerIdentities()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var factory = new CatchlogrApiFactory(requireConfirmedEmail: true);
+        await factory.InitializeAsync(ct);
+        using var client = factory.CreateClient();
+        const string email = "pair@example.com";
+        await RegisterConfirmedAsync(factory, client, email);
+        var options = new DevHostOptions();
+        await using var session = CreateSession(factory, options);
+        var serverId = await DevHostScenario.RunAsync(session, options, email, Password, ct);
+        var services = session.Services;
+        var database = services.GetRequiredService<ILocalDatabase>();
+        var user = database.ActiveUserId!.Value;
+        var trip = await services.GetRequiredService<IFishingTripLocalRepository>().GetByServerIdAsync(serverId, ct);
+        var catches = services.GetRequiredService<ICatchLocalRepository>();
+        var sync = services.GetRequiredService<ISyncOrchestrator>();
+        var time = trip!.StartTime.AddMinutes(1);
+        for (var i = 0; i < 2; i++)
+            await catches.AddAsync(new() { Species = "Pike", FishingTripLocalId = trip.Id, CaughtAt = time }, ct);
+        var pending = await catches.GetByTripIdAsync(trip.Id, ct);
+        pending.Select(c => c.ClientCreateId).Should().NotContainNulls().And.OnlyHaveUniqueItems();
+
+        await database.CloseAsync(ct);
+        await database.ActivateAsync(user, ct);
+        await sync.SyncAsync(ct);
+        await sync.SyncAsync(ct);
+
+        var remote = await services.GetRequiredService<ICatchApiClient>().GetAllAsync(ct);
+        remote.Should().HaveCount(2).And.OnlyContain(c => c.FishingTripId == serverId);
+        remote.Select(c => c.ClientCreateId).Should().BeEquivalentTo(pending.Select(c => c.ClientCreateId));
+        var local = await catches.GetByTripIdAsync(trip.Id, ct);
+        local.Select(c => c.Id).Should().BeEquivalentTo(pending.Select(c => c.Id));
+        local.Select(c => c.ServerId).Should().BeEquivalentTo(remote.Select(c => c.Id.ToString()));
+    }
+
     private static DevHostSession CreateSession(CatchlogrApiFactory factory, DevHostOptions options, bool rejectUpload = false)
         => DevHostSession.Create(options, services => services.ConfigureHttpClientDefaults(builder =>
             builder.ConfigurePrimaryHttpMessageHandler(() => rejectUpload

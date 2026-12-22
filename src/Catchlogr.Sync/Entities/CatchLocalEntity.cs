@@ -19,6 +19,10 @@ public class CatchLocalEntity
     [Indexed]
     public string? ServerId { get; set; }
 
+    /// <summary>Stable create key, independent of the local and server primary keys.</summary>
+    [Indexed(Unique = true)]
+    public Guid? ClientCreateId { get; set; }
+
     /// <summary>UTC timestamp of the last modification. Used as the sync cursor.</summary>
     public DateTime LastModifiedUtc { get; set; } = DateTime.UtcNow;
 

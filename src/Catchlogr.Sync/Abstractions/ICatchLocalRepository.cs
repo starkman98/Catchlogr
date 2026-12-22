@@ -7,6 +7,9 @@ namespace Catchlogr.Sync.Abstractions;
 /// </summary>
 public interface ICatchLocalRepository
 {
+    /// <summary>Finds the original row when a create reply was lost.</summary>
+    Task<CatchLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct);
+
     /// <summary>Returns all non-deleted catches from the local database.</summary>
     Task<List<CatchLocalEntity>> GetAllAsync(CancellationToken ct = default);
 

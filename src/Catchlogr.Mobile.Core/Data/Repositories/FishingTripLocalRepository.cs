@@ -21,6 +21,12 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     }
 
     /// <inheritdoc/>
+    public async Task<FishingTripLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct)
+        => await _localDatabase.Connection.Table<FishingTripLocalEntity>()
+            .Where(x => x.ClientCreateId == key)
+            .FirstOrDefaultAsync();
+
+    /// <inheritdoc/>
     public Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default)
         => _localDatabase.Connection.Table<FishingTripLocalEntity>()
               .Where(x => !x.IsDeleted)
@@ -50,6 +56,7 @@ public class FishingTripLocalRepository : IFishingTripLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(FishingTripLocalEntity trip, CancellationToken ct = default)
     {
+        trip.ClientCreateId = Guid.NewGuid();
         trip.IsDirty = true;
         trip.LastModifiedUtc = DateTime.UtcNow;
         await _localDatabase.Connection.InsertAsync(trip);

@@ -505,6 +505,58 @@ public sealed class AuthenticationAndAuthorizationTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    /// <summary>A lost create reply can be recovered without overwriting the first trip.</summary>
+    [Fact]
+    public async Task ReplayTrip_ReturnsOriginalForOwner()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var owner = await RegisterAndLoginAsync(client, "owner@example.com");
+        var clientCreateId = Guid.NewGuid();
+        var startTime = DateTime.UtcNow.AddHours(-1);
+        Task<HttpResponseMessage> Post(string name) => SendAuthorizedJsonAsync(
+            client, HttpMethod.Post, "/api/fishing-trips", owner.AccessToken,
+            new { name, startTime, clientCreateId });
+
+        using var lost = await Post("Original");
+        lost.EnsureSuccessStatusCode();
+        using var replay = await Post("Retry");
+        replay.EnsureSuccessStatusCode();
+        var trip = (await GetTripsAsync(client, owner.AccessToken)).Should().ContainSingle().Subject;
+        trip.Name.Should().Be("Original");
+        trip.ClientCreateId.Should().Be(clientCreateId);
+        trip.Id.Should().NotBe(clientCreateId);
+        (await replay.Content.ReadFromJsonAsync<FishingTripResponse>(TestContext.Current.CancellationToken)).Should().Be(trip);
+    }
+
+    /// <summary>Catch replay cannot change parents or access another user's trip.</summary>
+    [Fact]
+    public async Task ReplayCatch_RespectsParentAndAccount()
+    {
+        using var scenario = await ApiScenario.CreateAsync();
+        var client = scenario.Client;
+        var (owner, other, trip) = await CreateOwnedTripScenarioAsync(client, "replay");
+        var second = await CreateTripAsync(client, owner.AccessToken, "Another trip");
+        var separate = await CreateTripAsync(client, other.AccessToken, "Separate");
+        var payload = new { species = "Perch", caughtAt = DateTime.UtcNow, clientCreateId = Guid.NewGuid() };
+        Task<HttpResponseMessage> Post(Guid parent, string token) => SendAuthorizedJsonAsync(
+            client, HttpMethod.Post, $"/api/fishing-trips/{parent}/catches", token, payload);
+        var ct = TestContext.Current.CancellationToken;
+
+        using var first = await Post(trip.Id, owner.AccessToken);
+        using var retry = await Post(trip.Id, owner.AccessToken);
+        var fish = await first.Content.ReadFromJsonAsync<CatchResponse>(ct);
+        fish.Should().NotBeNull();
+        (await retry.Content.ReadFromJsonAsync<CatchResponse>(ct)).Should().Be(fish);
+        using var moved = await Post(second.Id, owner.AccessToken);
+        moved.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        using var stolen = await Post(trip.Id, other.AccessToken);
+        stolen.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var independent = await Post(separate.Id, other.AccessToken);
+        independent.EnsureSuccessStatusCode();
+        (await independent.Content.ReadFromJsonAsync<CatchResponse>(ct))!.Id.Should().NotBe(fish!.Id);
+    }
+
     private static async Task<HttpResponseMessage> RegisterAsync(
         HttpClient client,
         string email)

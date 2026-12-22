@@ -7,6 +7,9 @@ namespace Catchlogr.Sync.Abstractions;
 /// </summary>
 public interface IFishingTripLocalRepository
 {
+    /// <summary>Finds the original row when a create reply was lost.</summary>
+    Task<FishingTripLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct);
+
     /// <summary>Returns all non-deleted trips from the local database.</summary>
     Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default);
 

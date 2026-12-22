@@ -14,6 +14,10 @@ public sealed class FishingTripConfiguration
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<FishingTrip> builder)
     {
+        builder.HasIndex(x => new { x.UserId, x.ClientCreateId })
+            .IsUnique()
+            .HasDatabaseName("UX_FishingTrip_Create");
+
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.UserId)

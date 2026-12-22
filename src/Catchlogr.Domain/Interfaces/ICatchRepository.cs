@@ -1,4 +1,5 @@
 using Catchlogr.Domain.Entities;
+using Catchlogr.Domain.ValueObjects;
 
 namespace Catchlogr.Domain.Interfaces;
 
@@ -19,8 +20,11 @@ public interface ICatchRepository
     /// </summary>
     Task<List<Catch>> GetModifiedSinceAsync(Guid userId, DateTime since, CancellationToken ct = default);
 
-    /// <summary>Persists a new Catch to the database.</summary>
-    Task AddAsync(Catch catchToAdd, CancellationToken ct = default);
+    /// <summary>Finds a previous create in the authenticated account.</summary>
+    Task<Catch?> FindCreateAsync(CreateIdentity identity, CancellationToken ct);
+
+    /// <summary>Inserts a create or returns the winner of a concurrent insert.</summary>
+    Task<Catch> AddAsync(Catch entity, CancellationToken ct = default);
 
     /// <summary>Saves changes to an existing Catch.</summary>
     Task UpdateAsync(Catch catchToUpdate, CancellationToken ct = default);

@@ -304,7 +304,9 @@ permissions, token/file cleanup, and synthetic GPS. `DevHostScenarioTests` run i
 the API integration suite and use real confirmed-account authentication, Core
 HTTP clients, SQLite, and Sync. They cover successful upload/read-back, separate
 accounts, rejected login, cancellation during upload, and an upload outage that
-must not report success.
+must not report success. They also discard successful create replies and reopen
+SQLite before retry, with downloads both available and interrupted. Mobile's
+`LocalDatabaseAccountIsolationTests` exercise the pre-key table upgrade.
 The API fixture substitutes EF InMemory and captured email; these tests need no
 MAUI, Docker, provider keys, or real credentials and do not establish PostgreSQL
 behavior. See [DevHost usage](MOBILE_ARCHITECTURE.md#console-devhost) for a manual
@@ -406,7 +408,8 @@ Backend-only mode performs registration/login through HTTP and omits Android;
 it does not establish UI, synchronization, or camera behavior.
 
 Ports are fixed and bound to loopback: API HTTP **15001** (Android Local
-exception), API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
+exception), **15002** for the upstream API behind the full Android journey's
+loopback fault proxy, API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
 Local and CI invocations share the Linux host lock
 `/tmp/catchlogr-android-e2e.lock` across worktrees. They hold it from before
 host startup through teardown. A competing run exits immediately with a clear
@@ -446,14 +449,19 @@ parent GUID, fields, image bytes, and anonymous photo rejection. It then stops
 only the generated Compose project's API, creates another trip and catch,
 relaunches the app while the API is stopped to verify SQLite persistence, restores
 the API, and returns to the trip list to run the ordinary synchronization flow.
-This simulates backend unavailability; it does not disable the emulator's network.
+The full journey drops the successful trip POST reply and interrupts the trip
+download, restarts the app, drops the successful catch POST reply and restarts
+again. It checks the perch and `Catches (1)` in trip details and requests a
+capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
 and their catches download into fresh local storage. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
 leave exactly two trips and two catches. A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,
-catch, and private photo. These checks exercise real PostgreSQL migrations, HTTP,
+catch, and private photo. Using that second account, the journey races two
+authenticated POSTs per key and checks one trip with two deliberately identical
+fish under distinct keys. These checks exercise real PostgreSQL migrations, HTTP,
 Identity, account-scoped SQLite, and the production sync orchestrator.
 
 The test uses stable AutomationIds and Android toolbar navigation. The camera

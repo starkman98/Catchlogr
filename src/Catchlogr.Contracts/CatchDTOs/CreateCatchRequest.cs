@@ -14,5 +14,5 @@ public record CreateCatchRequest(
     double? Depth,
     double? Latitude,
     double? Longitude,
-    BaitDto? Bait
-    );
+    BaitDto? Bait,
+    Guid? ClientCreateId = null);

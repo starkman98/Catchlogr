@@ -34,6 +34,26 @@ public sealed class CatchlogrDbContext
     {
     }
 
+    internal async Task<T> InsertOrRecoverAsync<T>(
+        T entity, string index, Func<Task<T?>> findWinner, CancellationToken ct) where T : class
+    {
+        Add(entity);
+        try
+        {
+            await SaveChangesAsync(ct);
+            return entity;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+            { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } conflict && conflict.ConstraintName == index)
+        {
+            Entry(entity).State = EntityState.Detached;
+            var winner = await findWinner();
+            if (winner is null)
+                throw;
+            return winner;
+        }
+    }
+
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

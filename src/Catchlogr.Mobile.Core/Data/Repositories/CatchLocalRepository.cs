@@ -18,6 +18,12 @@ public class CatchLocalRepository : ICatchLocalRepository
     }
 
     /// <inheritdoc/>
+    public async Task<CatchLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct)
+        => await _localDatabase.Connection.Table<CatchLocalEntity>()
+            .Where(x => x.ClientCreateId == key)
+            .FirstOrDefaultAsync();
+
+    /// <inheritdoc/>
     public Task<List<CatchLocalEntity>> GetAllAsync(CancellationToken ct = default)
         => _localDatabase.Connection.Table<CatchLocalEntity>()
               .Where(x => !x.IsDeleted)
@@ -53,6 +59,7 @@ public class CatchLocalRepository : ICatchLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
+        localCatch.ClientCreateId = Guid.NewGuid();
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
         await _localDatabase.Connection.InsertAsync(localCatch);

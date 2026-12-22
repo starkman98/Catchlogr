@@ -13,4 +13,5 @@ public record CreateFishingTripRequest(
     double? Longitude,
     DateTime StartTime,
     DateTime? EndTime,
-    string? Note);
+    string? Note,
+    Guid? ClientCreateId = null);

@@ -21,14 +21,14 @@ It does not imply an atomic transaction or that every pending row succeeds.
 
 ```mermaid
 flowchart TD
-    Edit["User saves an edit"] --> Local["Persist in account SQLite; mark dirty"]
+    Edit["User saves an edit"] --> Local["Persist create key and dirty row in account SQLite"]
     Local --> Trigger["Sync requested: page refresh or logout preparation"]
     Trigger --> Candidates["Capture eligible existing trip weather-retry candidates"]
     Candidates --> TripUpload["Upload dirty trips: create, update or delete"]
-    TripUpload --> TripDownload["Download and reconcile trips; store trip cursor"]
+    TripUpload --> TripDownload["Match trips by server ID or create key, then store cursor"]
     TripDownload --> Weather["Revalidate candidates and retry missing weather"]
     Weather --> CatchUpload["Upload dirty catches and pending photo changes"]
-    CatchUpload --> CatchDownload["Download and reconcile catches and photos; store catch cursor"]
+    CatchUpload --> CatchDownload["Match catches by server ID or create key, reconcile photos, then store cursor"]
     TripUpload -.-> Pending["Failed uploads stay pending for a later sync"]
     CatchUpload -.-> Pending
 ```
@@ -40,6 +40,7 @@ Every synchronized row includes:
 | Field | Purpose |
 | --- | --- |
 | `Id` | Local auto-increment primary key; never sent to the API |
+| `ClientCreateId` | Stable GUID per logical create, nullable on older linked records |
 | `ServerId` | Server GUID stored as a string; null before first upload |
 | `LastModifiedUtc` | UTC conflict timestamp |
 | `IsDirty` | Local work still needs upload |
@@ -51,6 +52,28 @@ The first download starts at `2000-01-01T00:00:00Z`.
 ## Reconciliation algorithm
 
 Each entity service uploads dirty rows before downloading remote changes.
+
+### Create replay
+
+SQLite assigns a fresh key when a trip or catch is inserted locally. On opening
+an older database, activation assigns missing keys to dirty rows without a
+server ID in one transaction. Linked rows retain their IDs. The upgrade cannot
+identify a server row created by a previous keyless request whose reply was lost.
+
+POST accepts an optional nonempty `clientCreateId`. Missing or null keeps the
+legacy create behavior. PostgreSQL enforces uniqueness per account and entity
+type. The API uses the authenticated account and checks trip ownership before
+looking up a catch. A retry returns the existing resource with HTTP 201,
+including after a concurrent insert. Reusing the catch key on a different owned
+trip returns 409. Two fish with identical details and different keys stay separate.
+Keys live with the records and disappear on hard deletion.
+
+Create and download responses include the key. If a reply is lost, the next
+POST can recover the GUID, or a download can match the original SQLite row
+by key when no server ID matches. This preserves the local parent and photo
+path. A newer dirty edit saved before retry keeps its values for a later update.
+This uses modification timestamps and does not guard edits during a request.
+Deploy the API and migration before relying on replay in the client.
 
 ### Upload
 
@@ -66,7 +89,7 @@ Each entity service uploads dirty rows before downloading remote changes.
 
 - The client calls the entity collection endpoint with `modifiedSince=<cursor>`.
 - A missing local row is inserted clean.
-- A dirty local row newer than the response is retained.
+- A newer dirty row, a pending local deletion or pending catch photo work is retained.
 - Otherwise the server response replaces the local synchronized fields.
 - When results exist, the cursor advances to the maximum server
   `LastModified` value in that response. It does not advance to the device clock.

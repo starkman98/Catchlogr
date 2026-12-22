@@ -112,7 +112,18 @@ public class CatchSyncService : ICatchSyncService
         if (trip is null)
             return;
 
+        if (response.ClientCreateId.HasValue && localCatch.LastModifiedUtc > response.LastModifiedAt)
+        {
+            await LinkCreateAsync(localCatch, response, ct);
+            return;
+        }
+
         ApplyRemoteToLocal(localCatch, response, trip);
+        if (localCatch.IsPhotoUploadPending)
+        {
+            localCatch.IsDirty = true;
+            await _localRepository.SaveFromServerAsync(localCatch, ct);
+        }
         await UploadPhotoIfNeededAsync(localCatch, ct);
         await CompletePhotoSyncAsync(localCatch, ct);
     }
@@ -206,35 +217,64 @@ public class CatchSyncService : ICatchSyncService
             return;
         }
 
+        if (existing is null && remoteCatch.ClientCreateId is Guid key)
+            existing = await _localRepository.GetByCreateIdAsync(key, ct);
+
         if (existing is null)
         {
             var added = MapToLocalEntity(remoteCatch, localTrip);
             added.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(remoteCatch.PhotoUrl, ct);
             await _localRepository.SaveFromServerAsync(added, ct);
+            return;
         }
-        else if (existing.IsDirty && existing.LastModifiedUtc > remoteCatch.LastModifiedAt)
+
+        if (existing.FishingTripLocalId != localTrip.Id)
+            return;
+
+        if (KeepLocalChanges(existing, remoteCatch))
         {
-            // Local is dirty and newer. Upload step will push it to the server.
+            if (existing.ServerId is null)
+                await LinkCreateAsync(existing, remoteCatch, ct);
+            return;
         }
-        else
+
+        await ApplyDownloadAsync(existing, remoteCatch, localTrip, ct);
+    }
+
+    private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
+    {
+        if (!existing.IsDirty)
+            return false;
+        return existing.IsDeleted || existing.IsPhotoUploadPending ||
+            existing.PhotoUrlPendingDeletion is not null || existing.LastModifiedUtc > remote.LastModifiedAt;
+    }
+
+    private Task LinkCreateAsync(CatchLocalEntity local, CatchResponse remote, CancellationToken ct)
+    {
+        local.ServerId = remote.Id.ToString();
+        local.FishingTripServerId = remote.FishingTripId.ToString();
+        return _localRepository.SaveFromServerAsync(local, ct);
+    }
+
+    private async Task ApplyDownloadAsync(CatchLocalEntity existing, CatchResponse remoteCatch,
+        FishingTripLocalEntity localTrip, CancellationToken ct)
+    {
+        var photoChanged = !string.Equals(
+            existing.PhotoUrl,
+            remoteCatch.PhotoUrl,
+            StringComparison.Ordinal);
+        ApplyRemoteToLocal(existing, remoteCatch, localTrip);
+        if (photoChanged || (
+            !string.IsNullOrWhiteSpace(remoteCatch.PhotoUrl) &&
+            string.IsNullOrWhiteSpace(existing.LocalPhotoPath)))
         {
-            var photoChanged = !string.Equals(
-                existing.PhotoUrl,
+            existing.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(
                 remoteCatch.PhotoUrl,
-                StringComparison.Ordinal);
-            ApplyRemoteToLocal(existing, remoteCatch, localTrip);
-            if (photoChanged || (
-                !string.IsNullOrWhiteSpace(remoteCatch.PhotoUrl) &&
-                string.IsNullOrWhiteSpace(existing.LocalPhotoPath)))
-            {
-                existing.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(
-                    remoteCatch.PhotoUrl,
-                    ct);
-            }
-            existing.IsPhotoUploadPending = false;
-            existing.PhotoUrlPendingDeletion = null;
-            await _localRepository.SaveFromServerAsync(existing, ct);
+                ct);
         }
+        existing.IsPhotoUploadPending = false;
+        existing.PhotoUrlPendingDeletion = null;
+        await _localRepository.SaveFromServerAsync(existing, ct);
     }
 
     private static CreateCatchRequest MapToCreateRequest(CatchLocalEntity c, string? photoUrl) => new(
@@ -247,7 +287,8 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapToBaitDto(c));
+        MapToBaitDto(c),
+        c.ClientCreateId);
 
     private static UpdateCatchRequest MapToUpdateRequest(CatchLocalEntity c, string? photoUrl) => new(
         c.Species,
@@ -263,6 +304,7 @@ public class CatchSyncService : ICatchSyncService
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
+        ClientCreateId = r.ClientCreateId,
         ServerId = r.Id.ToString(),
         FishingTripLocalId = trip.Id,
         FishingTripServerId = r.FishingTripId.ToString(),
@@ -296,6 +338,7 @@ public class CatchSyncService : ICatchSyncService
             local.LocalPhotoPath = null;
         }
 
+        local.ClientCreateId ??= remote.ClientCreateId;
         local.ServerId = remote.Id.ToString();
         local.FishingTripLocalId = trip.Id;
         local.FishingTripServerId = remote.FishingTripId.ToString();

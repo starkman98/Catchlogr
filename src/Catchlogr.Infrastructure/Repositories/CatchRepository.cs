@@ -1,4 +1,5 @@
 using Catchlogr.Domain.Entities;
+using Catchlogr.Domain.ValueObjects;
 using Catchlogr.Domain.Interfaces;
 using Catchlogr.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,11 +19,14 @@ public class CatchRepository : ICatchRepository
     }
 
     /// <inheritdoc/>
-    public async Task AddAsync(Catch catchToAdd, CancellationToken ct = default)
-    {
-        await _context.Catches.AddAsync(catchToAdd, ct);
-        await _context.SaveChangesAsync(ct);
-    }
+    public Task<Catch?> FindCreateAsync(CreateIdentity identity, CancellationToken ct)
+        => QueryForUser(identity.UserId)
+            .SingleOrDefaultAsync(x => x.ClientCreateId == identity.ClientCreateId, ct);
+
+    /// <inheritdoc/>
+    public Task<Catch> AddAsync(Catch entity, CancellationToken ct = default)
+        => _context.InsertOrRecoverAsync(entity, "UX_Catch_Create",
+            () => FindCreateAsync(new CreateIdentity(entity.CreateUserId!.Value, entity.ClientCreateId!.Value), ct), ct);
 
     /// <inheritdoc/>
     public async Task DeleteAsync(Guid id, Guid userId, CancellationToken ct = default)

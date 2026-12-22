@@ -8,6 +8,10 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
 {
     public void Configure(EntityTypeBuilder<Catch> builder)
     {
+        builder.HasIndex(x => new { x.CreateUserId, x.ClientCreateId })
+            .IsUnique()
+            .HasDatabaseName("UX_Catch_Create");
+
         builder.HasKey(c => c.Id);
 
         builder.HasOne<FishingTrip>()

@@ -98,8 +98,17 @@ public class FishingTripSyncService : IFishingTripSyncService
         if (response is null)
             return;
 
-        ApplyRemoteToLocal(trip, response);
-        await _localRepository.SaveFromServerAsync(trip, ct);
+        await AcceptCreateAsync(trip, response, ct);
+    }
+
+    private Task AcceptCreateAsync(FishingTripLocalEntity trip, FishingTripResponse response, CancellationToken ct)
+    {
+        var editedAfterCreate = response.ClientCreateId.HasValue && trip.LastModifiedUtc > response.LastModified;
+        if (trip.IsDeleted || editedAfterCreate)
+            trip.ServerId = response.Id.ToString();
+        else
+            ApplyRemoteToLocal(trip, response);
+        return _localRepository.SaveFromServerAsync(trip, ct);
     }
 
     private async Task UpdateTripOnServerAsync(FishingTripLocalEntity trip, CancellationToken ct)
@@ -175,16 +184,29 @@ public class FishingTripSyncService : IFishingTripSyncService
             await _syncMetadata.SetLastSyncAsync(SyncEntityType.FishingTrip, remoteTrips.Max(t => t.LastModified), ct);
     }
 
+    private static bool HasPendingChange(FishingTripLocalEntity local, FishingTripResponse remote)
+        => local.IsDeleted || local.LastModifiedUtc > remote.LastModified;
+
     private async Task UpsertRemoteTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
     {
         var existing = await _localRepository.GetByServerIdAsync(remoteTrip.Id, ct);
+
+        if (existing is null && remoteTrip.ClientCreateId is Guid key)
+        {
+            var pending = await _localRepository.GetByCreateIdAsync(key, ct);
+            if (pending is not null)
+            {
+                await AcceptCreateAsync(pending, remoteTrip, ct);
+                return;
+            }
+        }
 
         if (existing is null)
         {
             // Not in local DB at all — insert as a clean record
             await _localRepository.SaveFromServerAsync(MapToLocalEntity(remoteTrip), ct);
         }
-        else if (existing.IsDirty && existing.LastModifiedUtc > remoteTrip.LastModified)
+        else if (existing.IsDirty && HasPendingChange(existing, remoteTrip))
         {
             // Local is dirty and newer — local wins, skip
             // The upload step above will push local changes to the server
@@ -284,7 +306,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.Longitude,
         t.StartTime,
         t.EndTime,
-        t.Note);
+        t.Note,
+        t.ClientCreateId);
 
     private static UpdateFishingTripRequest MapToUpdateRequest(FishingTripLocalEntity t) => new(
         t.Name,
@@ -299,6 +322,7 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private static FishingTripLocalEntity MapToLocalEntity(FishingTripResponse r) => new()
     {
+        ClientCreateId = r.ClientCreateId,
         ServerId = r.Id.ToString(),
         LastModifiedUtc = r.LastModified,
         IsDirty = false,
@@ -325,6 +349,7 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private static void ApplyRemoteToLocal(FishingTripLocalEntity local, FishingTripResponse remote)
     {
+        local.ClientCreateId ??= remote.ClientCreateId;
         local.ServerId = remote.Id.ToString();
         local.Name = remote.Name;
         local.LocationName = remote.LocationName;

@@ -7,6 +7,8 @@ public sealed class CreateCatchRequestValidator : AbstractValidator<CreateCatchR
 {
     public CreateCatchRequestValidator()
     {
+        RuleFor(x => x.ClientCreateId).NotEqual(Guid.Empty);
+
         RuleFor(c => c.Species)
             .NotEmpty().WithMessage("Species is required.")
             .MaximumLength(100).WithMessage("Species must be 100 characters or fewer.");
