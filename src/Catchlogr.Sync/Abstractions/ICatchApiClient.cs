@@ -24,10 +24,10 @@ public interface ICatchApiClient
     ///<summary>Retruns catches by server tripId from the server.</summary>
     Task<List<CatchResponse>> GetByTripIdAsync(Guid tripId, CancellationToken ct = default);
 
-    /// <summary>Creates a new catch on the server. Returns null on failure.</summary>
+    /// <summary>Creates a new catch on the server. HTTP errors preserve the response status.</summary>
     Task<CatchResponse?> CreateAsync(Guid tripId, CreateCatchRequest request, CancellationToken ct = default);
 
-    /// <summary>Updates an existing catch. Returns null if not found (404) or on failure.</summary>
+    /// <summary>Updates an existing catch. HTTP errors preserve the response status.</summary>
     Task<CatchResponse?> UpdateAsync(Guid id, UpdateCatchRequest request, CancellationToken ct = default);
 
     /// <summary>Deletes a catch. Returns false if not found (404).</summary>

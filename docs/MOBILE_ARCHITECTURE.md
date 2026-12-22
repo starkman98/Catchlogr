@@ -25,7 +25,12 @@ flowchart TD
     Pages -->|Bindings and commands| ViewModels
     ViewModels -->|Local reads and writes| Repositories
     Repositories --> SQLite
-    ViewModels -->|Request synchronization| Sync
+    Pages -->|Window lifecycle and connectivity adapter| Foreground["Mobile.Core: ForegroundSync"]
+    Foreground -->|Foreground and connected| Retry["Mobile.Core: SaveRetry"]
+    Repositories -->|Local edit committed| Retry
+    Retry --> Gate["Mobile.Core: account sync lock"]
+    ViewModels -->|Request synchronization| Gate
+    Gate --> Sync
     Sync -->|Repository abstractions| Repositories
     Sync -->|API abstractions| Clients
     Clients -->|HTTP| API
@@ -69,9 +74,9 @@ Mobile coordinates full runs per account activation. The underlying
 A new catch waits when the trip still lacks a server ID. See
 [Sync Strategy](SYNC_STRATEGY.md) for reconciliation and failure behavior.
 
-Sync can be triggered from pull-to-refresh, page appearance, trip details, and
-logout preparation. Network failures leave pending local work available for a
-later attempt.
+The MAUI window enables [foreground retries](SYNC_STRATEGY.md#triggers).
+Trip list and details share the current account’s recovery message. The console
+host keeps its explicit sync flow.
 
 ## Authentication and HTTP
 

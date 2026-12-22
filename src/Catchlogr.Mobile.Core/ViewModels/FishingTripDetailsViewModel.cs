@@ -16,6 +16,9 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class FishingTripDetailsViewModel : BaseViewModel
 {
+    /// <summary>Foreground save recovery shared by both trip screens.</summary>
+    public SaveRetry? Retry { get; }
+
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -139,8 +142,10 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         IFishingTripLocalRepository tripRepo,
         ICatchLocalRepository catchRepo,
         ISyncOrchestrator syncOrchestrator,
-        IPhotoCaptureService photoCaptureService)
+        IPhotoCaptureService photoCaptureService,
+        SaveRetry? retry = null)
     {
+        Retry = retry;
         _interaction = interaction;
         _navigator = navigator;
         _tripRepo = tripRepo;
@@ -238,12 +243,20 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
             await _syncOrchestrator.SyncAsync();
             await LoadAsync();
         }
+        catch (OperationCanceledException)
+        {
+            // The account was closed during refresh.
+        }
         finally
         {
             IsRefreshing = false;
             _syncLock.Release();
         }
     }
+
+    /// <summary>Returns to the list for its guarded sign-out flow.</summary>
+    [RelayCommand]
+    private Task ReturnToTripsAsync() => _navigator.GoToAsync("..");
 
     /// <summary>Navigates to the edit page for the selected trip.</summary>
     [RelayCommand]

@@ -59,21 +59,22 @@ public class CatchLocalRepository : ICatchLocalRepository
     /// <inheritdoc/>
     public async Task<int> AddAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         localCatch.ClientCreateId = Guid.NewGuid();
         localCatch.LocalRevision = 1;
         localCatch.IsDirty = true;
         localCatch.LastModifiedUtc = DateTime.UtcNow;
-        await _localDatabase.Connection.InsertAsync(localCatch);
+        await _localDatabase.WriteAsync(db => db.Insert(localCatch), ct);
         return localCatch.Id;
     }
 
     /// <inheritdoc/>
     public Task UpdateAsync(CatchLocalEntity localCatch, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Edit(db, localCatch));
+        => _localDatabase.WriteAsync(db => LocalWrites.Edit(db, localCatch), ct);
 
     /// <inheritdoc/>
     public Task DeleteAsync(int id, CancellationToken ct = default)
-        => _localDatabase.Connection.RunInTransactionAsync(db => LocalWrites.Delete<CatchLocalEntity>(db, id));
+        => _localDatabase.WriteAsync(db => LocalWrites.Delete<CatchLocalEntity>(db, id), ct);
 
     /// <inheritdoc/>
     public Task PermanentlyDeleteAsync(int id, CancellationToken ct = default)

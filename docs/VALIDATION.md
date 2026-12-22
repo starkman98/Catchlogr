@@ -464,8 +464,8 @@ edited fish and **Catches (1)**, and requests a capture in `edited/`. It verifie
 the authenticated API records, parent GUID, fields, image bytes and anonymous
 photo rejection. It then stops
 only the generated Compose project's API, creates another trip and catch,
-relaunches the app while the API is stopped to verify SQLite persistence, restores
-the API, and returns to the trip list to run the ordinary synchronization flow.
+relaunches the app while the API is stopped to verify SQLite persistence, then restores
+the API with the lost-reply proxy already armed.
 The full journey drops the successful trip POST reply and interrupts the trip
 download, restarts the app, drops the successful catch POST reply and restarts
 again. It checks the perch and `Catches (1)` in trip details and requests a
@@ -478,7 +478,28 @@ failures propagate. The harness reports allowlisted WebDriver error categories
 without response bodies. Run `node --test tests/e2e/android.test.mjs` to check
 these rules with simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
-leave exactly two trips and two catches. A second normally registered/confirmed
+leave exactly two trips and two catches. The journey stops the API again, edits
+the offline perch to **Recovered E2E perch**, restarts offline and leaves its
+trip details open until the persistent sync problem appears. After restoring
+the API it waits for authenticated readback
+without navigation or refresh, checks unchanged trip and catch IDs, the absence
+of a sync problem, **Catches (1)** and two server catches, and requests captures
+in `pending/` and `automatic/`. This exercises service recovery with Android
+networking enabled. Portable tests drive a simulated connectivity event and
+portable stop/start entry points separately. Neither proves native callbacks.
+
+For separate device acceptance, use an isolated emulator with the API running
+and a seeded trip containing one of two server catches. Record original IDs
+and network settings. Disable Internet access on the emulator, edit that catch,
+restart offline, reopen details and capture the local edit. Confirm the API
+still has the original species. Restore connectivity with details open. Without
+refresh or navigation, verify authenticated readback of the edit, unchanged IDs,
+two server catches, **Catches (1)** locally and no sync problem. Capture recovery.
+Repeat with a distinct edit and background the app before reconnecting. Verify
+the server still has the previous value while stopped. Resume the same process
+and repeat the checks. Restore original network settings even on failure.
+
+A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,
 catch, and private photo. Using that second account, the journey races two
 authenticated POSTs per key and checks one trip with two deliberately identical

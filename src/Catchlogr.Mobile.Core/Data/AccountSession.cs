@@ -17,8 +17,24 @@ public sealed class AccountSession
                 throw new OperationCanceledException("The sync account changed.");
             return active;
         }
-        set => _active = value;
+        set
+        {
+            _active = value;
+            ActivationChanged?.Invoke();
+        }
     }
+
+    internal event Action? ActivationChanged;
+    internal event Action<AccountActivation>? Edited;
+    internal event Action<AccountActivation, bool, string>? Checked;
+
+    internal void NotifyEdit(AccountActivation owner) => Edited?.Invoke(owner);
+
+    internal void NotifyChecked(AccountActivation owner, bool retry, string problem)
+        => Checked?.Invoke(owner, retry, problem);
+
+    // Dispatchers may carry a prior sync's ExecutionContext. Compare without acquiring its owner.
+    internal bool IsCurrent(AccountActivation? owner) => _active == owner;
 
     internal Guid? SyncUser => _owner.Value is null ? null : Active?.UserId;
 
