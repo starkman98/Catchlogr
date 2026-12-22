@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
+    x:Name="page"
+    xmlns:fish="clr-namespace:Catchlogr.Application.Services;assembly=Catchlogr.Application"
     x:Class="Catchlogr.Mobile.Pages.AddEditCatchPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -8,9 +10,45 @@
     Title="{Binding Title}">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="8">
+        <VerticalStackLayout Padding="20" Spacing="8" IsEnabled="{Binding IsNotBusy}">
             <Label FontAttributes="Bold" Text="Species *" />
-            <Entry AutomationId="CatchSpeciesEntry" Placeholder="e.g. Pike" Text="{Binding Species}" />
+            <Label AutomationId="SelectedSpecies" FontAttributes="Bold" Text="{Binding Picker.Selection}" />
+            <Label FontSize="13" Text="{Binding Picker.Original, StringFormat='Original text: {0}'}">
+                <Label.Triggers>
+                    <DataTrigger TargetType="Label" Binding="{Binding Picker.Original}" Value="{x:Null}">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </Label.Triggers>
+            </Label>
+            <Button Command="{Binding Picker.UndoCommand}" IsVisible="{Binding Picker.CanUndo}" Text="Undo selection" />
+            <Entry
+                AutomationId="SpeciesSearch"
+                ClearButtonVisibility="WhileEditing"
+                Placeholder="Search Swedish, English or scientific names"
+                Text="{Binding Picker.Query}" />
+            <Label FontSize="13" Text="{Binding Picker.Hint}" />
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Picker.Results}" Spacing="6">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="fish:CatalogueFish">
+                        <Button
+                            Command="{Binding Source={x:Reference page}, Path=BindingContext.Picker.SelectCommand}"
+                            CommandParameter="{Binding .}"
+                            LineBreakMode="WordWrap"
+                            Text="{Binding Description}"
+                            TextTransform="None" />
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+            <Entry
+                AutomationId="CatchSpeciesEntry"
+                IsVisible="{Binding Picker.IsUnidentified}"
+                MaxLength="100"
+                Placeholder="Or record text without identification"
+                Text="{Binding Species}" />
+            <Button
+                Command="{Binding ShowCreditCommand}"
+                FontSize="13"
+                Text="Catalogue sources" />
 
             <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Photo" />
             <Border

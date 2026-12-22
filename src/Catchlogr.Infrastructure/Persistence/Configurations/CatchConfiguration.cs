@@ -23,6 +23,8 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
             .IsRequired()
             .HasMaxLength(100);
 
+        builder.Property(c => c.SpeciesId).HasMaxLength(200);
+
         builder.Property(c => c.Note)
             .HasMaxLength(2000);
 

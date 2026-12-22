@@ -38,6 +38,8 @@ public sealed class TripUpgradeTests
                 FishingTripLocalId = 1, Species = "Pike", CaughtAt = start.AddMinutes(5),
                 LocalPhotoPath = "pike.jpg", IsPhotoUploadPending = true
             });
+            await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");
+            await db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN OriginalSpecies");
             await Restart();
             (await trips.GetAllAsync(ct)).Should().ContainSingle(t => t.IsActive == false && t.Name == "Known");
             await Assert.ThrowsAsync<TripValidationException>(() => trips.AddAsync(new(), ct));
@@ -58,8 +60,14 @@ public sealed class TripUpgradeTests
             var rows = await trips.GetAllAsync(ct);
             rows.Should().HaveCount(3).And.ContainSingle(t => t.IsActive == true && t.Id == 2);
             rows.Should().ContainSingle(t => t.Id == 1 && t.EndTime == null && t.IsActive == false && t.CatchCount == 1);
-            (await new CatchLocalRepository(db).GetByTripIdAsync(1, ct)).Should()
-                .ContainSingle(c => c.IsDirty && c.IsPhotoUploadPending && c.LocalPhotoPath == "pike.jpg");
+            var fish = (await new CatchLocalRepository(db).GetByTripIdAsync(1, ct)).Should().ContainSingle().Which;
+            fish.Species.Should().Be("Pike");
+            fish.SpeciesId.Should().BeNull();
+            fish.OriginalSpecies.Should().BeNull();
+            fish.CaughtAt.Should().Be(start.AddMinutes(5));
+            fish.IsDirty.Should().BeTrue();
+            fish.IsPhotoUploadPending.Should().BeTrue();
+            fish.LocalPhotoPath.Should().Be("pike.jpg");
         }
         finally
         {

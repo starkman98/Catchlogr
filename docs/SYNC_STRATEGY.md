@@ -95,6 +95,32 @@ for a subsequent PUT. This may require an extra sync even if the first POST
 already carried the latest fields.
 Deploy the API and migration before relying on replay in the client.
 
+### Catch identification
+
+Apply the CatchSpecies migration and update the API before the client.
+The nullable `speciesId` is an accepted source LSID independent of the catch GUID
+and the display snapshot in `species`. SQLite activation adds the nullable
+columns. Neither upgrade guesses identities. Downgrade drops classification
+and `originalSpecies` on PostgreSQL.
+
+POST and PUT resolve newly selected IDs against the same embedded catalogue as
+the picker and store the preferred Swedish or fallback scientific label.
+The 100-character limit on `species` applies to the display label.
+`originalSpecies` uses PostgreSQL text so an older offline row can retain a
+longer name through identification, including on a pending POST. On first
+identification by PUT, meaningful offline text takes precedence over an older
+server label. A missing, empty or whitespace-only snapshot falls back to the
+stored text. Preserve the chosen value verbatim through later corrections.
+An unchanged ID retains its saved label even when the catalogue changes.
+A missing or null ID on PUT keeps any existing identity and rejects a conflicting
+text change. An unrecognized new ID returns 400. Unidentified catches still
+accept free text.
+
+Create replay and revision guards apply to both fields. An upload reply
+missing the requested ID leaves work pending. A download missing an established
+ID on a clean row defers the batch and cursor. There is no automatic conversion
+from legacy text or a retired ID.
+
 ### Trip lifecycle
 
 Upgrade the API and PostgreSQL before the client. The optional JSON field

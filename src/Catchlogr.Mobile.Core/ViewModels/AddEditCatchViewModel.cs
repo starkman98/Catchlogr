@@ -25,6 +25,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
 
     private int _tripLocalId;
     private int _catchLocalId;
+    private int _loadVersion;
+    private DateTime _loadedLocal;
     private bool _photoChanged;
     private string? _originalLocalPhotoPath;
     private string? _localPhotoPathPendingDeletion;
@@ -32,7 +34,14 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <summary>Available bait type names for the picker.</summary>
     public ObservableCollection<string> BaitTypes { get; } = new(Enum.GetNames<BaitType>());
 
-    /// <summary>Name of the caught species.</summary>
+    /// <summary>Offline catalogue search and explicit identification.</summary>
+    public SpeciesPickerViewModel Picker { get; } = new();
+
+    [RelayCommand]
+    private Task ShowCreditAsync() => _interaction.DisplayAlertAsync(
+        "Fish catalogue", Application.Services.FishCatalogue.Credit, "OK");
+
+    /// <summary>Free text for a catch without a catalogue selection.</summary>
     [ObservableProperty] public partial string Species { get; set; } = string.Empty;
 
     /// <summary>Optional catch length in centimeters.</summary>
@@ -92,6 +101,11 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <summary>Optional bait length in millimeters.</summary>
     [ObservableProperty] public partial int? BaitLengthMm { get; set; }
 
+    /// <summary>Only new forms and successfully loaded edits can be committed.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool CanSave { get; private set; }
+
     /// <summary>True when editing an existing catch.</summary>
     public bool IsEditMode => _catchLocalId > 0;
 
@@ -122,39 +136,35 @@ public partial class AddEditCatchViewModel : BaseViewModel
     /// <inheritdoc/>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        _loadVersion++;
         _tripLocalId = GetQueryInt(query, "tripLocalId");
         _catchLocalId = GetQueryInt(query, "catchLocalId");
 
         if (_catchLocalId > 0)
-            _ = LoadCatchAsync(_catchLocalId);
+            _ = LoadCatchAsync(_catchLocalId, _loadVersion);
         else
             ResetForm();
     }
 
     /// <summary>Validates and saves the catch locally, then navigates back.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
-        if (_tripLocalId <= 0)
+        if (IsBusy || !CanSave)
+            return;
+
+        if (ValidationError() is string error)
         {
-            await _interaction.DisplayAlertAsync("Validation", "A catch must belong to a fishing trip.", "OK");
+            await _interaction.DisplayAlertAsync("Validation", error, "OK");
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(Species))
-        {
-            await _interaction.DisplayAlertAsync("Validation", "Species is required.", "OK");
-            return;
-        }
-
-        var caughtAtUtc = ToUtc(CaughtDate, CaughtTimeOfDay);
         try
         {
-            CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
             if (IsEditMode)
-                await UpdateExistingCatchAsync(caughtAtUtc);
+                await UpdateExistingCatchAsync();
             else
-                await AddNewCatchAsync(caughtAtUtc);
+                await AddNewCatchAsync();
         }
         catch (TripValidationException ex)
         {
@@ -165,6 +175,17 @@ public partial class AddEditCatchViewModel : BaseViewModel
         await _photoCaptureService.DeleteAsync(_localPhotoPathPendingDeletion);
         _localPhotoPathPendingDeletion = null;
         await _navigator.GoToAsync("..");
+    }
+
+    private string? ValidationError()
+    {
+        if (_tripLocalId <= 0)
+            return "A catch must belong to a fishing trip.";
+        if (!string.IsNullOrWhiteSpace(Picker.Query))
+            return "Select a fish or clear the search.";
+        if (Picker.IsUnidentified && string.IsNullOrWhiteSpace(Species))
+            return "Species is required.";
+        return null;
     }
 
     /// <summary>Navigates back without saving.</summary>
@@ -236,13 +257,50 @@ public partial class AddEditCatchViewModel : BaseViewModel
         IsPhotoUploadPending = false;
     }
 
-    private async Task LoadCatchAsync(int id)
+    private async Task LoadCatchAsync(int id, int version)
     {
-        var localCatch = await _catchRepo.GetByIdAsync(id);
-        if (localCatch is null)
-            return;
+        CanSave = false;
+        IsBusy = true;
+        try
+        {
+            var row = await ReadCatchAsync(id);
+            if (version != _loadVersion)
+                return;
+            if (row is not null)
+            {
+                PopulateForm(row);
+                CanSave = true;
+            }
+        }
+        finally
+        {
+            if (version == _loadVersion)
+                IsBusy = false;
+        }
 
+        if (!CanSave)
+            await _interaction.DisplayAlertAsync("Catch unavailable",
+                "This catch could not be loaded. Cancel and reopen it to try again.", "OK");
+        OnPropertyChanged(nameof(IsEditMode));
+    }
+
+    private async Task<CatchLocalEntity?> ReadCatchAsync(int id)
+    {
+        try
+        {
+            return await _catchRepo.GetByIdAsync(id);
+        }
+        catch (Exception)
+        {
+            // Use the same unavailable state for read failures and deleted rows.
+            return null;
+        }
+    }
+
+    private void PopulateForm(CatchLocalEntity localCatch)
+    {
         _tripLocalId = localCatch.FishingTripLocalId;
+        Picker.Load(localCatch);
         Species = localCatch.Species;
         Length = localCatch.Length;
         Weight = localCatch.Weight;
@@ -262,19 +320,19 @@ public partial class AddEditCatchViewModel : BaseViewModel
         BaitWeightGrams = localCatch.BaitWeightGrams;
         BaitLengthMm = localCatch.BaitLengthMm;
 
-        var localCaughtAt = localCatch.CaughtAt.ToLocalTime();
-        CaughtDate = localCaughtAt.Date;
-        CaughtTimeOfDay = localCaughtAt.TimeOfDay;
+        _loadedLocal = DateTime.SpecifyKind(localCatch.CaughtAt, DateTimeKind.Utc).ToLocalTime();
+        CaughtDate = _loadedLocal.Date;
+        CaughtTimeOfDay = _loadedLocal.TimeOfDay;
         Title = "Edit Catch";
-        OnPropertyChanged(nameof(IsEditMode));
     }
 
-    private async Task AddNewCatchAsync(DateTime caughtAtUtc)
+    private async Task AddNewCatchAsync()
     {
+        var caughtAtUtc = CatchInstant();
+        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
         var localCatch = new CatchLocalEntity
         {
             FishingTripLocalId = _tripLocalId,
-            Species = Species.Trim(),
             Length = Length,
             Weight = Weight,
             LocalPhotoPath = LocalPhotoPath,
@@ -293,17 +351,20 @@ public partial class AddEditCatchViewModel : BaseViewModel
             BaitLengthMm = BaitLengthMm
         };
 
+        Picker.Apply(localCatch, Species);
         await _catchRepo.AddAsync(localCatch);
     }
 
-    private async Task UpdateExistingCatchAsync(DateTime caughtAtUtc)
+    private async Task UpdateExistingCatchAsync()
     {
         var localCatch = await _catchRepo.GetByIdAsync(_catchLocalId);
         if (localCatch is null)
             return;
 
+        var caughtAtUtc = CatchInstant(localCatch.CaughtAt);
+        CatchParent.Require(await _tripRepo.GetByIdAsync(_tripLocalId), caughtAtUtc);
         localCatch.FishingTripLocalId = _tripLocalId;
-        localCatch.Species = Species.Trim();
+        Picker.Apply(localCatch, Species);
         localCatch.Length = Length;
         localCatch.Weight = Weight;
         // An upload may have completed while this form was open.
@@ -331,6 +392,9 @@ public partial class AddEditCatchViewModel : BaseViewModel
     private void ResetForm()
     {
         _catchLocalId = 0;
+        CanSave = true;
+        IsBusy = false;
+        Picker.Load(null);
         Species = string.Empty;
         Length = null;
         Weight = null;
@@ -369,6 +433,13 @@ public partial class AddEditCatchViewModel : BaseViewModel
         };
     }
 
-    private static DateTime ToUtc(DateTime localDate, TimeSpan localTime)
-        => DateTime.SpecifyKind(localDate.Date + localTime, DateTimeKind.Local).ToUniversalTime();
+    private DateTime CatchInstant(DateTime? current = null)
+    {
+        var local = CaughtDate.Date + CaughtTimeOfDay;
+        // The native picker exposes minutes. Avoid reconstructing a DST fold or losing ticks.
+        if (current is DateTime original && local.Ticks / TimeSpan.TicksPerMinute ==
+            _loadedLocal.Ticks / TimeSpan.TicksPerMinute)
+            return DateTime.SpecifyKind(original, DateTimeKind.Utc);
+        return DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime();
+    }
 }

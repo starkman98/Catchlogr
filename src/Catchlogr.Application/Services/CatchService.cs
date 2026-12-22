@@ -138,7 +138,9 @@ public class CatchService : ICatchService
         c.Latitude,
         c.Longitude,
         MapFromBaitToBaitDto(c.Bait),
-        c.ClientCreateId);
+        c.ClientCreateId,
+        c.SpeciesId,
+        c.OriginalSpecies);
 
     private static BaitDto? MapFromBaitToBaitDto(Bait? b)
         => b is null ? null : new(
@@ -164,7 +166,9 @@ public class CatchService : ICatchService
         ClientCreateId = r.ClientCreateId,
         CreateUserId = r.ClientCreateId.HasValue ? userId : null,
         TripId = tripId,
-        Species = r.Species,
+        Species = r.SpeciesId is null ? r.Species : RequireFish(r.SpeciesId).Name,
+        SpeciesId = r.SpeciesId,
+        OriginalSpecies = r.OriginalSpecies,
         Length = r.Length,
         Weight = r.Weight,
         PhotoUrl = null,
@@ -179,7 +183,7 @@ public class CatchService : ICatchService
 
     private static void ApplyUpdate(Catch existing, UpdateCatchRequest r)
     {
-        existing.Species = r.Species;
+        ApplySpecies(existing, r);
         existing.Length = r.Length;
         existing.Weight = r.Weight;
         existing.Note = r.Note;
@@ -189,6 +193,32 @@ public class CatchService : ICatchService
         existing.Latitude = r.Latitude;
         existing.Longitude = r.Longitude;
         existing.Bait = MapFromBaitDtoToBait(r.Bait);
+    }
+
+    private static CatalogueFish RequireFish(string id)
+        => FishCatalogue.Find(id) ?? throw new BusinessRuleException("Choose a species from the catalogue.");
+
+    private static void ApplySpecies(Catch existing, UpdateCatchRequest request)
+    {
+        if (request.SpeciesId is null)
+        {
+            // An older client can edit notes, but cannot detach or relabel an accepted ID.
+            if (existing.SpeciesId is not null && request.Species != existing.Species)
+                throw new BusinessRuleException("Use the catalogue to change an identified species.");
+            existing.Species = request.Species;
+            return;
+        }
+
+        // Preserve the saved label on unrelated edits, including retired identities.
+        if (request.SpeciesId == existing.SpeciesId)
+            return;
+        var fish = RequireFish(request.SpeciesId);
+        if (existing.SpeciesId is null)
+            existing.OriginalSpecies ??= string.IsNullOrWhiteSpace(request.OriginalSpecies)
+                ? existing.Species
+                : request.OriginalSpecies;
+        existing.SpeciesId = fish.Id;
+        existing.Species = fish.Name;
     }
 
     private static void ValidateCatchTime(DateTime catchTime, FishingTrip trip)

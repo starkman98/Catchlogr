@@ -14,5 +14,6 @@ public record UpdateCatchRequest(
     double? Depth,
     double? Latitude,
     double? Longitude,
-    BaitDto? Bait
-    );
+    BaitDto? Bait,
+    string? SpeciesId = null,
+    string? OriginalSpecies = null);
