@@ -485,8 +485,8 @@ Backend-only mode performs registration/login through HTTP and omits Android;
 it does not establish UI, synchronization, or camera behavior.
 
 Ports are fixed and bound to loopback: API HTTP **15001** (Android Local
-exception), **15002** for the upstream API behind the full Android journey's
-loopback fault proxy, API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
+exception), **15002** for the upstream API behind the loopback proxy used
+by the full Android journey and `favourite-switch`, API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
 Local and CI invocations share the Linux host lock
 `/tmp/catchlogr-android-e2e.lock` across worktrees. They hold it from before
 host startup through teardown. A competing run exits immediately with a clear
@@ -734,16 +734,27 @@ It captures the offline, reconnected and idle screens and restores the
 emulator night mode on normal cleanup.
 
 Run `python3 tests/e2e/run.py --scenario favourite-switch` in UTC or
-Europe/Stockholm on the English-language test emulator. In the five-trip
+Europe/Stockholm on the English-language test emulator with its clock within
+two seconds of the host. In the five-trip
 season, pin private gös offline and count one alongside the existing
 catalogue detail. Add the catalogue tally through its synonym. Expect two
 fish, one per identity, after force-stop. Reuse the pinned private choice,
-reconnect and compare both memberships and the single tap with the API.
+reconnect and compare both memberships with the API. Require one live
+catalogue detail and one exact private addition within the tap window,
+allowing for clock skew. Reject batches, undo or conversion operations.
 Filter by Willow Lake and private gös and expect two of five trips. Sign out
 through the overflow menu. The second confirmed account must have
 no trips, private gös or pinned result before or after offline restart and
-reconnect. Return to the first account and remove the favourite. Verify it
-stays removed after restart with both totals intact.
+reconnect. At sign-in and after pulling to refresh on reconnect, the loopback
+proxy observes successful trip, private species, tally and catch downloads
+in order. The journey confirms their shared session through `/api/auth/me`,
+checks the UI and reads all four collections with a separate login. It repeats
+the authenticated reads after sign-out to catch late uploads, then signs back
+in to check the second account’s empty log again. Return to the
+first account and remove the favourite. Verify it stays removed after restart
+with both totals intact and the same tap GUID and full UTC timestamp.
+Run `node tests/e2e/favourite-checks.test.mjs` to exercise these assertions
+with synthetic responses without a device.
 
 **Independent functional repeat**
 
