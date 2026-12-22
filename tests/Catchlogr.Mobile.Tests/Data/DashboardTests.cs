@@ -607,6 +607,17 @@ public sealed class DashboardTests : IAsyncDisposable
         return form;
     }
 
+    /// <summary>Only the implicit trip draft should promise to start an outing.</summary>
+    [Fact]
+    public async Task FirstCatch_TitleDistinguishesNewTripFromExistingTrip()
+    {
+        await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        var form = FirstCatch();
+        form.Title.Should().Be("First catch of a new trip");
+        form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = "1" });
+        form.Title.Should().Be("New Catch");
+    }
+
     /// <summary>Unconfirmed catalogue searches cannot start an outing.</summary>
     [Fact]
     public async Task FirstSave_UnresolvedSearchLeavesNoRows()

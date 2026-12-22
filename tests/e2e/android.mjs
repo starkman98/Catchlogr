@@ -161,7 +161,8 @@ export class Android {
     if (!this.prefix) return;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const source = await this.source();
-    await writeFile(`${directory}/ui.xml`, source.replace(/text="[^"]*"/g, 'text="[redacted]"'), { mode: 0o600 });
+    const redacted = source.replace(/(text|content-desc|hint)="[^"]*"/g, '$1="[redacted]"');
+    await writeFile(`${directory}/ui.xml`, redacted, { mode: 0o600 });
     if (!screenshot) return;
     // Screenshot capture has been unreliable on this host; hierarchy remains useful.
     try {

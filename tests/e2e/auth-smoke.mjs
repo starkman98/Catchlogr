@@ -23,10 +23,12 @@ async function register() {
   if (!android) return registerAccount(email, password);
   await android.start();
   await android.waitText('LoginEmailEntry');
+  await android.scrollTo('OpenRegisterButton');
   await android.click('OpenRegisterButton');
   await android.fill('RegisterEmailEntry', email);
   await android.fill('RegisterPasswordEntry', password);
   await android.fill('RegisterConfirmPasswordEntry', password);
+  await android.scrollTo('RegisterButton');
   await android.click('RegisterButton');
   await android.waitText('ConfirmationEmailEntry');
 }
@@ -35,6 +37,7 @@ async function rejectUnconfirmedLogin() {
   const rejected = await login(email, password);
   assert.equal(rejected.status, 401, 'Unconfirmed account must not receive tokens');
   if (!android) return;
+  await android.scrollTo('ConfirmationOpenLoginButton');
   await android.click('ConfirmationOpenLoginButton');
   await android.fill('LoginEmailEntry', email);
   await android.fill('LoginPasswordEntry', password);

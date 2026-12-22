@@ -772,6 +772,44 @@ recovery, and redacted evidence at each transition. Report missing captures
 and blocked steps. Stop acceptance for lost or duplicated data, cross-account
 visibility or a blocked core action.
 
+### Android presentation checks
+
+Before device work run `python3 -B -m unittest discover -s tests/e2e` and
+`node --test tests/e2e/android.test.mjs`. These cover declared text colour
+pairs and capture redaction among other runner checks. They cannot establish
+rendered contrast, focus order or touch geometry.
+
+Use the independent functional repeat above on the same candidate and
+synthetic fixtures in light and dark. Record Android version, usable width,
+navigation mode, font and display size. Include a compact phone around 320–360 dp
+wide. Repeat at default and maximum text size (200% on Android 14+), then
+rotate with the keyboard open. Restore settings afterwards.
+
+1. Start signed out. Enter invalid credentials and read the complete error.
+   Check password visibility, Next and Go, registration and recovery. Scroll to
+   the last field and submit action with the keyboard up. Back should dismiss
+   the keyboard first. Cancel a first catch and confirm History stays empty.
+2. Save a first catch, resume offline and verify direct active details. Open
+   Add tally, search and press Back with the keyboard hidden. Expect unchanged
+   counts and the same trip. Prepare two species including a long private name.
+   Check visible Total and Quick, disabled minus at zero and stable tap positions
+   during a burst. On an empty trip repeat 10 taps, undo, attach, then add a
+   new detail. Expect 10, 9, 9, 10. Cancel deletion and confirm 10 remains.
+3. Use TalkBack by swipe and touch. Check heading order, editable fields,
+   switch state, species names on plus and minus, favourite action, dates,
+   timing choices and updated counts. Check that overlays exclude background
+   controls. In History open Filters and Choose species. Back should close
+   search, then Filters. Check the retained criteria, empty results and Reset.
+4. With sync interrupted, find the full problem and recovery action. Check
+   disabled, pressed, selected and error states without relying on colour.
+   Use Accessibility Scanner and manual inspection for 48 dp targets,
+   4.5:1 text contrast and 3:1 control boundaries. Check the system bars,
+   picker dialogs, large counts, notes and weather for clipping.
+5. Pair matching light and dark captures for sign-in, idle and active trips,
+   picker, batch, detail, trip editor, History and retry. Review private
+   screenshots before sharing. Record missing evidence and separate human
+   feedback on palette, density, thumb reach and clarity from test results.
+
 **Field outing script**
 
 1. On a test account start with no active trip. End a blank trip and find

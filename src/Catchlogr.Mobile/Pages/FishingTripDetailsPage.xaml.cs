@@ -19,6 +19,17 @@ public partial class FishingTripDetailsPage : ContentPage, IQueryAttributable
         BindingContext = viewModel;
     }
 
+    /// <inheritdoc/>
+    protected override bool OnBackButtonPressed()
+    {
+        if (_viewModel.Tallies is not { Picking: true } panel)
+            return base.OnBackButtonPressed();
+
+        if (panel.IsNotBusy)
+            panel.CancelCommand.Execute(null);
+        return true;
+    }
+
     /// <summary>
     /// Reloads local trip details and catches whenever the page appears.
     /// </summary>

@@ -15,356 +15,275 @@
         <ToolbarItem AutomationId="TripHistoryButton" Text="History" Command="{Binding ReturnToTripsCommand}" Order="Primary" Priority="1" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="20" RowSpacing="16">
-        <VerticalStackLayout Grid.Row="0" Spacing="8">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
-                <Label AutomationId="FishingTripDetailsSyncProblem" Text="{Binding Retry.Problem}" VerticalOptions="Center" MaxLines="3" LineBreakMode="TailTruncation" />
-                <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
-                <Button Grid.Column="1" Text="Trips" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding ReturnToTripsCommand}" />
+    <ContentPage.Triggers>
+        <DataTrigger TargetType="ContentPage" Binding="{Binding Tallies.Picking}" Value="True">
+            <Setter Property="Shell.NavBarIsVisible" Value="False" />
+        </DataTrigger>
+    </ContentPage.Triggers>
+
+    <Grid>
+        <Grid RowDefinitions="Auto,*" Padding="16,8" RowSpacing="8">
+            <Grid.Triggers>
+                <DataTrigger TargetType="Grid" Binding="{Binding Tallies.Picking}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Grid.Triggers>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Label Style="{StaticResource Section}" Text="{Binding CatchesCount, StringFormat='Catches ({0})'}" VerticalOptions="Center" />
+                <Button Style="{StaticResource PrimaryAction}" Grid.Column="1" Text="Add tally" AutomationId="OpenTally"
+                        IsVisible="{Binding Tallies.CanEdit}" Command="{Binding Tallies.OpenCommand}" />
             </Grid>
-            <Label
-                FontAttributes="Bold"
-                FontSize="24"
-                Text="{Binding Name}" />
 
-            <Label
-                FontSize="14"
-                Text="{Binding LocationName}"
-                TextColor="Gray" />
+            <RefreshView Grid.Row="1" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
+                <CollectionView ItemsSource="{Binding Catches}" SelectionMode="None">
+                    <CollectionView.Header>
+                        <VerticalStackLayout Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
+                                <Label AutomationId="FishingTripDetailsSyncProblem" Text="{Binding Retry.Problem}" VerticalOptions="Center" Style="{StaticResource Problem}" />
+                                <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
+                                <Button Grid.Column="1" Text="Trips" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding ReturnToTripsCommand}" />
+                            </Grid>
+                            <Label Style="{StaticResource Heading}" Text="{Binding Name}" />
 
-            <Label Text="{Binding Status}" />
-            <Label Text="{Binding PlanLabel}" AutomationId="TripPlanLabel">
-                <Label.Triggers>
-                    <DataTrigger TargetType="Label" Binding="{Binding PlanLabel}" Value="{x:Null}">
-                        <Setter Property="IsVisible" Value="False" />
-                    </DataTrigger>
-                </Label.Triggers>
-            </Label>
-            <Button Text="Keep active" IsVisible="{Binding CanKeepActive}" Command="{Binding KeepActiveCommand}" AutomationId="KeepTripActive" />
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding CanEnd}">
-                <Button Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />
-                <Button Grid.Column="1" Text="End · time unknown" Command="{Binding EndUnknownCommand}" AutomationId="EndUnknownButton" />
-            </Grid>
-        </VerticalStackLayout>
+                            <Label Style="{StaticResource Supporting}" Text="{Binding LocationName}" />
 
-        <Grid Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="4">
-            <Label
-                FontAttributes="Bold"
-                FontSize="18"
-                Text="{Binding CatchesCount, StringFormat='Catches ({0})'}"
-                VerticalOptions="Center" />
-
-            <Button
-                Grid.Column="1" Text="Add tally" AutomationId="OpenTally"
-                IsVisible="{Binding Tallies.CanEdit}" Command="{Binding Tallies.OpenCommand}" />
-            <Button
-                Grid.Row="1" Grid.ColumnSpan="2"
-                AutomationId="AddCatchButton"
-                Command="{Binding AddCatchCommand}"
-                Text="Log detailed catch" />
-        </Grid>
-
-        <RefreshView Grid.Row="2" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
-            <CollectionView ItemsSource="{Binding Catches}" SelectionMode="None">
-                <CollectionView.Header>
-                    <VerticalStackLayout Spacing="8">
-                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tallies.Rows}" Spacing="6">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="vm:TallyRow">
-                                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
-                                        <Label Text="{Binding Label}" VerticalOptions="Center" />
-                                        <Label Grid.Column="1" Text="{Binding Total, StringFormat='Total {0}'}"
-                                               FontAttributes="Bold" VerticalOptions="Center" />
-                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8"
-                                              IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
-                                            <Button Text="Remove" IsEnabled="{Binding CanRemove}"
-                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                            <Label Grid.Column="1" AutomationId="QuickCount" Text="{Binding Quick, StringFormat='Quick {0}'}" VerticalOptions="Center" />
-                                            <Button Grid.Column="2" Text="−" FontSize="24" WidthRequest="56" HeightRequest="52"
-                                                    IsEnabled="{Binding CanUndo}" SemanticProperties.Hint="Undo latest quick fish"
-                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.MinusCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                            <Button Grid.Column="3" Text="+" FontSize="24" WidthRequest="56" HeightRequest="52"
-                                                    SemanticProperties.Hint="Count one quick fish"
-                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.PlusCommand}"
-                                                    CommandParameter="{Binding .}" />
-                                        </Grid>
-                                        <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="4"
-                                            IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
-                                            <Button Text="Add several" AutomationId="OpenBatch" HorizontalOptions="Start" Command="{Binding Editor.OpenCommand}" />
-                                            <VerticalStackLayout IsVisible="{Binding Editor.IsOpen}" Spacing="6">
-                                                <Entry AutomationId="BatchQuantity" Keyboard="Numeric" Placeholder="Number of fish"
-                                                       Text="{Binding Editor.Quantity}" />
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <Label Text="Timing" VerticalOptions="Center" />
-                                                    <Picker Grid.Column="1" AutomationId="BatchTiming"
-                                                            ItemsSource="{Binding Editor.TimingChoices}" SelectedItem="{Binding Editor.Timing}" />
-                                                </Grid>
-                                                <Grid IsVisible="{Binding Editor.Approximate}" ColumnDefinitions="Auto,*,*" ColumnSpacing="8"
-                                                      RowDefinitions="Auto,Auto">
-                                                    <Label Text="From" VerticalOptions="Center" />
-                                                    <DatePicker Grid.Column="1" Date="{Binding Editor.FromDate}" />
-                                                    <Entry Grid.Column="2" AutomationId="BatchFrom" Placeholder="HH:mm" Text="{Binding Editor.FromTime}" />
-                                                    <Label Grid.Row="1" Text="To" VerticalOptions="Center" />
-                                                    <DatePicker Grid.Row="1" Grid.Column="1" Date="{Binding Editor.ToDate}" />
-                                                    <Entry Grid.Row="1" Grid.Column="2" AutomationId="BatchTo" Placeholder="HH:mm" Text="{Binding Editor.ToTime}" />
-                                                </Grid>
-                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                                    <Button Text="Cancel" Command="{Binding Editor.CancelCommand}" />
-                                                    <Button Grid.Column="1" Text="Add fish" AutomationId="SaveBatch"
-                                                            Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.SaveBatchCommand}"
+                            <Label Style="{StaticResource Success}" Text="{Binding Status}" />
+                            <Label Text="{Binding PlanLabel}" AutomationId="TripPlanLabel">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding PlanLabel}" Value="{x:Null}">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Button Text="Keep active" IsVisible="{Binding CanKeepActive}" Command="{Binding KeepActiveCommand}" AutomationId="KeepTripActive" />
+                            <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8" IsVisible="{Binding CanEnd}">
+                                <Button Style="{StaticResource QuietAction}" Text="End trip" Command="{Binding EndTripCommand}" AutomationId="EndTripButton" />
+                                <Button Style="{StaticResource QuietAction}" Grid.Column="1" Text="End · time unknown" Command="{Binding EndUnknownCommand}" AutomationId="EndUnknownButton" />
+                            </Grid>
+                            <Button Text="Log detailed catch" AutomationId="AddCatchButton" Command="{Binding AddCatchCommand}"
+                                    SemanticProperties.Hint="Adds one new fish" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tallies.Rows}" Spacing="8">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TallyRow">
+                                        <Border Style="{StaticResource Panel}">
+                                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+                                                <Label FontAttributes="Bold" Text="{Binding Label}" VerticalOptions="Center" />
+                                                <Label Grid.Column="1" Text="{Binding Total, StringFormat='Total {0}'}"
+                                                       FontAttributes="Bold" VerticalOptions="Center" />
+                                                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12"
+                                                      IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
+                                                    <Label AutomationId="QuickCount" Text="{Binding Quick, StringFormat='Quick {0}'}" VerticalOptions="Center" />
+                                                    <Button Grid.Column="1" Text="−" Style="{StaticResource UndoFish}" IsEnabled="{Binding CanUndo}"
+                                                            SemanticProperties.Description="{Binding Label, StringFormat='Undo latest quick fish for {0}'}"
+                                                            Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.MinusCommand}"
+                                                            CommandParameter="{Binding .}" />
+                                                    <Button Grid.Column="2" Text="+" Style="{StaticResource CountFish}"
+                                                            SemanticProperties.Description="{Binding Label, StringFormat='Count one quick fish for {0}'}"
+                                                            Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.PlusCommand}"
                                                             CommandParameter="{Binding .}" />
                                                 </Grid>
-                                            </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding CanUndo}">
-                                                <Picker Title="Choose an addition by time" AutomationId="DetailSource"
-                                                        ItemsSource="{Binding Sources}" SelectedItem="{Binding Selected}" />
-                                                <Button Text="Detail a counted fish" AutomationId="DetailCounted"
-                                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.DetailCommand}"
-                                                        CommandParameter="{Binding .}">
-                                                    <Button.Triggers>
-                                                        <DataTrigger TargetType="Button" Binding="{Binding Selected}" Value="{x:Null}">
-                                                            <Setter Property="IsEnabled" Value="False" />
+                                                <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" Spacing="8"
+                                                    IsVisible="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}">
+                                                    <Grid ColumnDefinitions="2*,3*" ColumnSpacing="8">
+                                                        <Button Grid.Column="1" Text="Add several" AutomationId="OpenBatch" Command="{Binding Editor.OpenCommand}"
+                                                                SemanticProperties.Hint="{Binding Label}" />
+                                                        <Button Style="{StaticResource DangerAction}" Text="Remove" IsEnabled="{Binding CanRemove}"
+                                                                SemanticProperties.Hint="{Binding Label, StringFormat='Remove the {0} tally only. Keeps detailed fish.'}"
+                                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.RemoveCommand}"
+                                                                CommandParameter="{Binding .}" />
+                                                    </Grid>
+                                                    <VerticalStackLayout IsVisible="{Binding Editor.IsOpen}" Spacing="8">
+                                                        <Entry AutomationId="BatchQuantity" Keyboard="Numeric" Placeholder="Number of fish"
+                                                               Text="{Binding Editor.Quantity}" />
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                            <Label Text="Timing" VerticalOptions="Center" />
+                                                            <Picker Grid.Column="1" AutomationId="BatchTiming"
+                                                                    ItemsSource="{Binding Editor.TimingChoices}" SelectedItem="{Binding Editor.Timing}" />
+                                                        </Grid>
+                                                        <Grid IsVisible="{Binding Editor.Approximate}" ColumnDefinitions="*,*" ColumnSpacing="8"
+                                                              RowDefinitions="Auto,Auto,Auto,Auto">
+                                                            <Label Grid.ColumnSpan="2" Text="From" VerticalOptions="Center" />
+                                                            <DatePicker Grid.Row="1" SemanticProperties.Hint="From date" Date="{Binding Editor.FromDate}" />
+                                                            <Entry Grid.Row="1" Grid.Column="1" AutomationId="BatchFrom" Placeholder="HH:mm" Text="{Binding Editor.FromTime}" />
+                                                            <Label Grid.Row="2" Grid.ColumnSpan="2" Text="To" VerticalOptions="Center" />
+                                                            <DatePicker Grid.Row="3" SemanticProperties.Hint="To date" Date="{Binding Editor.ToDate}" />
+                                                            <Entry Grid.Row="3" Grid.Column="1" AutomationId="BatchTo" Placeholder="HH:mm" Text="{Binding Editor.ToTime}" />
+                                                        </Grid>
+                                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                            <Button Style="{StaticResource QuietAction}" Text="Cancel" Command="{Binding Editor.CancelCommand}" />
+                                                            <Button Style="{StaticResource PrimaryAction}" Grid.Column="1" Text="Add fish" AutomationId="SaveBatch"
+                                                                    Command="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.SaveBatchCommand}"
+                                                                    CommandParameter="{Binding .}" />
+                                                        </Grid>
+                                                    </VerticalStackLayout>
+                                                    <VerticalStackLayout IsVisible="{Binding CanUndo}" Spacing="8">
+                                                        <Label Style="{StaticResource Supporting}" Text="Add details to one counted fish without changing the total." />
+                                                        <Picker Title="Choose an addition by time" AutomationId="DetailSource"
+                                                                ItemsSource="{Binding Sources}" SelectedItem="{Binding Selected}" />
+                                                        <Button Text="Detail a counted fish" AutomationId="DetailCounted"
+                                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.DetailCommand}"
+                                                                CommandParameter="{Binding .}">
+                                                            <Button.Triggers>
+                                                                <DataTrigger TargetType="Button" Binding="{Binding Selected}" Value="{x:Null}">
+                                                                    <Setter Property="IsEnabled" Value="False" />
+                                                                </DataTrigger>
+                                                            </Button.Triggers>
+                                                        </Button>
+                                                    </VerticalStackLayout>
+                                                </VerticalStackLayout>
+                                                <Label Grid.Row="3" Grid.ColumnSpan="2">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}" Value="False">
+                                                            <Setter Property="Text" Value="{Binding TimingSummary}" />
                                                         </DataTrigger>
-                                                    </Button.Triggers>
-                                                </Button>
-                                            </VerticalStackLayout>
-                                        </VerticalStackLayout>
-                                        <Label Grid.Row="3" Grid.ColumnSpan="2">
-                                            <Label.Triggers>
-                                                <DataTrigger TargetType="Label" Binding="{Binding Source={x:Reference page}, Path=BindingContext.Tallies.CanEdit}" Value="False">
-                                                    <Setter Property="Text" Value="{Binding TimingSummary}" />
-                                                </DataTrigger>
-                                            </Label.Triggers>
-                                        </Label>
-                                    </Grid>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
+                                <Label Grid.Row="0" Grid.Column="0" FontAttributes="Bold" Text="Start" />
+                                <Label Grid.Row="0" Grid.Column="1" Text="{Binding StartDate, StringFormat='{0:MMM dd, yyyy}'}" />
+
+                                <Label Grid.Column="2" Text="{Binding StartTimeOfDay, StringFormat='{0:hh\:mm}'}" />
+                                <Label Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasEndDate}" Text="{Binding EndTimeOfDay, StringFormat='{0:hh\:mm}'}" />
+                                <Label Grid.Row="1" Grid.Column="0" FontAttributes="Bold" IsVisible="{Binding HasEndDate}" Text="End" />
+                                <Label Grid.Row="1" Grid.Column="1" IsVisible="{Binding HasEndDate}" Text="{Binding EndDate, StringFormat='{0:MMM dd, yyyy}'}" />
+                            </Grid>
+
+                            <Label
+                                Style="{StaticResource Supporting}"
+                                AutomationId="TripHistoryNote" Text="{Binding Note}" />
+
+                            <Label Style="{StaticResource Section}" Text="Detailed catches" />
+                            <Label Text="No detailed catches yet." IsVisible="False" HorizontalOptions="Center">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding Catches.Count}" Value="0">
+                                        <Setter Property="IsVisible" Value="True" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
                         </VerticalStackLayout>
-                        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4">
-                            <Label Grid.Row="0" Grid.Column="0" FontAttributes="Bold" Text="Start" />
-                            <Label Grid.Row="0" Grid.Column="1" Text="{Binding StartDate, StringFormat='{0:MMM dd, yyyy}'}" />
+                    </CollectionView.Header>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="entities:CatchLocalEntity">
+                            <SwipeView>
+                                <SwipeView.RightItems>
+                                    <SwipeItems>
+                                        <SwipeItem
+                                            BackgroundColor="{StaticResource Danger}"
+                                            Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteCatchCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Text="Delete" />
+                                    </SwipeItems>
+                                </SwipeView.RightItems>
 
-                            <Label Grid.Column="2" Text="{Binding StartTimeOfDay, StringFormat='{0:hh\:mm}'}" />
-                            <Label Grid.Row="1" Grid.Column="2" IsVisible="{Binding HasEndDate}" Text="{Binding EndTimeOfDay, StringFormat='{0:hh\:mm}'}" />
-                            <Label Grid.Row="1" Grid.Column="0" FontAttributes="Bold" IsVisible="{Binding HasEndDate}" Text="End" />
-                            <Label Grid.Row="1" Grid.Column="1" IsVisible="{Binding HasEndDate}" Text="{Binding EndDate, StringFormat='{0:MMM dd, yyyy}'}" />
-                        </Grid>
+                                <VerticalStackLayout Margin="0,4"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+                                    <Grid Padding="12,12,12,0" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectCatchCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Grid.GestureRecognizers>
 
-                        <Label
-                            FontSize="14"
-                            AutomationId="TripHistoryNote" Text="{Binding Note}" />
+                                        <Border
+                                            Grid.Row="0"
+                                            Grid.Column="0"
+                                            Grid.RowSpan="3"
+                                            HeightRequest="64"
+                                            IsVisible="{Binding HasPhoto}"
+                                            StrokeThickness="0"
+                                            WidthRequest="64">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="8" />
+                                            </Border.StrokeShape>
+                                            <Image
+                                                Aspect="AspectFill"
+                                                SemanticProperties.Description="{Binding Species, StringFormat='Photo of {0}'}"
+                                                Source="{Binding DisplayPhotoSource}" />
+                                        </Border>
 
-                        <Border
-                            IsVisible="{Binding IsConditionsCardAvailable}"
-                            Margin="0,8,0,0"
-                            Padding="16"
-                            BackgroundColor="{AppThemeBinding Light={StaticResource Secondary}, Dark={StaticResource Gray900}}"
-                            Stroke="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
-                            StrokeThickness="1">
-                            <Border.StrokeShape>
-                                <RoundRectangle CornerRadius="16" />
-                            </Border.StrokeShape>
-
-                            <VerticalStackLayout Spacing="14">
-                                <Grid
-                                    ColumnDefinitions="Auto,*"
-                                    ColumnSpacing="14"
-                                    IsVisible="{Binding IsWeatherAvailable}">
-                                    <Label
-                                        FontSize="38"
-                                        HorizontalTextAlignment="Center"
-                                        SemanticProperties.Description="Weather condition icon"
-                                        Text="{Binding WeatherIcon}"
-                                        VerticalTextAlignment="Center"
-                                        WidthRequest="52" />
-
-                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label
+                                            Grid.Row="0"
+                                            Grid.Column="1"
                                             FontAttributes="Bold"
-                                            FontSize="20"
-                                            Text="{Binding WeatherCondition}" />
+                                            FontSize="16"
+                                            Text="{Binding Species}" />
+
                                         <Label
-                                            FontSize="12"
-                                            Text="Weather near trip start"
-                                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                                    </VerticalStackLayout>
-                                </Grid>
+                                            Grid.Row="1"
+                                            Grid.Column="1"
+                                            Style="{StaticResource Supporting}"
+                                            Text="{Binding TimingLabel}" />
 
-                                <Grid
-                                    ColumnDefinitions="*,*,*"
-                                    ColumnSpacing="8"
-                                    IsVisible="{Binding IsWeatherAvailable}">
-                                    <VerticalStackLayout Grid.Column="0" Spacing="2">
-                                        <Label FontSize="18" Text="🌡️" />
-                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding AirTemperature}" />
-                                        <Label FontSize="11" Text="Air" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                                    </VerticalStackLayout>
-
-                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
-                                        <Label FontSize="18" Text="💨" />
-                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding WindSpeed}" />
-                                        <HorizontalStackLayout Spacing="4">
-                                            <Label
-                                                FontAttributes="Bold"
-                                                FontSize="26"
-                                                LineHeight="0.8"
-                                                Text="{Binding WindDirectionArrow}"
-                                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
-                                                VerticalTextAlignment="Center" />
-                                            <Label
-                                                FontSize="11"
-                                                Text="{Binding WindDirectionDegrees}"
-                                                TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}"
-                                                VerticalTextAlignment="Center" />
-                                        </HorizontalStackLayout>
-                                    </VerticalStackLayout>
-
-                                    <VerticalStackLayout Grid.Column="2" Spacing="2">
-                                        <Label FontSize="18" Text="◉" />
-                                        <Label FontAttributes="Bold" FontSize="15" Text="{Binding Pressure}" />
-                                        <Label FontSize="11" Text="Pressure" TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                                    </VerticalStackLayout>
-                                </Grid>
-
-                                <BoxView
-                                    Color="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource Gray600}}"
-                                    HeightRequest="1"
-                                    IsVisible="{Binding IsWeatherAvailable}" />
-
-                                <Grid
-                                    ColumnDefinitions="*,Auto"
-                                    ColumnSpacing="8"
-                                    IsVisible="{Binding IsWeatherAvailable}">
-                                    <Label
-                                        FontSize="11"
-                                        Text="{Binding WeatherSampleTime}"
-                                        TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                                    <Label
-                                        Grid.Column="1"
-                                        FontSize="11"
-                                        HorizontalTextAlignment="End"
-                                        SemanticProperties.Hint="Opens the weather provider website"
-                                        Text="{Binding WeatherAttribution}"
-                                        TextColor="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource PrimaryDark}}"
-                                        TextDecorations="Underline">
-                                        <Label.GestureRecognizers>
-                                            <TapGestureRecognizer Command="{Binding OpenWeatherProviderCommand}" />
-                                        </Label.GestureRecognizers>
-                                    </Label>
-                                </Grid>
-
-                                <Grid
-                                    ColumnDefinitions="Auto,*"
-                                    ColumnSpacing="14"
-                                    IsVisible="{Binding IsMoonPhaseAvailable}">
-                                    <Label
-                                        FontSize="38"
-                                        HorizontalTextAlignment="Center"
-                                        SemanticProperties.Description="{Binding MoonPhaseName}"
-                                        Text="{Binding MoonPhaseIcon}"
-                                        VerticalTextAlignment="Center"
-                                        WidthRequest="52" />
-
-                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
                                         <Label
-                                            FontAttributes="Bold"
-                                            FontSize="20"
-                                            Text="{Binding MoonPhaseName}" />
-                                        <Label
-                                            FontSize="12"
-                                            Text="Moon phase at trip start"
-                                            TextColor="{AppThemeBinding Light={StaticResource Gray600}, Dark={StaticResource Gray300}}" />
-                                    </VerticalStackLayout>
-                                </Grid>
+                                            Grid.Row="2"
+                                            Grid.Column="1"
+                                            Style="{StaticResource Supporting}"
+                                            Text="{Binding BaitName}" />
+                                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding Identification}" Style="{StaticResource Supporting}" />
+                                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding Note}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="Edit catch" Style="{StaticResource QuietAction}" SemanticProperties.Hint="{Binding Species}"
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectCatchCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Delete catch" Style="{StaticResource DangerAction}"
+                                                SemanticProperties.Hint="{Binding Species}"
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteCatchCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </SwipeView>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                    <CollectionView.Footer>
+                        <Border Style="{StaticResource Panel}" IsVisible="{Binding IsConditionsCardAvailable}">
+                            <VerticalStackLayout Spacing="8">
+                                <VerticalStackLayout Spacing="4" IsVisible="{Binding IsWeatherAvailable}">
+                                    <Label Style="{StaticResource Section}" Text="Weather near trip start" />
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Label Text="{Binding WeatherIcon}" />
+                                        <Label Grid.Column="1" Text="{Binding WeatherCondition}" />
+                                    </Grid>
+                                    <Label Text="{Binding AirTemperature, StringFormat='Air   {0}'}" />
+                                    <Label Text="{Binding WindSpeed, StringFormat='Wind   {0}'}" />
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Label Text="{Binding WindDirectionArrow}" />
+                                        <Label Grid.Column="1" Text="{Binding WindDirectionDegrees}" />
+                                    </Grid>
+                                    <Label Text="{Binding Pressure, StringFormat='Pressure   {0}'}" />
+                                    <Label Style="{StaticResource Supporting}" Text="{Binding WeatherSampleTime}" />
+                                    <Button Style="{StaticResource QuietAction}" Text="{Binding WeatherAttribution}"
+                                            SemanticProperties.Hint="Opens the weather provider website"
+                                            Command="{Binding OpenWeatherProviderCommand}" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout Spacing="4" IsVisible="{Binding IsMoonPhaseAvailable}">
+                                    <Label Style="{StaticResource Section}" Text="Moon phase at trip start" />
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Label Text="{Binding MoonPhaseIcon}" />
+                                        <Label Grid.Column="1" Text="{Binding MoonPhaseName}" />
+                                    </Grid>
+                                </VerticalStackLayout>
                             </VerticalStackLayout>
                         </Border>
-                        <Label Text="No catches added yet." IsVisible="False" HorizontalOptions="Center">
-                            <Label.Triggers>
-                                <DataTrigger TargetType="Label" Binding="{Binding CatchesCount}" Value="0">
-                                    <Setter Property="IsVisible" Value="True" />
-                                </DataTrigger>
-                            </Label.Triggers>
-                        </Label>
-                    </VerticalStackLayout>
-                </CollectionView.Header>
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="entities:CatchLocalEntity">
-                        <SwipeView>
-                            <SwipeView.RightItems>
-                                <SwipeItems>
-                                    <SwipeItem
-                                        BackgroundColor="Red"
-                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteCatchCommand}"
-                                        CommandParameter="{Binding .}"
-                                        Text="Delete" />
-                                </SwipeItems>
-                            </SwipeView.RightItems>
-
-                            <Grid Padding="0,12" ColumnDefinitions="72,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectCatchCommand}"
-                                        CommandParameter="{Binding .}" />
-                                </Grid.GestureRecognizers>
-
-                                <Border
-                                    Grid.Row="0"
-                                    Grid.Column="0"
-                                    Grid.RowSpan="3"
-                                    HeightRequest="64"
-                                    IsVisible="{Binding HasPhoto}"
-                                    StrokeThickness="0"
-                                    WidthRequest="64">
-                                    <Border.StrokeShape>
-                                        <RoundRectangle CornerRadius="8" />
-                                    </Border.StrokeShape>
-                                    <Image
-                                        Aspect="AspectFill"
-                                        SemanticProperties.Description="{Binding Species, StringFormat='Photo of {0}'}"
-                                        Source="{Binding DisplayPhotoSource}" />
-                                </Border>
-
-                                <Label
-                                    Grid.Row="0"
-                                    Grid.Column="1"
-                                    FontAttributes="Bold"
-                                    FontSize="16"
-                                    Text="{Binding Species}" />
-
-                                <Label
-                                    Grid.Row="1"
-                                    Grid.Column="1"
-                                    FontSize="13"
-                                    Text="{Binding TimingLabel}"
-                                    TextColor="Gray" />
-
-                                <Label
-                                    Grid.Row="2"
-                                    Grid.Column="1"
-                                    FontSize="13"
-                                    Text="{Binding BaitName}"
-                                    TextColor="Gray" />
-                                <Label Grid.Row="3" Grid.Column="1" Text="{Binding Identification}" FontSize="13" />
-                                <Label Grid.Row="4" Grid.Column="1" Text="{Binding Note}" />
-                            </Grid>
-                        </SwipeView>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
-            </CollectionView>
-        </RefreshView>
-        <Grid Grid.RowSpan="3" RowDefinitions="Auto,*" RowSpacing="8"
-              IsVisible="{Binding Tallies.Picking}" IsEnabled="{Binding Tallies.IsNotBusy}"
-              BackgroundColor="{AppThemeBinding Light=White, Dark=Black}">
+                    </CollectionView.Footer>
+                </CollectionView>
+            </RefreshView>
+        </Grid>
+        <Grid Padding="{StaticResource PageInset}" RowDefinitions="Auto,*" RowSpacing="8"
+              IsVisible="{Binding Tallies.Picking}" IsEnabled="{Binding Tallies.IsNotBusy}">
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                <Button Text="Cancel" Command="{Binding Tallies.CancelCommand}" />
-                <Button Grid.Column="1" Text="Add tally" AutomationId="SaveTally" Command="{Binding Tallies.AddCommand}" />
+                <Button Style="{StaticResource QuietAction}" Text="Cancel" Command="{Binding Tallies.CancelCommand}" />
+                <Button Style="{StaticResource PrimaryAction}" Grid.Column="1" Text="Add tally" AutomationId="SaveTally" Command="{Binding Tallies.AddCommand}" />
             </Grid>
             <ScrollView Grid.Row="1">
                 <VerticalStackLayout Spacing="8">
                     <pages:SpeciesPicker BindingContext="{Binding Tallies.Picker}" />
-                    <Button Text="Catalogue sources" Command="{Binding Tallies.CreditCommand}" />
+                    <Button Style="{StaticResource QuietAction}" Text="Catalogue sources" Command="{Binding Tallies.CreditCommand}" />
                 </VerticalStackLayout>
             </ScrollView>
         </Grid>

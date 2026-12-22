@@ -177,8 +177,8 @@ public partial class AddEditCatchViewModel : BaseViewModel
         _firstCatch = GetQueryInt(query, "firstCatch") == 1 && _tripLocalId == 0 && !IsEditMode;
         if (query.ContainsKey("source") || query.ContainsKey("tally"))
         {
-            ResetForm();
             _firstCatch = false;
+            ResetForm();
             _source = QueryGuid(query, "source");
             _tally = QueryGuid(query, "tally");
             _ = LoadCatchAsync(0, _loadVersion);
@@ -562,7 +562,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         BaitColor = null;
         BaitWeightGrams = null;
         BaitLengthMm = null;
-        Title = "New Catch";
+        Title = _firstCatch ? "First catch of a new trip" : "New Catch";
         OnPropertyChanged(nameof(IsEditMode));
     }
 

@@ -97,6 +97,7 @@ async function checkEmpty(stage) {
   await android.waitVisibleText('Trips shown · 0 of 0');
   await android.click('HistoryFilters');
   assert.doesNotMatch(await android.source(), /gös · Private|Clear species|Willow Lake/);
+  await android.scrollTo('HistorySpecies');
   await android.click('HistorySpecies');
   await android.scrollTo('SpeciesSearch');
   await android.fill('SpeciesSearch', 'gös');
@@ -118,6 +119,7 @@ async function leaveFilteredHistory(personal) {
   await android.waitVisibleText('Catches (2)');
   await android.click('HistoryFilters');
   await android.fill('HistoryWater', 'Willow Lake');
+  await android.scrollTo('HistorySpecies');
   await android.click('HistorySpecies');
   await android.scrollTo('SpeciesSearch');
   await android.tapText(personal);

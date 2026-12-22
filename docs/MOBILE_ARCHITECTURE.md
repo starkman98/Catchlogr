@@ -161,12 +161,40 @@ add-edit. The catch list is embedded in trip details, not a separate Shell page.
 Pages and ViewModels are transient registrations so navigation receives fresh
 state. Query parameters carry local integer IDs, never internal database objects.
 
+## Native presentation
+
+[Colors.xaml](../src/Catchlogr.Mobile/Resources/Styles/Colors.xaml) pairs
+each role with its Dark variant. Use Canvas behind Surface panels, Ink for
+body text, Muted for supporting text and Danger for problems. Primary works
+as text on Tint or as a fill with OnPrimary text. AppThemeBinding follows
+the system. Keep Android day and night accent resources in step with Primary.
+
+[Styles.xaml](../src/Catchlogr.Mobile/Resources/Styles/Styles.xaml) owns
+the shared native controls. Use the platform font with scaling enabled.
+
+| Component | Use |
+| --- | --- |
+| Heading, Section, Field, Supporting | 24 and 20 for semantic headings, 16 for fields and body, 14 for secondary text |
+| Form, Panel | 16-unit page inset, 8 between related controls, 12 inside a grouped tally or conditions panel. Scroll long content and allow labels to wrap. |
+| PrimaryAction, default Button, QuietAction | Main action, secondary choice and navigation or cancellation. Pressed buttons shrink briefly. Disabled buttons use Muted on Disabled. |
+| CountFish, UndoFish | Minimum 56 units each with the species in the spoken action. Other form controls request at least 48 on both axes. |
+| DangerAction, Problem, Success | Name the action, error or result in text. Keep removal separate from quick counting. |
+
+Use persistent field labels and meaningful placeholders. Avoid overriding
+editable text with a semantic description on Android. Keep controls in reading
+order and supply names for switches and checkboxes. Follow
+[MAUI semantics](https://learn.microsoft.com/en-us/dotnet/maui/fundamentals/accessibility?view=net-maui-10.0)
+and [Android accessibility guidance](https://developer.android.com/guide/topics/ui/accessibility/apps).
+Verify actual sizes and spoken output with the
+[device checklist](VALIDATION.md#android-presentation-checks).
+
 ## Presentation features
 
 The signed-in Trips dashboard shows **Log catch**, **Start trip** and History.
 Start trip opens the native form with an editable name and local start.
 Log catch opens the catch form for the active trip. With no open trip, it passes
-`firstCatch=1`. Saving starts a default outing at the catch instant and
+`firstCatch=1`. The form title is **First catch of a new trip**.
+Saving starts a default outing at the catch instant and
 inserts both records in one account SQLite transaction. Cancelling leaves
 no rows. A failed insert rolls back both records and keeps the draft open.
 
@@ -201,8 +229,16 @@ counts remaining quick units and live details, including converted fish once.
 Without a species selection, zero-catch outings qualify. Tap a result for
 timings and notes. Returning reapplies the filters to refreshed local data.
 **Reset** clears all fields. Filters last only for this dashboard and account.
+Trip and catch rows provide buttons for opening or editing and for confirmed
+deletion alongside the existing tap and swipe gestures. Weather and moon
+information follow the detailed catches.
 
-On an active trip, **Add tally** above **Log detailed catch** opens the shared offline
+System Back collapses the History species search before closing Filters.
+Closing Filters keeps the current criteria. Back from the tally picker cancels
+selection when idle and stays on the picker during a pending save. These panels
+hide the underlying controls and Shell bar while open.
+
+On an active trip, **Add tally** beside the trip count opens the shared offline
 species picker. Choose a catalogue result or private species and confirm. The
 scrollable list shows the total for each prepared species, including zero.
 **+** records one quick fish at the instant of the tap. **Add several**

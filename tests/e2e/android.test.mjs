@@ -1,9 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Android } from './android.mjs';
 
 const stale = 'stale element reference';
 const android = new Android('synthetic');
+
+test('capture redacts private names in visible and spoken text', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'catchlogr-capture-'));
+  t.after(() => rm(directory, { recursive: true }));
+  t.mock.method(android, 'source', async () =>
+    '<node resource-id="QuickCount" text="private fish" content-desc="Count private fish" hint="private fish"/>');
+  await android.capture(directory, false);
+  const xml = await readFile(join(directory, 'ui.xml'), 'utf8');
+  assert.match(xml, /QuickCount/);
+  assert.doesNotMatch(xml, /private fish/);
+});
 
 function simulate(t, ...errors) {
   const calls = [];

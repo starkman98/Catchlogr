@@ -27,6 +27,15 @@ async function inspect(stage, total) {
   await android.waitVisibleText(`Catches (${total})`);
   await android.click('TripHistoryButton');
   await android.click('HistoryFilters');
+  await android.scrollTo('HistorySpecies');
+  await android.click('HistorySpecies');
+  await android.scrollTo('SpeciesSearch');
+  await android.waitText('SpeciesSearch');
+  await android.command('POST', `${android.prefix}/back`, {});
+  await waitFor('species search closed', async () => !(await android.source()).includes('SpeciesSearch'));
+  await android.waitText('HistoryShow');
+  await android.command('POST', `${android.prefix}/back`, {});
+  await android.click('HistoryFilters');
   await android.click('HistoryReset');
   await android.fill('HistoryWater', 'willow');
   await android.fill('HistoryFrom', '2025-06-11');
@@ -34,6 +43,7 @@ async function inspect(stage, total) {
   await android.waitVisibleText('Blank');
   await android.waitVisibleText('Catches (0)');
   await android.click('HistoryFilters');
+  await android.scrollTo('HistorySpecies');
   await android.click('HistorySpecies');
   await selectZander();
   await show(0);
@@ -55,6 +65,10 @@ async function offline() {
   try {
     await inspect('initial', 1);
     await step('Add two quick fish offline and recheck after force-stop');
+    await android.click('OpenTally');
+    await android.waitText('SaveTally');
+    await android.command('POST', `${android.prefix}/back`, {});
+    await android.waitVisibleText('Catches (1)');
     await android.click('OpenTally');
     await selectZander();
     await android.waitText('Undo selection');
