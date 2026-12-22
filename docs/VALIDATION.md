@@ -604,6 +604,21 @@ launcher. To restart in the same session, call `android.restart()` or use
 Appium's `mobile: terminateApp` and `mobile: activateApp` with the reported E2E
 package. The app data and disposable backend survive this restart.
 
+For an interactive favourites check, use a fresh isolated account with an
+active trip and a second confirmed account on the same Android device.
+Start offline on **Add Catch**. Search *Perca lucioperca*, mark catalogue
+gös as **Favourite** and select it. Search gös and save a private gös.
+Mark the private result too. Capture the two distinct rows with the private
+reference first and **Unfavourite** beside each. Select catalogue gös again,
+restart offline and reopen **Add Catch**. Expect catalogue gös first and the
+same private reference second, each once. Unfavourite catalogue gös and verify
+the private row moves ahead. Unfavourite the private row and restart. Expect
+both actions to read **Favourite** and catalogue gös to lead again. Search
+*a* and use **Show more fish** to reach another page. Reconnect and switch
+accounts. Capture the empty search without either shortcut and search gös
+to confirm only the unpinned catalogue choice appears. Return to the first
+account and verify the private reference and recent order survive.
+
 When done, write the following JSON to a temporary file in the run directory
 and rename it to the observation path in `session.json`.
 

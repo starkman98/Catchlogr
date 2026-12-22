@@ -166,11 +166,11 @@ public sealed class SpeciesSyncTests
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = trip });
         await form.Picker.RefreshCommand.ExecutionTask!;
         form.Picker.Query = "gös";
-        form.Picker.Results.Should().NotBeEmpty();
+        form.Picker.Results.Should().Contain(c => c.Fish != null);
         if (create)
             await form.Picker.CreatePrivateCommand.ExecuteAsync(null);
         else
-            form.Picker.SelectPrivateCommand.Execute(form.Picker.PrivateResults.Single());
+            await form.Picker.SelectCommand.ExecuteAsync(form.Picker.Results.Single(c => c.Private != null));
         form.Picker.Selection.Should().Contain("Private");
         await form.SaveCommand.ExecuteAsync(null);
         return form.Picker.CustomSpeciesId!.Value;
@@ -286,9 +286,10 @@ public sealed class SpeciesSyncTests
         };
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = id });
         await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        await form.Picker.RefreshCommand.ExecutionTask!;
         form.Species.Should().Be(original);
         form.Picker.Query = "löja";
-        form.Picker.SelectCommand.Execute(form.Picker.Results.Single(f => f.Scientific == "Coregonus albula"));
+        await form.Picker.SelectCommand.ExecuteAsync(form.Picker.Results.Single(f => f.Fish != null && f.Fish.Scientific == "Coregonus albula"));
         await form.SaveCommand.ExecuteAsync(null);
     }
 

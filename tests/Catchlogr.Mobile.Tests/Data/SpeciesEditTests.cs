@@ -46,7 +46,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
     private async Task<AddEditCatchViewModel> EditAsync(int id)
     {
         var form = new AddEditCatchViewModel(Substitute.For<IAppInteraction>(), Substitute.For<IAppNavigator>(),
-            new(_catches, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
+            new(_catches, _trips, new CustomSpeciesStore(_db), new SpeciesPreferences(_db)), Substitute.For<IPhotoCaptureService>());
         var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         form.PropertyChanged += (_, e) =>
         {
@@ -55,6 +55,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         };
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["catchLocalId"] = id });
         await loaded.Task.WaitAsync(TimeSpan.FromSeconds(5), _ct);
+        await form.Picker.RefreshCommand.ExecutionTask!;
         return form;
     }
 
@@ -64,7 +65,6 @@ public sealed class SpeciesEditTests : IAsyncDisposable
     {
         var id = await SeedAsync();
         var form = await EditAsync(id);
-        await form.Picker.RefreshCommand.ExecutionTask!;
         var picker = form.Picker;
         foreach (var invalid in new[] { "   ", "123 ..", "a\u200bb", new string('a', 101) })
         {
@@ -79,9 +79,9 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         picker.Query = "löja";
         await picker.CreatePrivateCommand.ExecuteAsync(null);
         picker.Query = "LÖJA";
-        picker.PrivateResults.Select(c => c.Description).Should().HaveCount(2).And.OnlyHaveUniqueItems();
-        picker.Results.Should().NotBeEmpty();
-        picker.SelectPrivateCommand.Execute(picker.PrivateResults.Single(c => c.Entry.Id == first));
+        picker.Results.Where(c => c.Private != null).Select(c => c.Description).Should().HaveCount(2).And.OnlyHaveUniqueItems();
+        picker.Results.Should().Contain(c => c.Fish != null);
+        await picker.SelectCommand.ExecuteAsync(picker.Results.Single(c => c.Private?.Entry.Id == first));
         await form.SaveCommand.ExecuteAsync(null);
         await RestartAsync();
         var saved = (await _catches.GetByIdAsync(id, _ct))!;
@@ -90,7 +90,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         saved.OriginalSpecies.Should().Be(Legacy);
         var reopened = await EditAsync(id);
         reopened.Picker.Query = "benlöja";
-        reopened.Picker.SelectCommand.Execute(reopened.Picker.Results.First());
+        await reopened.Picker.SelectCommand.ExecuteAsync(reopened.Picker.Results.First());
         await reopened.SaveCommand.ExecuteAsync(null);
         var corrected = (await _catches.GetByIdAsync(id, _ct))!;
         corrected.CustomSpeciesId.Should().BeNull();
@@ -157,19 +157,25 @@ public sealed class SpeciesEditTests : IAsyncDisposable
     {
         await _db.ActivateAsync(_user, _ct);
         var store = new CustomSpeciesStore(_db);
-        var picker = new SpeciesPickerViewModel(store);
-        await picker.RefreshCommand.ExecuteAsync(null);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "zander";
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+        var stale = picker.Results.Single();
         picker.Query = "Test fish";
         await picker.CreatePrivateCommand.ExecuteAsync(null);
         var id = picker.CustomSpeciesId;
         picker.Query = "Test fish";
-        picker.PrivateResults.Should().ContainSingle();
+        picker.Results.Where(c => c.Private != null).Should().ContainSingle();
         picker.Selection.Should().Contain("Test fish");
         await _db.ActivateAsync(Guid.NewGuid(), _ct);
+        await picker.ToggleFavouriteCommand.ExecuteAsync(stale);
+        await picker.SelectCommand.ExecuteAsync(stale);
+        (await new SpeciesPreferences(_db).ReadAsync(_db.Connection, _ct)).Should().BeEmpty();
+        picker.Results.Should().OnlyContain(r => !r.Favourite);
         picker.Query.Should().BeEmpty();
         picker.Selection.Should().BeNull();
         picker.CustomSpeciesId.Should().BeNull();
-        picker.PrivateResults.Should().BeEmpty();
+        picker.Results.Where(c => c.Private != null).Should().BeEmpty();
         await picker.CreatePrivateCommand.ExecuteAsync(null);
         (await store.ListAsync(_ct)).Should().BeEmpty();
         var trip = await _trips.AddAsync(new() { Name = "Lake", StartTime = Exact }, _ct);
@@ -181,6 +187,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         try
         {
             await other.ActivateAsync(_user, _ct);
+            (await new SpeciesPreferences(other).ReadAsync(other.Connection, _ct)).Should().BeEmpty();
             (await new CustomSpeciesStore(other).ListAsync(_ct)).Should().BeEmpty();
         }
         finally { await other.CloseAsync(_ct); }
@@ -203,6 +210,120 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         saved.CaughtAt.Should().Be(Exact);
     }
 
+    /// <summary>A used alias resolves to its accepted identity on the next offline visit.</summary>
+    [Fact]
+    public async Task RecentSelection_SurvivesRestart()
+    {
+        var id = await SeedAsync();
+        var form = await EditAsync(id);
+        form.Picker.Query = "Perca lucioperca";
+        var fish = form.Picker.Results.Single();
+        await form.Picker.SelectCommand.ExecuteAsync(fish);
+        await RestartAsync();
+        var reopened = await EditAsync(id);
+        reopened.Picker.Results.First().Key.Should().Be(fish.Key);
+    }
+
+    private async Task<SpeciesPickerViewModel> OpenPickerAsync(LocalDatabase db)
+    {
+        var picker = new SpeciesPickerViewModel(new CustomSpeciesStore(db), preferences: new SpeciesPreferences(db));
+        await picker.RefreshCommand.ExecuteAsync(null);
+        return picker;
+    }
+
+    /// <summary>Pin overlapping identities, repeat a selection and unpin offline without losing recency.</summary>
+    [Fact]
+    public async Task FavouriteAndRecent_PreserveCollisionsAndUseOrder()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "gös";
+        await picker.CreatePrivateCommand.ExecuteAsync(null);
+        var custom = picker.Results.First();
+        await picker.ToggleFavouriteCommand.ExecuteAsync(custom);
+        picker.Query = "Perca lucioperca";
+        var fish = picker.Results.Single();
+        await picker.SelectCommand.ExecuteAsync(fish);
+        picker.Results.Take(2).Select(r => r.Key).Should().Equal(custom.Key, fish.Key);
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results[1]);
+        await RestartAsync();
+        picker = await OpenPickerAsync(_db);
+        picker.Results.Take(2).Should().OnlyContain(r => r.Favourite);
+        picker.Results.Take(2).Select(r => r.Key).Should().Equal(fish.Key, custom.Key);
+        await picker.SelectCommand.ExecuteAsync(picker.Results[1]);
+        picker.CustomSpeciesId.Should().Be(custom.Private!.Entry.Id);
+        picker.Results.First().Key.Should().Be(custom.Key);
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.First());
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.First());
+        await RestartAsync();
+        picker = await OpenPickerAsync(_db);
+        picker.Results.Take(2).Select(r => r.Key).Should().Equal(custom.Key, fish.Key);
+        picker.Results.Should().OnlyContain(r => !r.Favourite);
+        picker.Query = "gös";
+        picker.Results.Select(r => r.Key).Should().OnlyHaveUniqueItems().And.Contain([custom.Key, fish.Key]);
+    }
+
+    /// <summary>Even a broad alias search can reach every matching identity.</summary>
+    [Fact]
+    public async Task More_ExposesAllMatchesAndResetsOnSearch()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "a";
+        var matches = Catchlogr.Application.Services.FishCatalogue.Search("a");
+        picker.HasMore.Should().BeTrue();
+        for (var i = 0; i < matches.Count && picker.HasMore; i++)
+            picker.MoreCommand.Execute(null);
+        picker.Results.Select(r => r.Key).Should().Equal(matches.Select(f => f.Id));
+        var last = picker.Results.Last();
+        await picker.ToggleFavouriteCommand.ExecuteAsync(last);
+        picker.Results.First().Key.Should().Be(last.Key);
+        picker.Query = "zander";
+        picker.Results.Single().Fish!.Scientific.Should().Be("Sander lucioperca");
+    }
+
+    /// <summary>A failed preference write leaves the visible state truthful and can be retried.</summary>
+    [Fact]
+    public async Task Favourite_RetriesAfterStorageFailure()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "zander";
+        await _db.Connection.ExecuteAsync("CREATE TRIGGER unavailable BEFORE INSERT ON SpeciesPreference BEGIN SELECT RAISE(ABORT, 'busy'); END");
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+        picker.PrivateError.Should().NotBeNull();
+        picker.Results.Single().Favourite.Should().BeFalse();
+        await _db.Connection.ExecuteAsync("DROP TRIGGER unavailable");
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+        picker.PrivateError.Should().BeNull();
+        picker.Results.Single().Favourite.Should().BeTrue();
+    }
+
+    /// <summary>Do not guess pin status when history is unavailable. Reopening restores it.</summary>
+    [Fact]
+    public async Task Favourite_ReadFailureKeepsSearchAndRecovers()
+    {
+        await _db.ActivateAsync(_user, _ct);
+        var picker = await OpenPickerAsync(_db);
+        picker.Query = "zander";
+        await picker.ToggleFavouriteCommand.ExecuteAsync(picker.Results.Single());
+        await _db.Connection.ExecuteAsync("ALTER TABLE SpeciesPreference RENAME TO Unavailable");
+        await picker.RefreshCommand.ExecuteAsync(null);
+        picker.Query = "Perca lucioperca";
+        picker.ReadError.Should().NotBeNull();
+        picker.CanFavourite.Should().BeFalse();
+        picker.Results.Single().Fish!.Name.Should().Be("gös");
+        await _db.Connection.ExecuteAsync("ALTER TABLE Unavailable RENAME TO SpeciesPreference");
+        await picker.RefreshCommand.ExecuteAsync(null);
+        picker.ReadError.Should().BeNull();
+        picker.Results.Single().Favourite.Should().BeTrue();
+        picker.Query = "";
+        picker.MoreCommand.Execute(null);
+        picker.Results.Count.Should().BeGreaterThan(8);
+        await picker.SelectCommand.ExecuteAsync(picker.Results.First());
+        picker.Results.Should().HaveCount(8);
+    }
+
     private async Task RestartAsync()
     {
         await _db.CloseAsync(_ct);
@@ -217,6 +338,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         var before = (await _catches.GetByIdAsync(id, _ct))!;
         var metadata = new SyncMetadataRepository(_db);
         await metadata.CommitCatchesAsync([], Exact, _ct);
+        await _db.Connection.ExecuteAsync("DROP TABLE SpeciesPreference");
         await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN CustomSpeciesId");
         await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN SpeciesId");
         await _db.Connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN OriginalSpecies");
@@ -230,7 +352,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         form.Picker.SpeciesId.Should().BeNull();
         await form.SaveCommand.ExecuteAsync(null);
         (await _catches.GetByIdAsync(id, _ct))!.LocalRevision.Should().Be(before.LocalRevision);
-        form.Picker.SelectCommand.Execute(form.Picker.Results.Single(f => f.Scientific == "Coregonus albula"));
+        await form.Picker.SelectCommand.ExecuteAsync(form.Picker.Results.Single(f => f.Fish != null && f.Fish.Scientific == "Coregonus albula"));
         await form.SaveCommand.ExecuteAsync(null);
         await RestartAsync();
         var saved = (await _catches.GetByIdAsync(id, _ct))!;
@@ -243,7 +365,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         var reopened = await EditAsync(id);
         reopened.Picker.Selection.Should().Contain("Coregonus albula");
         reopened.Picker.Query = "benlöja";
-        reopened.Picker.SelectCommand.Execute(reopened.Picker.Results.First());
+        await reopened.Picker.SelectCommand.ExecuteAsync(reopened.Picker.Results.First());
         await reopened.SaveCommand.ExecuteAsync(null);
         var corrected = (await _catches.GetByIdAsync(id, _ct))!;
         corrected.SpeciesId.Should().EndWith(":206120");
@@ -257,10 +379,11 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         await _db.ActivateAsync(_user, _ct);
         var trip = await _trips.AddAsync(new() { Name = "Coast", StartTime = Exact }, _ct);
         var form = new AddEditCatchViewModel(Substitute.For<IAppInteraction>(), Substitute.For<IAppNavigator>(),
-            new(_catches, _trips, new CustomSpeciesStore(_db)), Substitute.For<IPhotoCaptureService>());
+            new(_catches, _trips, new CustomSpeciesStore(_db), new SpeciesPreferences(_db)), Substitute.For<IPhotoCaptureService>());
         form.ApplyQueryAttributes(new Dictionary<string, object> { ["tripLocalId"] = trip });
+        await form.Picker.RefreshCommand.ExecutionTask!;
         form.Picker.Query = "Atlantic mackerel";
-        form.Picker.SelectCommand.Execute(form.Picker.Results.Single());
+        await form.Picker.SelectCommand.ExecuteAsync(form.Picker.Results.Single());
         await form.SaveCommand.ExecuteAsync(null);
         await RestartAsync();
         var saved = (await _catches.GetAllAsync(_ct)).Single();
@@ -282,7 +405,7 @@ public sealed class SpeciesEditTests : IAsyncDisposable
         await _catches.UpdateAsync(newer, _ct);
         form.Note = "Keep";
         form.Picker.Query = "zander";
-        form.Picker.SelectCommand.Execute(form.Picker.Results.First());
+        await form.Picker.SelectCommand.ExecuteAsync(form.Picker.Results.First());
         form.Picker.UndoCommand.Execute(null);
         await form.SaveCommand.ExecuteAsync(null);
         var saved = (await _catches.GetByIdAsync(id, _ct))!;

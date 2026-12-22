@@ -32,6 +32,9 @@ public static class FishCatalogue
         return new(row.Name, name ?? scientific, scientific);
     }
 
+    /// <summary>Browse all accepted identities without entering a search term.</summary>
+    public static IEnumerable<CatalogueFish> All => Species.Values;
+
     /// <summary>Resolve only an accepted source identifier, never infer one from text.</summary>
     public static CatalogueFish? Find(string id) => Species.GetValueOrDefault(id);
 

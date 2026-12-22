@@ -32,6 +32,7 @@ public static class MobileCoreServiceCollectionExtensions
         services.AddTransient<IFishingTripLocalRepository, FishingTripLocalRepository>();
         services.AddTransient<ICatchLocalRepository, CatchLocalRepository>();
         services.AddTransient<ICustomSpeciesStore, CustomSpeciesStore>();
+        services.AddTransient<ISpeciesPreferences, SpeciesPreferences>();
         services.AddTransient<CustomSpeciesSync>();
         services.AddTransient<ISyncMetadataRepository, SyncMetadataRepository>();
         services.AddSingleton<IPhotoCaptureService, PhotoCaptureService>();

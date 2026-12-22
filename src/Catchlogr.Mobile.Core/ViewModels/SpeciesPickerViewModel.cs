@@ -15,13 +15,21 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
 {
     private readonly ICustomSpeciesStore? _store;
     private readonly IAppInteraction? _ui;
+    private readonly ISpeciesPreferences? _preferences;
+    private readonly Dictionary<string, SpeciesPreference> _history = new();
+    private readonly SemaphoreSlim _writes = new(1, 1);
+    private SpeciesResult[] _matches = [];
+    private const int PageSize = 8;
+    private int _limit = PageSize;
     private object? _editingScope;
 
     /// <summary>Observe account closure without keeping discarded pages alive.</summary>
-    public SpeciesPickerViewModel(ICustomSpeciesStore? store = null, IAppInteraction? ui = null)
+    public SpeciesPickerViewModel(ICustomSpeciesStore? store = null, IAppInteraction? ui = null,
+        ISpeciesPreferences? preferences = null)
     {
         _store = store;
         _ui = ui;
+        _preferences = preferences;
         WeakReferenceMessenger.Default.Register<SpeciesPickerViewModel, AccountClosed>(this,
             static (picker, closed) => picker.AccountClosed(closed.Scope));
     }
@@ -39,10 +47,16 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     {
         if (_editingScope != scope) return;
         _version++;
-        _editingScope = _scope = null;
+        _editingScope = null;
+        _privateReady = false;
+        _reading = false;
         _choices = [];
+        _history.Clear();
+        CanFavourite = false;
+        ReadError = null;
         PrivateError = null;
         Load(null);
+        UpdateResults();
         Invalidated?.Invoke();
     }
 
@@ -50,16 +64,25 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     private PrivateChoice? _private;
     private Guid? _loadedCustom;
     private List<PrivateChoice> _choices = [];
-    private object? _scope;
+    private bool _privateReady;
+    private bool _reading;
     private int _version;
     private int _searchVersion;
-    private bool Current => _scope is not null && _scope == _store?.Scope;
+    private bool Current => _editingScope is not null && _editingScope == _store?.Scope;
     private bool LoadedIdentity => _loadedId is not null || _loadedCustom is not null;
     private bool IsCurrent(int version) => version == _version && Current;
 
-    /// <summary>Account choices matching the search, including names identical to accepted taxa.</summary>
+    /// <summary>Hide favourite controls until the saved state is known.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<PrivateChoice> PrivateResults { get; private set; } = [];
+    public partial bool CanFavourite { get; private set; }
+
+    /// <summary>Keep read failures visible while the user continues searching.</summary>
+    [ObservableProperty]
+    public partial string? ReadError { get; private set; }
+
+    /// <summary>Offer the next page without discarding earlier matches.</summary>
+    [ObservableProperty]
+    public partial bool HasMore { get; private set; }
 
     /// <summary>Show creation only while searching in an active account.</summary>
     [ObservableProperty]
@@ -74,39 +97,65 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     {
         var version = ++_version;
         var scope = _editingScope = _store?.Scope;
-        _scope = null;
+        _reading = scope is not null;
+        _privateReady = false;
         _choices = [];
+        _history.Clear();
+        CanFavourite = false;
+        ReadError = null;
         PrivateError = null;
-        SearchPrivate(Query);
+        UpdateResults();
         if (scope is null) return;
         try
         {
-            var rows = await _store!.ListAsync(ct);
-            if (version != _version || scope != _store.Scope) return;
-            _scope = scope;
-            _choices = rows.ConvertAll(row => new PrivateChoice(row));
-            OnQueryChanged(Query);
+            await LoadChoicesAsync(version, ct);
+            if (IsCurrent(version)) await LoadPreferencesAsync(scope, version, ct);
         }
-        catch (Exception) when (!ct.IsCancellationRequested)
+        finally
         {
-            if (version == _version) PrivateError = "Could not read private species. Reopen this catch to retry.";
+            if (version == _version)
+            {
+                _reading = false;
+                UpdateResults();
+            }
         }
     }
 
-    private void SearchPrivate(string value)
+    private async Task LoadChoicesAsync(int version, CancellationToken ct)
     {
-        var term = value.Trim().Normalize();
-        ShowCreate = term.Length > 0 && Current;
-        PrivateResults = ShowCreate
-            ? _choices.Where(c => c.Entry.Name.Normalize().Contains(term, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(c => c.Entry.Name).ThenBy(c => c.Entry.Id).ToArray()
-            : [];
+        try
+        {
+            var rows = await _store!.ListAsync(ct);
+            if (!IsCurrent(version)) return;
+            _choices = rows.ConvertAll(row => new PrivateChoice(row));
+            _privateReady = true;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            if (IsCurrent(version)) ReadError = "Could not read private species. Reopen this catch to retry.";
+        }
+    }
+
+    private async Task LoadPreferencesAsync(object scope, int version, CancellationToken ct)
+    {
+        if (_preferences is null) return;
+        try
+        {
+            var entries = await _preferences.ReadAsync(scope, ct);
+            if (!IsCurrent(version)) return;
+            foreach (var entry in entries) _history.TryAdd(entry.Key, entry);
+            CanFavourite = true;
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            if (IsCurrent(version)) ReadError = "Could not read all picker data. Reopen this catch to retry.";
+        }
     }
 
     [RelayCommand]
     private async Task CreatePrivateAsync(CancellationToken ct)
     {
-        if (!Current) return;
+        if (!_privateReady || !Current) return;
         if (PrivateSpeciesName.Normalize(Query) is not string name)
         {
             PrivateError = "Enter a name with a letter, up to 100 characters.";
@@ -121,8 +170,9 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
             await _store!.AddAsync(choice.Entry, ct);
             if (!IsCurrent(version)) return;
             _choices.Add(choice);
-            if (search == _searchVersion) SelectPrivate(choice);
-            else SearchPrivate(Query);
+            if (search == _searchVersion)
+                await ChooseAsync(new SpeciesResult(null, choice, _history), ct);
+            else UpdateResults();
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
@@ -131,12 +181,31 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SelectPrivate(PrivateChoice choice)
+    private async Task ToggleFavouriteAsync(SpeciesResult result, CancellationToken ct)
     {
-        if (_scope != _store?.Scope || !_choices.Contains(choice)) return;
-        _private = choice;
-        _chosen = null;
-        CommitChoice();
+        if (!Results.Contains(result)) return;
+        await RememberAsync(result.Key, !result.Favourite, ct);
+    }
+
+    private async Task RememberAsync(string key, bool? favourite, CancellationToken ct)
+    {
+        if (!CanFavourite || _preferences is null) return;
+        var version = _version;
+        await _writes.WaitAsync(ct);
+        try
+        {
+            if (!IsCurrent(version)) return;
+            var state = await _preferences.UpdateAsync(_editingScope!, key, favourite, ct);
+            if (!IsCurrent(version)) return;
+            _history[key] = state;
+            PrivateError = null;
+            UpdateResults();
+        }
+        catch (Exception) when (!ct.IsCancellationRequested)
+        {
+            if (IsCurrent(version)) PrivateError = "Could not update favourites and recents. Try again.";
+        }
+        finally { _writes.Release(); }
     }
 
     private string? _loadedOriginal;
@@ -149,7 +218,7 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
 
     /// <summary>Ranked candidates including scientific names for disambiguation.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<CatalogueFish> Results { get; private set; } = [];
+    public partial IReadOnlyList<SpeciesResult> Results { get; private set; } = [];
 
     /// <summary>Search guidance for partial or unmatched terms.</summary>
     [ObservableProperty]
@@ -179,13 +248,33 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     {
         _searchVersion++;
         PrivateError = null;
-        SearchPrivate(value);
-        var matches = FishCatalogue.Search(value);
-        Results = matches.Take(8).ToArray();
-        Hint = matches.Count switch
+        _limit = PageSize;
+        UpdateResults();
+    }
+
+    private void UpdateResults()
+    {
+        ShowCreate = _privateReady && Current && !string.IsNullOrWhiteSpace(Query);
+        _matches = _reading ? [] : SpeciesResult.Rank(Query, _choices, _history);
+        ShowResults();
+    }
+
+    [RelayCommand]
+    private void More()
+    {
+        _limit += PageSize;
+        ShowResults();
+    }
+
+    private void ShowResults()
+    {
+        Results = _matches.Take(_limit).ToArray();
+        HasMore = _matches.Length > _limit;
+        Hint = _matches.Length switch
         {
-            0 when PrivateResults.Count == 0 && !string.IsNullOrWhiteSpace(value) => "No match. Try another name or clear the search.",
-            > 8 => $"Showing 8 of {matches.Count}. Type more to narrow the list.",
+            0 when _reading => "Loading fish…",
+            0 => "No match. Try another name or clear the search.",
+            _ when HasMore => $"Showing {_limit} of {_matches.Length}. Type more to narrow the list.",
             _ => null
         };
     }
@@ -202,18 +291,21 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Select(CatalogueFish fish)
+    private async Task SelectAsync(SpeciesResult result, CancellationToken ct)
     {
-        _chosen = fish;
-        _private = null;
-        CommitChoice();
+        if (!Results.Contains(result)) return;
+        if (_editingScope != _store?.Scope) return;
+        await ChooseAsync(result, ct);
     }
 
-    private void CommitChoice()
+    private async Task ChooseAsync(SpeciesResult result, CancellationToken ct)
     {
+        _chosen = result.Fish;
+        _private = result.Private;
         if (!LoadedIdentity && _loadedText.Length > 0)
             Original ??= _loadedText;
         ResetSearch();
+        await RememberAsync(result.Key, null, ct);
     }
 
     /// <summary>Show undo only for a selection made during this edit.</summary>
@@ -230,6 +322,11 @@ public sealed partial class SpeciesPickerViewModel : ObservableObject
 
     private void ResetSearch()
     {
+        if (Query.Length == 0 && _limit > PageSize)
+        {
+            _limit = PageSize;
+            ShowResults();
+        }
         Query = string.Empty;
         OnPropertyChanged(nameof(CustomSpeciesId));
         OnPropertyChanged(nameof(SpeciesId));

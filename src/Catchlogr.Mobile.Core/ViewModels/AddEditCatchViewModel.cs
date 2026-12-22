@@ -124,7 +124,7 @@ public partial class AddEditCatchViewModel : BaseViewModel
         CatchEditorData data,
         IPhotoCaptureService photoCaptureService)
     {
-        Picker = new(data.Choices, interaction);
+        Picker = new(data.Choices, interaction, data.Preferences);
         Picker.Invalidated += DiscardAccount;
         _interaction = interaction;
         _navigator = navigator;

@@ -170,8 +170,20 @@ closed. See [trip lifecycle](SYNC_STRATEGY.md#trip-lifecycle) for storage and co
 
 From trip details, choose **Add Catch** or tap a saved catch. Search the
 [embedded Swedish fish catalogue](../catalogue/README.md) in Swedish, English
-or scientific names. Exact terms precede prefixes and substrings. The picker
-shows up to eight catalogue candidates at a time. Narrow longer lists by typing more.
+or scientific names. With search empty, browse all fish by label. Use
+**Favourite** or **Unfavourite** beside a catalogue or private fish. Favourites
+come first, then other recent selections, then unused choices. Within each
+group, the latest explicit selection comes first, even if you undo it or
+cancel the catch. Removing a favourite keeps its selection history. Searching
+filters all choices, including aliases, before applying the same priorities.
+Within equal priority, private matches precede catalogue matches and exact
+catalogue terms precede prefixes and substrings. Choose **Show more fish** to
+reveal another eight matches or narrow the search.
+
+SQLite activation adds an empty SpeciesPreference table to each account and
+backend database. Pins and selection order stay on this device. Existing catch
+text does not seed suggestions. Reopen the catch to retry a failed read.
+A failed preference write leaves the selection usable and reports the error.
 Choose a result using its scientific name, especially for collisions such as
 löja. **Undo selection** restores the previous choice before saving.
 To reuse a missing name, type it in search and choose **Save as new private

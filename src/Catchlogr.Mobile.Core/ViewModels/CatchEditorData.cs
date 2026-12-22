@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Sync.Abstractions;
 
 namespace Catchlogr.Mobile.Core.ViewModels;
@@ -6,4 +7,5 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 public sealed record CatchEditorData(
     ICatchLocalRepository Catches,
     IFishingTripLocalRepository Trips,
-    ICustomSpeciesStore Choices);
+    ICustomSpeciesStore Choices,
+    ISpeciesPreferences? Preferences = null);
