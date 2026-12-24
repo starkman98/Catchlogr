@@ -59,8 +59,10 @@ local commands and test limitations.
 Only pushes to `starkman98/hosted-android-pilot` trigger
 `.github/workflows/hosted-android-pilot.yml`. Each trial provisions KVM, a Pixel 6
 API 36 AVD with an emulated rear camera, and the build and automation tools on
-a fresh standard Ubuntu 24.04 runner. It runs the same full `tests/e2e/ci.py`
-journey described below, with its own concurrency group and a 45-minute job
+a fresh standard Ubuntu 24.04 runner. The pilot boots the emulator before the
+build, checks the package service, sets density and dismisses the keyguard.
+The same full `tests/e2e/ci.py`
+journey described below reuses the device, with its own concurrency group and a 45-minute job
 limit. Only `result.json` is uploaded for one day when available. The pilot
 adds no pull request check or deployment path.
 

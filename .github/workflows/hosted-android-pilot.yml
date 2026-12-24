@@ -22,15 +22,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check host and reserve space for Android and Compose
+      - name: Check KVM and Docker
         run: |
           test -c /dev/kvm
           sudo chown "$(id -u)" /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           docker compose version
           docker info --format '{{.ServerVersion}}'
-          df -h /
-          sudo rm -rf /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup
           df -h /
       - uses: actions/setup-java@v5
         with:
@@ -74,7 +72,38 @@ jobs:
           df -h /
       - name: Run full isolated Android E2E
         id: suite
-        run: python3 tests/e2e/ci.py
+        shell: bash
+        run: |
+          adb version
+          emulator -avd catchlogr-api36 -port 5554 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -lowram \
+            -memory 1536 -cores 2 -no-snapshot -no-metrics -read-only \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          device=(adb -s emulator-5554)
+          deadline=$((SECONDS + 180))
+          until [[ "$(timeout 10 "${device[@]}" shell getprop sys.boot_completed 2>/dev/null)" == 1 ]] &&
+            timeout 10 "${device[@]}" shell pm path android | grep -q '^package:'; do
+            kill -0 "$pid"
+            if (( SECONDS >= deadline )); then echo 'Android boot or package service unavailable'; exit 1; fi
+            sleep 2
+          done
+          "${device[@]}" emu avd name | tr -d '\r' | grep -Fx catchlogr-api36
+          "${device[@]}" shell wm density 280
+          "${device[@]}" shell svc power stayon true
+          "${device[@]}" shell wm dismiss-keyguard
+          python3 tests/e2e/ci.py
+      - name: Report only known failure categories
+        if: failure() && steps.suite.outcome == 'failure'
+        run: |
+          for marker in 'device offline' 'device not found' 'service not running' \
+            'Settings app is not running' 'instrumentation process cannot be initialized' \
+            'never started' 'Cannot start the' 'INSTALL_FAILED' 'socket hang up' 'timed out'; do
+            if grep -Fqi "$marker" artifacts/e2e/*/host.log 2>/dev/null; then
+              echo "Host log matched: $marker"
+            fi
+          done
       - name: Upload scenario result
         if: always() && steps.suite.outcome != 'skipped'
         uses: actions/upload-artifact@v6
