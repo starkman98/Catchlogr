@@ -1,6 +1,6 @@
 # CI/CD
 
-Catchlogr uses three GitHub Actions workflows. The ordinary pull-request test and
+The ordinary pull-request test and
 documentation jobs use a self-hosted Linux runner labelled `self-hosted`, `linux`, `x64`, and
 `catchlogr`.
 
@@ -8,6 +8,7 @@ documentation jobs use a self-hosted Linux runner labelled `self-hosted`, `linux
 
 ```mermaid
 flowchart TD
+    Pilot["Push to starkman98/hosted-android-pilot"] --> Hosted["GitHub-hosted Ubuntu: full Android E2E"]
     Feature["feature/*"] -->|Pull request and checks| Dev[dev]
     Dev -->|Eligible push or manual deployment| Deploy["Deploy Dev workflow"]
     Deploy --> Tests["Unit and API integration tests"]
@@ -52,6 +53,16 @@ The self-hosted runner supplies the .NET SDK; its jobs report dotnet --info
 instead of installing an SDK. Mobile tests reference Mobile.Core; The ordinary CI workflow does not
 build the MAUI shell or validate device UI. See [Validation](VALIDATION.md) for
 local commands and test limitations.
+
+## Hosted Android pilot
+
+Only pushes to `starkman98/hosted-android-pilot` trigger
+`.github/workflows/hosted-android-pilot.yml`. Each trial provisions KVM, a Pixel 6
+API 36 AVD with an emulated rear camera, and the build and automation tools on
+a fresh standard Ubuntu 24.04 runner. It runs the same full `tests/e2e/ci.py`
+journey described below, with its own concurrency group and a 45-minute job
+limit. Only `result.json` is uploaded for one day when available. The pilot
+adds no pull request check or deployment path.
 
 ## Android E2E CI
 

@@ -1,0 +1,80 @@
+name: Hosted Android pilot
+
+on:
+  push:
+    branches: [starkman98/hosted-android-pilot]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-android-pilot
+  cancel-in-progress: false
+
+jobs:
+  hosted-android:
+    if: github.repository == 'starkman98/Catchlogr' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      E2E_RECORD_VIDEO: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check host and reserve space for Android and Compose
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          docker compose version
+          docker info --format '{{.ServerVersion}}'
+          df -h /
+          sudo rm -rf /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup
+          df -h /
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      - name: Install Android workload
+        run: |
+          dotnet --version
+          dotnet workload install maui-android --skip-manifest-update
+      - name: Provision dedicated emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-36;google_apis;x86_64'
+          "$tools/sdkmanager" 'platform-tools' emulator 'platforms;android-36' 'build-tools;36.0.0' "$image"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          "$tools/avdmanager" create avd --name catchlogr-api36 --package "$image" --device pixel_6 <<< no
+          config="$HOME/.android/avd/catchlogr-api36.avd/config.ini"
+          sed -i '/^hw.camera.back *=/d' "$config"
+          echo 'hw.camera.back=emulated' >> "$config"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install automation clients and server
+        run: |
+          npm install --global appium@3.9.0
+          appium driver install uiautomator2@8.7.3
+          npm ci --prefix tests/e2e
+          tests/e2e/node_modules/.bin/playwright install --with-deps chromium
+          df -h /
+      - name: Run full isolated Android E2E
+        id: suite
+        run: python3 tests/e2e/ci.py
+      - name: Upload scenario result
+        if: always() && steps.suite.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hosted-android-result
+          path: artifacts/e2e/*/result.json
+          if-no-files-found: warn
+          retention-days: 1
