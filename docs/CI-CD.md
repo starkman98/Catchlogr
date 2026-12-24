@@ -59,10 +59,10 @@ local commands and test limitations.
 Only pushes to `starkman98/hosted-android-pilot` trigger
 `.github/workflows/hosted-android-pilot.yml`. Each trial provisions KVM, a Pixel 6
 API 36 AVD with an emulated rear camera, and the build and automation tools on
-a fresh standard Ubuntu 24.04 runner. The pilot verifies the platform-tools
-36.0.2 archive checksum and uses that SDK copy of ADB throughout the run.
-It boots the emulator with `VirtioVsockPipe` disabled before the build,
-checks the package service, sets density and dismisses the keyguard. The full `tests/e2e/ci.py` journey below
+a fresh standard Ubuntu 24.04 runner. The pilot verifies archive checksums for
+emulator 37.2.13 and platform-tools 36.0.2 and uses that SDK copy of ADB
+throughout the run. It boots the emulator before the build, checks the package
+service, sets density and dismisses the keyguard. The full `tests/e2e/ci.py` journey below
 reuses the device and a loopback Appium server with continuous logcat capture
 disabled. The pilot has separate concurrency and a 45-minute job limit.
 

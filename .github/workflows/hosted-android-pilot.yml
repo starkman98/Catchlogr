@@ -48,6 +48,12 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-36;google_apis;x86_64'
           "$tools/sdkmanager" 'platform-tools' emulator 'platforms;android-36' 'build-tools;36.0.0' "$image"
+          # Match the tested Linux emulator build independently of runner image updates.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/emulator-linux_x64-16740729.zip -o emulator.zip
+          echo 'cbc7c3cfb83220b8a0f9c513fdab557712e74d339ec19ddffa43f23350ae9bdd  emulator.zip' | sha256sum -c -
+          mv "$ANDROID_HOME/emulator" emulator-original
+          unzip -q emulator.zip -d "$ANDROID_HOME"
           "$ANDROID_HOME/emulator/emulator" -accel-check
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -88,7 +94,7 @@ jobs:
         run: |
           adb version
           emulator -avd catchlogr-api36 -port 5554 -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -feature -VirtioVsockPipe -lowram \
+            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -lowram \
             -memory 1536 -cores 2 -no-snapshot -no-metrics -read-only \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
