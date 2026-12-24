@@ -482,10 +482,10 @@ package processing. If installation fails, compare the transfer and package
 manager output with the local ADB transport log and teardown time. Emulator
 shutdown can also cause a transport disconnect.
 
-On Linux with `/proc/pressure/io`, a newly launched emulator gets 15 seconds
+On Linux with `/proc/pressure/io`, a newly launched emulator gets 60 seconds
 after density setup. The runner then checks full I/O pressure (`avg10`) every
 five seconds and blocks installation if it stays at or above 10% through
-60 seconds. Check the effective user quota on `/tmp` as well as free space.
+180 seconds. Check the effective user quota on `/tmp` as well as free space.
 On agent-server the read-only emulator wrote temporary QCOW2 overlays under
 `/tmp/android-agent` even with `TMPDIR` set. One install consumed about
 450 MiB. Check for abandoned overlays under the host lock before retrying,

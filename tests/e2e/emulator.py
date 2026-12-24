@@ -59,12 +59,12 @@ def wait_for_boot_io():
     if not pressure.is_file():
         return
     print("Waiting for emulator boot I/O to settle...", flush=True)
-    time.sleep(15)
-    for attempt in range(10):
+    time.sleep(60)
+    for elapsed in range(60, 181, 5):
         full = next((line for line in pressure.read_text().splitlines() if line.startswith("full ")), "")
         if not full or float(full.split("avg10=")[1].split()[0]) < 10:
             return
-        if attempt < 9:
+        if elapsed < 180:
             time.sleep(5)
     raise BlockedError("Host I/O pressure remained high after emulator boot")
 

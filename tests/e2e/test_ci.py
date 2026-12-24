@@ -16,11 +16,13 @@ class HostOwnershipTests(unittest.TestCase):
         with patch.object(emulator, "Path") as path, patch.object(emulator.time, "sleep") as sleep:
             path.return_value.read_text.side_effect = [busy, quiet]
             emulator.wait_for_boot_io()
-            self.assertEqual([call.args[0] for call in sleep.call_args_list], [15, 5])
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [60, 5])
+            sleep.reset_mock()
             path.return_value.read_text.side_effect = None
             path.return_value.read_text.return_value = busy
             with self.assertRaisesRegex(emulator.BlockedError, "I/O pressure"):
                 emulator.wait_for_boot_io()
+            self.assertEqual(sum(call.args[0] for call in sleep.call_args_list), 180)
 
     def test_appium_timeout_does_not_allocate_an_emulator(self):
         with patch.object(emulator, "emulator_ready", side_effect=[False, True]), \
