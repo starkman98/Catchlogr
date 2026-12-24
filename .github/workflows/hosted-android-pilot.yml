@@ -60,6 +60,18 @@ jobs:
           sed -i '/^hw.camera.back *=/d' "$config"
           echo 'hw.camera.back=emulated' >> "$config"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx catchlogr-api36
+          grep '^Pkg.Revision=' "$ANDROID_HOME"/{emulator,system-images/android-36/google_apis/x86_64}/source.properties
+      - name: Use one verified platform-tools version for the SDK, Appium and harness
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-tools_r36.0.2-linux.zip -o tools.zip
+          echo '3afdea91441815ab41254193df0343d92c1b1c0d0237165c3a345c8af8891c31  tools.zip' | sha256sum -c -
+          mv "$ANDROID_HOME/platform-tools" platform-tools-original
+          unzip -q tools.zip -d "$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          test "$(command -v adb)" = "$ANDROID_HOME/platform-tools/adb"
+          adb version
+          adb start-server
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -80,7 +92,11 @@ jobs:
             -memory 1536 -cores 2 -no-snapshot -no-metrics -read-only \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          cleanup() {
+            if [[ -n "${monitor:-}" ]]; then kill "$monitor" 2>/dev/null || true; fi
+            kill "$pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
           device=(adb -s emulator-5554)
           deadline=$((SECONDS + 180))
           until [[ "$(timeout 10 "${device[@]}" shell getprop sys.boot_completed 2>/dev/null)" == 1 ]] &&
@@ -93,7 +109,40 @@ jobs:
           "${device[@]}" shell wm density 280
           "${device[@]}" shell svc power stayon true
           "${device[@]}" shell wm dismiss-keyguard
-          python3 tests/e2e/ci.py
+          # Never print raw device identifiers, Android output or Appium messages.
+          boot=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+          server=$(pgrep -xo adb)
+          test "$(readlink "/proc/$server/exe")" = "$ANDROID_HOME/platform-tools/adb"
+          # Subscribe to ADB changes without starting a replacement server during a failure.
+          python3 -u - <<'PYTHON' &
+          import socket
+          with socket.create_connection(("127.0.0.1", 5037)) as sock:
+              sock.sendall(b"0012host:track-devices")
+              stream = sock.makefile("rb")
+              if stream.read(4) != b"OKAY":
+                  raise SystemExit("ADB tracking unavailable")
+              while size := stream.read(4):
+                  devices = stream.read(int(size, 16)).splitlines()
+                  state = next((row.split(b"\t")[1] for row in devices if row.startswith(b"emulator-5554\t")), b"absent")
+                  print("ADB transport", state.decode() if state in (b"device", b"offline", b"absent", b"unauthorized") else "other")
+              print("ADB tracking connection closed")
+          PYTHON
+          monitor=$!
+          status=0
+          python3 tests/e2e/ci.py || status=$?
+          if kill -0 "$pid" 2>/dev/null; then echo 'Emulator alive'; else echo 'Emulator exited'; fi
+          if kill -0 "$server" 2>/dev/null; then echo 'Original ADB server alive'; else echo 'ADB server exited'; fi
+          if [[ -n "$boot" ]] && current=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null); then
+            if [[ "$boot" == "$current" ]]; then echo 'Guest boot unchanged'; else echo 'Guest rebooted'; fi
+          else
+            echo 'Guest boot unreadable'
+          fi
+          if timeout 5 "${device[@]}" shell pm path android 2>/dev/null | grep -q '^package:'; then
+            echo 'Package service ready'
+          else
+            echo 'Package service unavailable'
+          fi
+          exit "$status"
       - name: Report only known failure categories
         if: failure() && steps.suite.outcome == 'failure'
         run: |
@@ -111,4 +160,4 @@ jobs:
           name: hosted-android-result
           path: artifacts/e2e/*/result.json
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 7
