@@ -32,8 +32,8 @@ public sealed class LocalDatabaseAccountIsolationTests
             await tripRepository.AddAsync(
                 new FishingTripLocalEntity { Name = "First user's trip" },
                 TestContext.Current.CancellationToken);
-            await metadataRepository.SetLastSyncAsync(
-                SyncEntityType.FishingTrip,
+            await metadataRepository.CommitTripsAsync(
+                [],
                 firstSyncUtc,
                 TestContext.Current.CancellationToken);
 
@@ -97,6 +97,71 @@ public sealed class LocalDatabaseAccountIsolationTests
         finally
         {
             DeleteTemporaryRoot(rootDirectory);
+        }
+    }
+
+    /// <summary>Upgrading pre-key tables assigns pending creates once and keeps linked data intact.</summary>
+    [Fact]
+    public async Task ActivateAsync_LegacyCreates_KeepKeysAcrossRestart()
+    {
+        var root = CreateTemporaryRoot();
+        var user = Guid.NewGuid();
+        var linked = Guid.NewGuid().ToString();
+        var database = CreateDatabase(root);
+        var ct = TestContext.Current.CancellationToken;
+        var cursor = new DateTime(2025, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        try
+        {
+            await database.ActivateAsync(user, ct);
+            var connection = database.Connection;
+            await connection.ExecuteAsync("ALTER TABLE CatchLocalEntity DROP COLUMN IsPhotoRemovalPending");
+            foreach (var table in new[] { "FishingTripLocalEntity", "CatchLocalEntity" })
+            {
+                await connection.ExecuteAsync($"DROP INDEX {table}_ClientCreateId");
+                await connection.ExecuteAsync($"ALTER TABLE {table} DROP COLUMN ClientCreateId");
+                await connection.ExecuteAsync($"ALTER TABLE {table} DROP COLUMN LocalRevision");
+            }
+            await connection.ExecuteAsync("INSERT INTO FishingTripLocalEntity (Id,Name,IsDirty,IsDeleted) VALUES (7,'Lake',1,0)");
+            await connection.ExecuteAsync("INSERT INTO FishingTripLocalEntity (Id,ServerId,IsDirty,IsDeleted) VALUES (8,?,0,0)", linked);
+            await connection.ExecuteAsync("""
+                INSERT INTO CatchLocalEntity (FishingTripLocalId,Species,IsDirty,IsDeleted,LocalPhotoPath,IsPhotoUploadPending)
+                VALUES (7,'Pike',1,0,'fish.jpg',1),(7,'Pike',1,0,NULL,0)
+                """);
+            var linkedFish = Guid.NewGuid().ToString();
+            await connection.ExecuteAsync("""
+                INSERT INTO CatchLocalEntity (FishingTripLocalId,FishingTripServerId,ServerId,Species,IsDirty,IsDeleted)
+                VALUES (8,?,?,'Perch',0,0)
+                """, linked, linkedFish);
+            var metadata = new SyncMetadataRepository(database);
+            await metadata.CommitCatchesAsync([], cursor, ct);
+            await database.CloseAsync(ct);
+            await database.ActivateAsync(user, ct);
+            var trips = new FishingTripLocalRepository(database);
+            var catches = new CatchLocalRepository(database);
+            var tripKey = (await trips.GetByIdAsync(7, ct))!.ClientCreateId;
+            tripKey.Should().NotBeNull();
+            var keys = (await catches.GetByTripIdAsync(7, ct)).Select(c => c.ClientCreateId).ToArray();
+            keys.Should().HaveCount(2).And.NotContainNulls().And.OnlyHaveUniqueItems();
+
+            await database.CloseAsync(ct);
+            await database.ActivateAsync(user, ct);
+            (await trips.GetByIdAsync(7, ct))!.ClientCreateId.Should().Be(tripKey);
+            var original = await trips.GetByIdAsync(8, ct);
+            original!.ServerId.Should().Be(linked);
+            original.ClientCreateId.Should().BeNull();
+            var existing = (await catches.GetByTripIdAsync(8, ct)).Should().ContainSingle().Subject;
+            existing.FishingTripServerId.Should().Be(linked);
+            existing.ServerId.Should().Be(linkedFish);
+            existing.ClientCreateId.Should().BeNull();
+            var fish = await catches.GetByTripIdAsync(7, ct);
+            fish.Select(c => c.ClientCreateId).Should().BeEquivalentTo(keys);
+            fish.Should().ContainSingle(c => c.IsDirty && c.IsPhotoUploadPending && c.LocalPhotoPath == "fish.jpg");
+            (await metadata.GetLastSyncAsync(SyncEntityType.Catch, ct)).Should().Be(cursor);
+        }
+        finally
+        {
+            await database.CloseAsync(ct);
+            DeleteTemporaryRoot(root);
         }
     }
 

@@ -1,8 +1,10 @@
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Application.Interfaces;
+using Catchlogr.Application.Validators;
 using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Domain.Entities;
 using Catchlogr.Domain.Interfaces;
+using Catchlogr.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 
@@ -65,24 +67,25 @@ public class FishingTripService : IFishingTripService
     /// <inheritdoc/>
     public async Task<FishingTripResponse> CreateAsync(CreateFishingTripRequest request, CancellationToken ct = default)
     {
-        if (request.EndTime.HasValue && request.EndTime.Value <= request.StartTime)
-            throw new BusinessRuleException("EndTime must be after StartTime.");
+        ValidateTimes(new(request.StartTime, request.EndTime), request.IsActive, request.PlannedEndTime);
 
+        var userId = _currentUserContext.UserId;
         var trip = MapFromCreateToTrip(request);
-        trip.UserId = _currentUserContext.UserId;
+        trip.UserId = userId;
+        if (await ResolveStartAsync(trip, ct) is { } existing)
+            return MapFromTripToResponse(existing);
         trip.MoonPhase = _moonPhaseService.Calculate(trip.StartTime);
 
         await TryEnrichWeatherAsync(trip, ct);
 
-        await _repository.AddAsync(trip, ct);
+        trip = await _repository.AddAsync(trip, ct);
         return MapFromTripToResponse(trip);
     }
 
     /// <inheritdoc/>
     public async Task<FishingTripResponse> UpdateAsync(Guid id, UpdateFishingTripRequest request, CancellationToken ct = default)
     {
-        if (request.EndTime.HasValue && request.EndTime.Value <= request.StartTime)
-            throw new BusinessRuleException("EndTime must be after StartTime.");
+        ValidateTimes(new(request.StartTime, request.EndTime), request.IsActive, request.PlannedEndTime);
 
         var trip = await _repository.GetByIdAsync(id, _currentUserContext.UserId, ct)
             ?? throw new NotFoundException($"Trip {id} not found");
@@ -98,7 +101,7 @@ public class FishingTripService : IFishingTripService
             trip.MoonPhase.HasValue &&
             trip.StartTime != requestStartTimeUtc;
 
-        ApplyUpdate(trip, request);
+        await ApplyValidatedUpdateAsync(trip, request, ct);
 
         if (shouldRecalculateMoonPhase)
             trip.MoonPhase = _moonPhaseService.Calculate(trip.StartTime);
@@ -220,11 +223,15 @@ public class FishingTripService : IFishingTripService
         t.PressureHpa,
         t.WeatherSampleTimeUtc,
         t.WeatherProvider,
-        t.MoonPhase?.ToString());
+        t.MoonPhase?.ToString(),
+        t.ClientCreateId,
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static FishingTrip MapFromCreateToTrip(CreateFishingTripRequest request) => new()
     {
         Id = Guid.NewGuid(),
+        ClientCreateId = request.ClientCreateId,
         Name = request.Name,
         LocationName = request.LocationName,
         WaterTemp = request.WaterTemp,
@@ -232,6 +239,8 @@ public class FishingTripService : IFishingTripService
         Latitude = request.Latitude,
         Longitude = request.Longitude,
         StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc),
+        PlannedEndTime = PlanUtc(request.PlannedEndTime),
+        IsActive = request.IsActive ?? !request.EndTime.HasValue,
         EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
                 : null,
@@ -239,6 +248,50 @@ public class FishingTripService : IFishingTripService
         CreatedAt = DateTime.UtcNow,
         LastModified = DateTime.UtcNow
     };
+
+    private static DateTime? PlanUtc(DateTime? plan)
+        => plan is DateTime value ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : null;
+
+    private static void ValidateTimes(TripTimeBounds bounds, bool? active, DateTime? plan)
+    {
+        if (TripChronology.TimeError(bounds, active, plan, DateTime.UtcNow) is { } error)
+            throw new BusinessRuleException(error);
+    }
+
+    private async Task<FishingTrip?> ResolveStartAsync(FishingTrip trip, CancellationToken ct)
+    {
+        // Check the key after querying open rows so a concurrent winner can be replayed.
+        var blocked = await IsBlockedAsync(trip, ct);
+        if (trip.ClientCreateId is Guid key &&
+            await _repository.FindCreateAsync(new CreateIdentity(trip.UserId, key), ct) is { } existing)
+            return existing;
+        if (blocked)
+            throw PreviousTripConflict();
+        return null;
+    }
+
+    private async Task<bool> IsBlockedAsync(FishingTrip trip, CancellationToken ct)
+    {
+        if (trip.IsActive != true)
+            return false;
+        var flags = await _repository.GetOtherActivityFlagsAsync(trip.UserId, trip.Id, ct);
+        return flags.Any(active => active is true or null);
+    }
+
+    private static ResourceConflictException PreviousTripConflict()
+        => new("Resolve the previous trip before starting another.");
+
+    private async Task ApplyValidatedUpdateAsync(FishingTrip trip, UpdateFishingTripRequest request, CancellationToken ct)
+    {
+        if (request.IsActive == true && trip.IsActive == false)
+            throw new BusinessRuleException("An ended trip cannot be reopened.");
+        var changed = trip.StartTime != request.StartTime || trip.EndTime != request.EndTime;
+        ApplyUpdate(trip, request);
+        if (await IsBlockedAsync(trip, ct))
+            throw PreviousTripConflict();
+        if (changed && await _repository.ExcludesCatchesAsync(trip, ct))
+            throw new ResourceConflictException("Trip times must include all catches.");
+    }
 
     private static void ApplyUpdate(FishingTrip existing, UpdateFishingTripRequest request)
     {
@@ -249,6 +302,8 @@ public class FishingTripService : IFishingTripService
         existing.Latitude = request.Latitude;
         existing.Longitude = request.Longitude;
         existing.StartTime = DateTime.SpecifyKind(request.StartTime, DateTimeKind.Utc);
+        existing.IsActive = request.EndTime.HasValue ? false : request.IsActive ?? existing.IsActive;
+        existing.PlannedEndTime = PlanUtc(request.PlannedEndTime);
         existing.EndTime = request.EndTime.HasValue
             ? DateTime.SpecifyKind(request.EndTime.Value, DateTimeKind.Utc)
             : null;

@@ -13,6 +13,8 @@ public sealed class CreateFishingTripRequestValidator : AbstractValidator<Create
     /// </summary>
     public CreateFishingTripRequestValidator()
     {
+        RuleFor(x => x.ClientCreateId).NotEqual(Guid.Empty);
+
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Name is required")
             .MaximumLength(200).WithMessage("Name must be 200 characters or fewer.");

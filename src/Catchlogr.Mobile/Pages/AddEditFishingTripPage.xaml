@@ -10,14 +10,14 @@
     Title="{Binding Title}">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="6">
+        <VerticalStackLayout Style="{StaticResource Form}">
 
             <!--  Name  -->
-            <Label FontAttributes="Bold" Text="Name *" />
+            <Label Style="{StaticResource Field}" Text="Trip name *" />
             <Entry AutomationId="TripNameEntry" Placeholder="e.g. Morning session at the lake" Text="{Binding Name}" />
 
             <!--  Location  -->
-            <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Location" />
+            <Label Style="{StaticResource Field}" Text="Location" />
             <Entry AutomationId="TripLocationEntry" Placeholder="e.g. Lake Vänern" Text="{Binding LocationName}" />
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
@@ -49,7 +49,7 @@
                     IsVisible="{Binding IsSearchingLocation}"
                     VerticalOptions="Center"
                     WidthRequest="24" />
-                <Button
+                <Button Style="{StaticResource QuietAction}"
                     Grid.Column="2"
                     Command="{Binding ClearLocationCommand}"
                     HorizontalOptions="End"
@@ -58,22 +58,19 @@
                     Text="Clear coordinates" />
             </Grid>
             <Label
-                FontSize="12"
-                Opacity="0.7"
+                Style="{StaticResource Supporting}"
                 Text="{Binding LocationStatus}" />
             <Label
-                FontSize="10"
-                Opacity="0.6"
+                Style="{StaticResource Supporting}"
                 Text="Searching uses only the entered name, not your device position." />
             <Label
-                FontSize="12"
-                Opacity="0.7"
+                Style="{StaticResource Supporting}"
                 Text="{Binding LocationSearchStatus}" />
 
             <VerticalStackLayout
                 BindableLayout.ItemsSource="{Binding LocationSearchResults}"
                 IsVisible="{Binding HasLocationSearchResults}"
-                Spacing="6">
+                Spacing="8">
                 <BindableLayout.ItemTemplate>
                     <DataTemplate x:DataType="locationDtos:LocationSearchResult">
                         <Button
@@ -85,43 +82,57 @@
                 </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
             <Label
-                FontSize="10"
+                Style="{StaticResource Supporting}"
                 IsVisible="{Binding HasLocationSearchResults}"
-                Opacity="0.6"
                 Text="Search powered by LocationIQ · © OpenStreetMap contributors" />
 
             <!--  Start date + time  -->
-            <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Start Date" />
-            <DatePicker Date="{Binding StartDate}" />
+            <Label Style="{StaticResource Field}" Text="Start Date" />
+            <DatePicker SemanticProperties.Hint="Start date" Date="{Binding StartDate}" />
 
-            <Label FontAttributes="Bold" Margin="0,6,0,0" Text="Start Time" />
-            <TimePicker Time="{Binding StartTimeOfDay}" />
+            <Label Style="{StaticResource Field}" Text="Start Time" />
+            <TimePicker SemanticProperties.Hint="Start time" Time="{Binding StartTimeOfDay}" />
+
+            <VerticalStackLayout IsVisible="{Binding CanPlan}" Spacing="8">
+                <Grid ColumnDefinitions="Auto,*" Margin="{StaticResource SectionInset}" ColumnSpacing="8">
+                    <CheckBox AutomationId="TripHasPlan" IsChecked="{Binding HasPlan}" SemanticProperties.Description="Remind me at a planned end" />
+                    <Label Grid.Column="1" Text="Remind me at a planned end" VerticalOptions="Center" />
+                </Grid>
+                <VerticalStackLayout IsVisible="{Binding HasPlan}" Spacing="8">
+                    <DatePicker AutomationId="TripPlanDate" SemanticProperties.Hint="Planned end date" Date="{Binding PlanDate}" />
+                    <TimePicker AutomationId="TripPlanTime" SemanticProperties.Hint="Planned end time" Time="{Binding PlanTime}" />
+                    <Label Text="A reminder only. Your trip stays active until you end it." Style="{StaticResource Supporting}" />
+                    <Button x:Name="EnableAlerts" Text="Allow notifications" IsVisible="False"
+                            Clicked="EnableAlertsClicked" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
 
             <!--  End date (optional)  -->
-            <HorizontalStackLayout Margin="0,10,0,0" Spacing="8">
-                <CheckBox IsChecked="{Binding HasEndDate}" VerticalOptions="Center" />
-                <Label Text="Trip has ended" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+            <Grid ColumnDefinitions="Auto,*" Margin="{StaticResource SectionInset}" ColumnSpacing="8">
+                <CheckBox AutomationId="TripHasEnd" IsChecked="{Binding HasEndDate}" VerticalOptions="Center" SemanticProperties.Description="Actual end time known" />
+                <Label Grid.Column="1" Text="Actual end time known" VerticalOptions="Center" />
+            </Grid>
 
-            <DatePicker Date="{Binding EndDate}" IsEnabled="{Binding HasEndDate}" IsVisible="{Binding IsEndDateVisible}" />
+            <DatePicker SemanticProperties.Hint="End date" Date="{Binding EndDate}" IsEnabled="{Binding HasEndDate}" IsVisible="{Binding IsEndDateVisible}" />
+
+            <TimePicker AutomationId="TripEndTime" SemanticProperties.Hint="End time" Time="{Binding EndTimeOfDay}" IsVisible="{Binding IsEndDateVisible}" />
+            <Label Style="{StaticResource Supporting}" Text="Clearing a saved end time keeps the trip ended with time unknown." />
 
             <!--  Notes  -->
-            <Label FontAttributes="Bold" Margin="0,10,0,0" Text="Notes" />
+            <Label Style="{StaticResource Field}" Text="Notes" />
             <Editor
-                AutoSize="Disabled"
-                HeightRequest="120"
+                AutoSize="TextChanges"
+                MinimumHeightRequest="112"
                 Placeholder="How did it go? Any catches?"
                 Text="{Binding Note}" />
 
             <!--  Save / Cancel  -->
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,16,0,0">
-                <Button
+                <Button Style="{StaticResource QuietAction}"
                     Grid.Column="0"
-                    BackgroundColor="Gray"
                     Command="{Binding CancelCommand}"
-                    Text="Cancel"
-                    TextColor="White" />
-                <Button
+                    Text="Cancel" />
+                <Button Style="{StaticResource PrimaryAction}"
                     Grid.Column="1"
                     AutomationId="SaveTripButton"
                     Command="{Binding SaveCommand}"

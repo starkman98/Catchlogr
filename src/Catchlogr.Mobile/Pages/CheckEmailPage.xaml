@@ -8,23 +8,16 @@
     Title="{Binding Title}">
 
     <ScrollView>
-        <VerticalStackLayout
-            Margin="32"
-            MaximumWidthRequest="480"
-            Spacing="18"
-            VerticalOptions="Center">
+        <VerticalStackLayout Style="{StaticResource Form}" VerticalOptions="Center">
 
-            <Label
-                FontAttributes="Bold"
-                FontSize="28"
-                HorizontalTextAlignment="Center"
+            <Label Style="{StaticResource Heading}"
                 Text="Check your email" />
 
             <Label
-                HorizontalTextAlignment="Center"
-                Text="Open the confirmation link we sent, then return to Catchlogr and sign in."
-                TextColor="Gray" />
+                Style="{StaticResource Supporting}"
+                Text="Open the confirmation link we sent, then return to Catchlogr and sign in." />
 
+            <Label Style="{StaticResource Field}" Text="Email address" />
             <Entry
                 AutomationId="ConfirmationEmailEntry"
                 IsEnabled="{Binding IsNotBusy}"
@@ -35,15 +28,15 @@
             <Label
                 IsVisible="{Binding HasStatusMessage}"
                 Text="{Binding StatusMessage}"
-                TextColor="Green" />
+                Style="{StaticResource Success}" />
 
             <Label
                 IsVisible="{Binding HasErrorMessage}"
                 Text="{Binding ErrorMessage}"
-                TextColor="Red" />
+                Style="{StaticResource Problem}" />
 
-            <Grid>
-                <Button
+            <VerticalStackLayout Spacing="8">
+                <Button Style="{StaticResource PrimaryAction}"
                     AutomationId="ResendConfirmationButton"
                     Command="{Binding ResendCommand}"
                     IsEnabled="{Binding IsNotBusy}"
@@ -52,11 +45,11 @@
                     IsRunning="{Binding IsBusy}"
                     IsVisible="{Binding IsBusy}"
                     VerticalOptions="Center" />
-            </Grid>
+            </VerticalStackLayout>
 
             <Button
                 AutomationId="ConfirmationOpenLoginButton"
-                BackgroundColor="Transparent"
+                Style="{StaticResource QuietAction}"
                 Command="{Binding OpenLoginCommand}"
                 IsEnabled="{Binding IsNotBusy}"
                 Text="Back to sign in" />

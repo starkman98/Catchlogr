@@ -7,8 +7,14 @@ namespace Catchlogr.Sync.Abstractions;
 /// </summary>
 public interface IFishingTripLocalRepository
 {
+    /// <summary>Finds the original row when a create reply was lost.</summary>
+    Task<FishingTripLocalEntity?> GetByCreateIdAsync(Guid key, CancellationToken ct);
+
     /// <summary>Returns all non-deleted trips from the local database.</summary>
     Task<List<FishingTripLocalEntity>> GetAllAsync(CancellationToken ct = default);
+
+    /// <summary>Checks for a stored local trip, including one pending deletion.</summary>
+    Task<bool> ContainsAsync(int id, CancellationToken ct);
 
     /// <summary>Returns a single trip by its local integer ID, or null if not found.</summary>
     Task<FishingTripLocalEntity?> GetByIdAsync(int id, CancellationToken ct = default);
@@ -36,7 +42,7 @@ public interface IFishingTripLocalRepository
 
     /// <summary>
     /// Inserts or updates a record that came from the server.
-    /// Does NOT touch IsDirty or LastModifiedUtc — the entity's values are saved as-is.
+    /// Only link missing IDs if another local write has advanced the revision.
     /// Used during the download step of sync.
     /// </summary>
     Task SaveFromServerAsync(FishingTripLocalEntity trip, CancellationToken ct = default);

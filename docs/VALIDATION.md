@@ -5,6 +5,8 @@ whole-solution build for a focused change: it can require unrelated MAUI workloa
 The documentation script runs in Windows PowerShell 5.1 or PowerShell 7; CI uses
 PowerShell 7. Invoke it directly from either PowerShell without installing tools.
 
+For offline fish data, follow the [catalogue regeneration and acceptance checks](../catalogue/README.md#rebuild-and-check).
+
 ## Select checks from changed files
 
 ```powershell
@@ -145,6 +147,49 @@ execution policy or filesystem permissions just to avoid an approval.
 
 ## Commands
 
+After restoring the API, run `bash tests/postgres/trip-lifecycle.sh` from
+the repository root with Docker, Python 3 and dotnet-ef. It generates EF SQL, loads
+legacy trips, catches and photos into an isolated PostgreSQL 16 container,
+applies the upgrade, and checks preserved relationships and constraints.
+Separate PostgreSQL connections race catch inserts and time changes against
+trip closure in both write orders. Each case checks that one conflicting
+write fails and no fish lies outside the committed trip bounds.
+On Linux the script mounts a temporary Unix socket inside the isolated
+container to run the authenticated end-boundary and species correction tests against
+PostgreSQL and real SQLite, including restart and a lost upload reply.
+The same fixture checks planned-end creation, remote editing and removal.
+The upgrade checks that ambiguous species text and fractional seconds survive
+with null identity columns. The fixture rejects unknown private references and
+dual identities and tests private create replay with two dependent catches
+and a tally. The tally upgrade leaves old trips without memberships, enforces
+one row per trip and identity, and preserves photos through removal. The
+authenticated tests cover a lost PUT reply and recreation when a fresh
+installation received the trip before its memberships. The next migration
+preserves existing removed memberships with empty history. Authenticated tests
+replay ten exact additions and one undo after a lost response, check a fresh
+download including device ticks and remove only after undoing the rest.
+The same lost-reply test repeats with one tap, six earlier fish in an
+approximate interval and three with unknown timing. It checks all ten
+correction targets and the original metadata after a fresh download.
+The overlap tests pause two PUTs after both read the same state and discard
+the first reply. Competing first creates, removal and recreation with or
+without prior undo, and a quick addition followed by conversion each leave
+one detail. Two conversions leave two distinct details. Foreground sync
+retains the tally identity and clears all pending writes with no quick fish
+left. PostgreSQL exercises the real repository and rollback. EF InMemory
+lacks rollback, so the removal and quick addition cases inject the update
+conflict before inserting the detail.
+The fixture exercises authenticated cross-account requests and commits a competing
+private create between lookup and insert for both same-owner and foreign
+collisions. Portable Mobile tests inject a private list outage on a clean
+account and verify that the visible trip shows both catches before the warning
+clears, including after an interrupted retry or opening details during recovery.
+They check page departure and account switching. A partial-download test
+reopens SQLite with only the trip, prepares a tally offline and verifies
+that the first foreground retry displays a downloaded fish and a second
+membership on the same page. Dashboard tests exercise a
+private first catch, rollback for a missing choice and replay after lost replies.
+
 ```powershell
 ./scripts/validate-docs.ps1
 
@@ -257,6 +302,19 @@ The subsequent Mobile.Core verification below covers portable mobile logic.
 
 ## Mobile.Core Linux verification
 
+After building the Release Mobile tests on Linux, reproduce the CI boundary
+check in a separate process. June 12 at local midnight in Stockholm falls on
+June 11 UTC. Filtering June 12 must include Blank and exclude Dusk, which
+started one local minute earlier.
+
+```sh
+export TZ=Europe/Stockholm
+test "$(date -d '2025-06-12 00:00' +%z)" = +0200 &&
+  dotnet test tests/Catchlogr.Mobile.Tests/Catchlogr.Mobile.Tests.csproj \
+    --configuration Release --no-build \
+    --filter FullyQualifiedName~HistoryTests.FilterSeasonAfterOfflineRestart
+```
+
 After the Core extraction, on Linux with SDK 10.0.302, all **75 Mobile tests
 passed in Release**, with zero failures or skips. This includes the 65 existing
 tests and ten new cases for configuration resources, trip saving/validation,
@@ -272,10 +330,10 @@ remain separate and were not established by these tests.
 
 - Catchlogr.Tests uses xUnit, FluentAssertions, and NSubstitute. It includes
   application, provider, synchronization, and Web tests; it does not require MAUI.
-- API integration tests host the API through CatchlogrApiFactory. It replaces
+- API integration tests host the API through CatchlogrApiFactory. By default it replaces
   PostgreSQL with EF Core InMemory, email with a capturing sender, and photos
   with temporary private storage. No real database or email credentials are
-  needed. These tests do not verify PostgreSQL SQL, constraints, or migrations.
+  needed. Only the disposable PostgreSQL rehearsal above tests the database constraints.
 - Mobile tests target net10.0 and reference Mobile.Core, without a runtime identifier
   or MAUI workload. Passing them does not validate MAUI UI or device behavior.
 - Documentation validation is offline and does not check external URLs or
@@ -304,7 +362,9 @@ permissions, token/file cleanup, and synthetic GPS. `DevHostScenarioTests` run i
 the API integration suite and use real confirmed-account authentication, Core
 HTTP clients, SQLite, and Sync. They cover successful upload/read-back, separate
 accounts, rejected login, cancellation during upload, and an upload outage that
-must not report success.
+must not report success. They also discard successful create replies and reopen
+SQLite before retry, with downloads both available and interrupted. Mobile's
+`LocalDatabaseAccountIsolationTests` exercise the pre-key table upgrade.
 The API fixture substitutes EF InMemory and captured email; these tests need no
 MAUI, Docker, provider keys, or real credentials and do not establish PostgreSQL
 behavior. See [DevHost usage](MOBILE_ARCHITECTURE.md#console-devhost) for a manual
@@ -364,7 +424,10 @@ python3 tests/e2e/run.py --scenario saved-trip
 The runner builds the worktree's Local `com.catchlogr.e2e` APK and starts a
 fresh stack before launching missing hosts for `emulator-5554` (AVD
 `catchlogr-api36` by default). The automatic launcher uses a temporary AVD
-overlay with 3 GiB of RAM and four virtual cores. Before installing or
+overlay in low-RAM mode with 1536 MiB, two virtual cores, a 720×1600 display
+at 280 dpi and Vulkan disabled. The APK build
+disables persistent build servers to leave memory for the emulator, Appium
+and browser on the shared host. Before installing or
 clearing the E2E app, the runner checks that the selected emulator serial
 belongs to the designated AVD. This check also applies to manually started
 emulators and alternate serials. Set `E2E_AVD` to the exact name when using a
@@ -393,9 +456,25 @@ python3 tests/e2e/run.py --backend-only
 python3 tests/e2e/run.py --device emulator-5554
 ```
 
+The backend-only check also seeds the saved trip and five-trip season under
+separate confirmed identities. It checks the species references, zero outing,
+and the original empty account through authenticated HTTP, then races
+duplicate creates for one trip and two deliberately identical catches.
+This runs without Android, Appium or a mobile build.
+
 The full suite command expects a booted dedicated emulator and Appium at
 `127.0.0.1:4723`. Use `python3 tests/e2e/ci.py` to run the full suite with
 automatic host startup and CI artifact paths. Use a dedicated test emulator.
+
+The runner waits for Appium before starting a missing emulator so Appium can
+initialize before emulator boot competes for resources. It checks Appium again
+before installation. The display and low-RAM settings apply only to an emulator
+the runner starts. It verifies the AVD before changing density. On the
+shared Linux host, keep `-lowram` with `-memory 1536` because the API 36 image
+can otherwise raise the allocation to 2560 MiB. If Appium readiness times out
+before APK installation, check the local run's `host.log` for emulator boot
+completion and QEMU stalls, then check host memory and swap pressure. Keep
+raw logs local. A startup timeout leaves the app journey untested.
 
 The full flow registers a unique account through MAUI, observes the check-email
 screen, verifies API and UI rejection before confirmation, finds that recipient's
@@ -406,7 +485,8 @@ Backend-only mode performs registration/login through HTTP and omits Android;
 it does not establish UI, synchronization, or camera behavior.
 
 Ports are fixed and bound to loopback: API HTTP **15001** (Android Local
-exception), API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
+exception), **15002** for the upstream API behind the loopback proxy used
+by the full Android journey and `favourite-switch`, API HTTPS **17160**, Web HTTPS **17056**, and Mailpit **18025**.
 Local and CI invocations share the Linux host lock
 `/tmp/catchlogr-android-e2e.lock` across worktrees. They hold it from before
 host startup through teardown. A competing run exits immediately with a clear
@@ -441,20 +521,65 @@ synthetic test UI data. Keep raw Appium logs local because they can contain
 entered credentials and confirmation URLs.
 
 After authentication, the Android scenario creates a trip and catch through
-MAUI, captures the emulator camera scene, and checks the uploaded API records,
-parent GUID, fields, image bytes, and anonymous photo rejection. It then stops
+MAUI and captures the emulator camera scene. The proxy holds the successful
+catch create response while the tester changes the species to **Edited E2E pike**.
+The journey releases the response, restarts and reconciles twice, checks the
+edited fish and **Catches (1)**, and requests a capture in `edited/`. It verifies
+the authenticated API records, parent GUID, fields, image bytes and anonymous
+photo rejection. It then stops
 only the generated Compose project's API, creates another trip and catch,
-relaunches the app while the API is stopped to verify SQLite persistence, restores
-the API, and returns to the trip list to run the ordinary synchronization flow.
-This simulates backend unavailability; it does not disable the emulator's network.
+relaunches the app while the API is stopped to verify SQLite persistence, then restores
+the API with the lost-reply proxy already armed.
+The full journey drops the successful trip POST reply and interrupts the trip
+download, restarts the app, drops the successful catch POST reply and restarts
+again. It checks the perch and `Catches (1)` in trip details and requests a
+capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
-and their catches download into fresh local storage. A SHA-256 comparison against
+and their catches download into fresh local storage. When opening a trip here,
+before ending the online trip, or from History during Reed Bay recovery, the
+harness locates the same row once more only if the click reports a stale element.
+It never repeats the End Trip click. Other failures propagate. The harness
+reports allowlisted WebDriver error categories without response bodies.
+Run `node --test tests/e2e/android.test.mjs` to check these rules with
+simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
-leave exactly two trips and two catches. A second normally registered/confirmed
+leave exactly two trips and two catches. The journey stops the API again, edits
+the offline perch to **Recovered E2E perch**, restarts offline and leaves its
+trip details open until the persistent sync problem appears. After restoring
+the API it waits for authenticated readback
+without navigation or refresh, checks unchanged trip and catch IDs, the absence
+of a sync problem, **Catches (1)** and two server catches, and requests captures
+in `pending/` and `automatic/`. This exercises service recovery with Android
+networking enabled. Portable tests drive a simulated connectivity event and
+portable stop/start entry points separately. Neither proves native callbacks.
+
+For separate device acceptance, use an isolated emulator with the API running
+and a seeded trip containing one of two server catches. Record original IDs
+and network settings. Disable Internet access on the emulator, edit that catch,
+restart offline, reopen details and capture the local edit. Confirm the API
+still has the original species. Restore connectivity with details open. Without
+refresh or navigation, verify authenticated readback of the edit, unchanged IDs,
+two server catches, **Catches (1)** locally and no sync problem. Capture recovery.
+Repeat with a distinct edit and background the app before reconnecting. Verify
+the server still has the previous value while stopped. Resume the same process
+and repeat the checks. Restore original network settings even on failure.
+
+A second normally registered/confirmed
 account must see empty collections and receive 404 for the first account's trip,
-catch, and private photo. These checks exercise real PostgreSQL migrations, HTTP,
+catch, and private photo. Using that second account, the journey races two
+authenticated POSTs per key and checks one trip with two deliberately identical
+fish under distinct keys. These checks exercise real PostgreSQL migrations, HTTP,
 Identity, account-scoped SQLite, and the production sync orchestrator.
+
+Finally the journey seeds **Reed Bay recovery** through the authenticated API
+on the first account. Pull to refresh on Trips. The proxy holds the catch
+response after the trip download. Restart the app, allow the startup refresh
+to retry, then open the outing from History. Expect **Catches (2)** with
+**Bay perch** and **Bay pike** once each. The journey requests a capture in
+`download-recovery/`.
+This exercises interruption between streams. Portable SQLite tests inject
+failures and cancellation inside each transaction.
 
 The test uses stable AutomationIds and Android toolbar navigation. The camera
 selectors target the existing API 36 emulator's `com.android.camera2` app; other
@@ -489,7 +614,245 @@ for an owner-requested live or Samsung check.
 
 Use the [isolated E2E prerequisites and environment](#isolated-authentication-and-sync-e2e)
 from the checkout under test. Run `python3 tests/e2e/run.py --scenario saved-trip`
-for the saved trip journey. To explore a ticket before a saved scenario exists,
+for the saved trip journey. Run `python3 tests/e2e/run.py --scenario trip-lifecycle`
+for a fresh account, offline default start and end, zero after restart,
+automatic upload, and interrupted review of two legacy rows with one fish.
+The fixture inserts ambiguous rows into the disposable backend after migration.
+It exercises Android reconciliation separately from physical database upgrades.
+
+Run `python3 tests/e2e/run.py --scenario planned-end` to cache a future plan
+in a fresh account, force-stop across its due time and relaunch with the API
+stopped. Capture the prompt, choose **Keep fishing**, check **Active** and
+the plan on the automatically resumed details screen, then
+end explicitly, restart and verify both instants after reconnect. This tests
+the return path. Separately check notification permission, background delivery,
+rescheduling, removal, logout and account switching on Android.
+
+Run `python3 tests/e2e/run.py --scenario fish-catalogue` with the dedicated
+emulator initially connected. A confirmed account starts with an active trip
+and one unidentified löja. With the API stopped and airplane mode enabled,
+choose *Coregonus albula*, add gös by scientific synonym and makrill by English
+name, and relaunch. Check the resumed trip, three catches and original text. Save a separate
+private gös, restart offline and select that same private reference for another
+catch. Expect five catches. After restoring connectivity, check accepted IDs,
+one private choice shared by two catches and the unchanged legacy instant via
+HTTP. Reopen search and verify both gös choices. The journey captures collisions,
+offline counts and the reconnected picker.
+
+Run `python3 tests/e2e/run.py --scenario empty-tallies` with the disposable
+Android fixture. Start with an active trip, an unresolved fish and an
+untallied pike. With the API stopped, photograph a catalogue gös, prepare its
+tally through two names, remove and recreate it, then prepare a private gös.
+Restart offline and expect totals of one and zero with three fish on the trip.
+Reconnect and check both memberships, authenticated photo bytes and History.
+Check the catalogue gös row for one and its private namesake for zero on the
+live screen before restarting again. The journey saves captures after
+removal, offline restart, reconnect and return to History.
+
+Run `python3 tests/e2e/run.py --scenario tally-taps` on an isolated emulator
+with its clock within two seconds of the host. Resume an empty active trip,
+stop the API, prepare gös, tap **+** ten times and **−** once. Expect Quick,
+Total and Catches to agree at each step. Undo the remaining nine.
+
+During the last minute of the emulator's day or the first minute of the next,
+the journey waits until 00:01:01 so the 00:00–00:01 interval precedes the tap.
+Tap **+** once, use **Add several** for three fish in that interval
+and two with unknown timing. Expect six. Undo once and restart offline with
+five. Check the persisted interval and unknown group, undo the other unknown
+fish, then the three earlier fish and the exact tap. Expect the row at zero.
+Capture the partial group and zero states. Send ten
+pluses and one immediate minus in one touch sequence without polling counts
+between taps. Expect nine. With the app stopped offline, the journey reads the
+disposable E2E package's SQLite history using `run-as` and a temporary copy.
+Restart offline with nine, reconnect and compare all 40 operations in order,
+including GUIDs, exact UTC strings and undo targets. Check the first ten times
+against the tap windows, no detailed catches and nine in History. Capture ten,
+burst, restart, reconnect and History. Portable tests inject delayed writes,
+equal or reversed clocks, navigation, account changes and failed count reads.
+
+Run `python3 tests/e2e/run.py --scenario counted-details` with an empty active
+trip on the isolated emulator. The journey prepares gös offline, counts ten,
+subtracts one, then opens **Detail a counted fish** for the newest remaining
+tap. Expect eight quick and nine total. **Log detailed catch** adds a second
+detail for ten total. Capture the conversion, restart offline and reconnect.
+Check eight quick, ten total and two server details with the selected instant
+preserved. Go offline again and add two fish in a rough interval, then detail
+one. Repeat with two unknown fish. Restart and reconnect with ten quick and
+four details. Check the two saved precisions and bounds against the additions.
+Repeat in both themes and manually check cancellation, exact refinement,
+editing species, photo retention and ending during a pending save.
+
+Run `python3 tests/e2e/run.py --scenario history-filters` in an isolated
+Android environment set to UTC or Europe/Stockholm. The fixture creates five
+June 2025 outings with no coordinates. Start on Willow Lake morning with one
+identified gös. Offline, filter Willow on June 11 to see only Blank with zero.
+Selecting the catalogue alias Perca lucioperca leaves no matches. Extend
+through June 14 to see only Willow Lake morning. The private namesake and
+East Bay detail must stay out. Inspect the note, add two quick fish, check
+three in History, force-stop and repeat offline. Reconnect, verify two taps
+on the API, repeat the filters and reset to five. Capture the initial,
+restarted, synced and reset lists.
+
+Repeat in light and dark mode. For each theme also run
+`python3 tests/e2e/run.py --explore --state season --minutes 30` to open
+the same five-trip seed in a fresh interactive session. Prepare a second
+confirmed empty account using the isolated registration and captured email
+flow. Keep both accounts on the same device and backend.
+
+1. In the first account, open Legacy and verify the unidentified text.
+   Select private gös and verify only Private matches. Leave Willow and
+   June 12 selected with the species filter, then sign out while online.
+2. Sign into the empty account. Check the empty list, blank filter fields,
+   and no selected fish. Search gös and confirm the first account's private
+   choice is absent. The catalogue result remains available.
+3. Stop the isolated API, force-stop and reopen the app. Repeat the empty
+   account checks offline, then restart the API, sync and repeat them again.
+   Verify authenticated trip, catch and private species lists are empty.
+4. Sign back into the first account and verify the five outings and private
+   selection still work. Record the commit, theme, observed counts and
+   captures before switching, after restart and after sync. Repeat on the
+   independent review checkout. Treat any leaked record or picker state as
+   a failed check.
+
+The portable
+[season tests](../tests/Catchlogr.Mobile.Tests/Data/HistoryTests.cs) cover
+local midnight, converted groups, corrections and account changes.
+
+Run each dashboard journey separately on the isolated emulator.
+
+```sh
+python3 tests/e2e/run.py --scenario dashboard-light
+python3 tests/e2e/run.py --scenario dashboard-dark
+python3 tests/e2e/run.py --scenario dashboard-start-light
+python3 tests/e2e/run.py --scenario dashboard-start-dark
+```
+
+Each starts with a fresh empty account. The first two cancel a detail before
+logging the first catch. The last two explicitly start a named outing, verify
+zero and add the first detail to it. All four save offline and check direct
+resume after restart. Reconnection must produce exactly one trip and one
+linked fish, retaining the chosen trip name for explicit starts. Each journey
+checks History, review before another start and idle entry after ending.
+It captures the offline, reconnected and idle screens and restores the
+emulator night mode on normal cleanup.
+
+Run `python3 tests/e2e/run.py --scenario favourite-switch` in UTC or
+Europe/Stockholm on the English-language test emulator with its clock within
+two seconds of the host. In the five-trip
+season, pin private gös offline and count one alongside the existing
+catalogue detail. Add the catalogue tally through its synonym. Expect two
+fish, one per identity, after force-stop. Reuse the pinned private choice,
+reconnect and compare both memberships with the API. Require one live
+catalogue detail and one exact private addition within the tap window,
+allowing for clock skew. Reject batches, undo or conversion operations.
+Filter by Willow Lake and private gös and expect two of five trips. Sign out
+through the overflow menu. The second confirmed account must have
+no trips, private gös or pinned result before or after offline restart and
+reconnect. At sign-in and after pulling to refresh on reconnect, the loopback
+proxy observes successful trip, private species, tally and catch downloads
+in order. The journey confirms their shared session through `/api/auth/me`,
+checks the UI and reads all four collections with a separate login. It repeats
+the authenticated reads after sign-out to catch late uploads, then signs back
+in to check the second account’s empty log again. Return to the
+first account and remove the favourite. Verify it stays removed after restart
+with both totals intact and the same tap GUID and full UTC timestamp.
+Run `node tests/e2e/favourite-checks.test.mjs` to exercise these assertions
+with synthetic responses without a device.
+
+**Independent functional repeat**
+
+Use a separate clean checkout at the exact candidate SHA. Record the SHA,
+device, clock zone, theme and starting data. Run the full auth/sync journey
+for delayed edits, lost replies and interrupted downloads. Run the four
+dashboard commands above. In each theme run the following on a dedicated
+emulator with the chosen system theme already set. Check control reachability,
+legibility and state changes in person, including after scrolling.
+
+```sh
+for journey in saved-trip trip-lifecycle planned-end fish-catalogue empty-tallies \
+  tally-taps counted-details history-filters favourite-switch
+do
+  python3 tests/e2e/run.py --scenario "$journey" || break
+done
+```
+
+Also upgrade an existing synthetic installation in place on an isolated
+backend with two ambiguous outings, a linked photo and a pending edit.
+Record original counts and relationships first. Verify explicit resolution,
+offline relaunch, retry and authenticated readback without losing the edit or
+photo. The saved runner clears its test package, so use a separate installation
+for this check. Record actual counts, timing precision, any sync warning and
+recovery, and redacted evidence at each transition. Report missing captures
+and blocked steps. Stop acceptance for lost or duplicated data, cross-account
+visibility or a blocked core action.
+
+### Android presentation checks
+
+Before device work run `python3 -B -m unittest discover -s tests/e2e` and
+`node --test tests/e2e/android.test.mjs`. These cover declared text colour
+pairs and capture redaction among other runner checks. They cannot establish
+rendered contrast, focus order or touch geometry.
+
+Use the independent functional repeat above on the same candidate and
+synthetic fixtures in light and dark. Record Android version, usable width,
+navigation mode, font and display size. Include a compact phone around 320–360 dp
+wide. Repeat at default and maximum text size (200% on Android 14+), then
+rotate with the keyboard open. Restore settings afterwards.
+
+1. Start signed out. Enter invalid credentials and read the complete error.
+   Check password visibility, Next and Go, registration and recovery. Scroll to
+   the last field and submit action with the keyboard up. Back should dismiss
+   the keyboard first. Cancel a first catch and confirm History stays empty.
+2. Save a first catch, resume offline and verify direct active details. Open
+   Add tally, search and press Back with the keyboard hidden. Expect unchanged
+   counts and the same trip. Prepare two species including a long private name.
+   Check visible Total and Quick and disabled minus at zero. Tap at unchanged
+   screen coordinates across 9 to 10 with a long name and check that plus and
+   minus stay put. Scroll to Add several and Log detailed catch. On an empty
+   trip repeat 10 taps, undo, attach, then add a new detail. Expect 10, 9, 9,
+   10. Cancel deletion and confirm 10 remains.
+3. Use TalkBack by swipe and touch. Check heading order, editable fields,
+   switch state, species names on plus and minus, favourite action, dates,
+   timing choices and updated counts. Confirm Remove precedes Add several and
+   Number of fish stays visible after typing. With values entered, listen for
+   distinct names for start and end times and for catch and bait weights.
+   Check that overlays exclude background controls. In History open Filters
+   and Choose species. Back should close
+   search, then Filters. Check the retained criteria, empty results and Reset.
+   In Add tally, delay a private species write and try Back and Cancel. Expect
+   the picker to remain open. Check selection after success and retained input
+   with a retry message after failure. Confirm Cancel works again in both cases.
+4. With sync interrupted, find the full problem and recovery action. Check
+   disabled, pressed, selected and error states without relying on colour.
+   Use Accessibility Scanner and manual inspection for 48 dp targets,
+   4.5:1 text contrast and 3:1 control boundaries. Check the system bars,
+   picker dialogs, large counts, notes and weather for clipping.
+5. Pair matching light and dark captures for sign-in, idle and active trips,
+   picker, batch, detail, trip editor, History and retry. Review private
+   screenshots before sharing. Record missing evidence and separate human
+   feedback on palette, density, thumb reach and clarity from test results.
+
+Inspect runtime binding diagnostics while exercising the trip and catch row
+actions, tally controls, location results and species results. The headless
+build leaves explicit-source bindings for runtime evaluation (XC0025).
+
+**Field outing script**
+
+1. On a test account start with no active trip. End a blank trip and find
+   its zero in History. Use Log catch to start another trip with one fish.
+   Name the water, set a reminder and pin the species.
+2. With the phone offline prepare two tallies. Count ten on the first,
+   undo one, detail a remaining fish and log a new detail. Including the
+   first fish, expect trip totals 11, 10, 10 and 11. Add two earlier fish
+   and two unknown on the other tally for 15. Check both kinds of timing.
+3. Put the phone away, reopen offline and keep fishing at the reminder.
+   Confirm 15 and active status. End explicitly, reconnect and find the
+   same outing by water, fish and local start day. Check again after restart.
+4. Record what took too many taps, was hard to read outdoors or left
+   uncertainty about saves. Keep actual field feedback separate from
+   automated results and omit credentials, personal notes and exact spots.
+
+To explore a ticket before a saved scenario exists,
 launch an interactive session from that same entry point.
 
 ```sh
@@ -499,7 +862,8 @@ python3 tests/e2e/run.py --explore --state populated --minutes 10
 `signed-out` opens the sign-in form and is the default. `empty` signs into a
 confirmed synthetic account with no trips. `populated` signs into a fresh
 account with the Willow Lake morning trip and one Northern pike catch, 42 cm
-and 900 g. The runner builds the checkout, starts its own isolated backend,
+and 900 g. `season` signs into the five-outing History fixture described above.
+The runner builds the checkout, starts its own isolated backend,
 and holds the host lock while the session is active. The 1–30 minute UI window
 starts when the runner prints `READY` and the path to `session.json`.
 
@@ -512,6 +876,21 @@ can join it with `new Android(sessionId)`. Leave session teardown to the
 launcher. To restart in the same session, call `android.restart()` or use
 Appium's `mobile: terminateApp` and `mobile: activateApp` with the reported E2E
 package. The app data and disposable backend survive this restart.
+
+For an interactive favourites check, use a fresh isolated account with an
+active trip and a second confirmed account on the same Android device.
+Start offline on **Add Catch**. Search *Perca lucioperca*, mark catalogue
+gös as **Favourite** and select it. Search gös and save a private gös.
+Mark the private result too. Capture the two distinct rows with the private
+reference first and **Unfavourite** beside each. Select catalogue gös again,
+restart offline and reopen **Add Catch**. Expect catalogue gös first and the
+same private reference second, each once. Unfavourite catalogue gös and verify
+the private row moves ahead. Unfavourite the private row and restart. Expect
+both actions to read **Favourite** and catalogue gös to lead again. Search
+*a* and use **Show more fish** to reach another page. Reconnect and switch
+accounts. Capture the empty search without either shortcut and search gös
+to confirm only the unpinned catalogue choice appears. Return to the first
+account and verify the private reference and recent order survive.
 
 When done, write the following JSON to a temporary file in the run directory
 and rename it to the observation path in `session.json`.

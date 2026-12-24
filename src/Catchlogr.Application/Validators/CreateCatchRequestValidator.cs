@@ -3,16 +3,36 @@ using FluentValidation;
 
 namespace Catchlogr.Application.Validators;
 
+/// <summary>Validate independent details and drafts submitted with a tally.</summary>
 public sealed class CreateCatchRequestValidator : AbstractValidator<CreateCatchRequest>
 {
+    /// <summary>Check the draft before comparing inherited timing with the selected addition.</summary>
+    public static string? DetailError(CreateCatchRequest draft, QuickTap source)
+    {
+        var validation = new CreateCatchRequestValidator().Validate(draft);
+        if (!validation.IsValid) return validation.Errors[0].ErrorMessage;
+        return draft.Timing is not null && draft.Timing != CatchTiming.From(source.Batch)
+            ? "Keep the original timing or choose an exact time." : null;
+    }
+
+    /// <summary>Configure rules common to both creation paths.</summary>
     public CreateCatchRequestValidator()
     {
+        RuleFor(x => x.ClientCreateId).NotEqual(Guid.Empty);
+
         RuleFor(c => c.Species)
             .NotEmpty().WithMessage("Species is required.")
             .MaximumLength(100).WithMessage("Species must be 100 characters or fewer.");
 
+        RuleFor(c => c.OriginalSpecies).Null().When(c => c.SpeciesId is null && c.CustomSpeciesId is null);
+        RuleFor(c => c.CustomSpeciesId).NotEqual(Guid.Empty);
+        RuleFor(c => c.CustomSpeciesId).Null().When(c => c.SpeciesId is not null)
+            .WithMessage("Choose either a private species or a catalogue species.");
+        RuleFor(c => c.SpeciesId).MaximumLength(200);
+
         RuleFor(c => c.CaughtAt)
-            .NotEmpty().WithMessage("CaughtAt is required.");
+            .Must((c, instant) => CatchTimingRules.Valid(instant, c.Timing))
+            .WithMessage("Choose an exact UTC instant, increasing UTC interval or unknown timing.");
 
         RuleFor(c => c.Length)
             .GreaterThan(0).WithMessage("Length must be greater than 0.")

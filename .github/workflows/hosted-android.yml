@@ -1,0 +1,210 @@
+name: Hosted Android E2E
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosted-android-e2e-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  hosted-android:
+    if: github.repository == 'starkman98/Catchlogr' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      E2E_RECORD_VIDEO: '0'
+      E2E_DEVICE_KEYBOARD_PROBE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check KVM and Docker
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          docker compose version
+          docker info --format '{{.ServerVersion}}'
+          df -h /
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+      - name: Install Android workload
+        run: |
+          dotnet --version
+          dotnet workload install maui-android --skip-manifest-update
+      - name: Provision dedicated emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-36;google_apis;x86_64'
+          "$tools/sdkmanager" 'platform-tools' emulator 'platforms;android-36' 'build-tools;36.0.0' "$image"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          device="$ANDROID_AVD_HOME/catchlogr-api36.avd"
+          "$tools/avdmanager" create avd --name catchlogr-api36 --package "$image" --device pixel_6 --path "$device" <<< no
+          config="$device/config.ini"
+          sed -i '/^hw.camera.back *=/d' "$config"
+          echo 'hw.camera.back=emulated' >> "$config"
+          # avdmanager requires the sdkmanager-installed emulator package metadata.
+          # Match the tested Linux emulator build independently of runner image updates.
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/emulator-linux_x64-16740729.zip -o emulator.zip
+          echo 'cbc7c3cfb83220b8a0f9c513fdab557712e74d339ec19ddffa43f23350ae9bdd  emulator.zip' | sha256sum -c -
+          mv "$ANDROID_HOME/emulator" emulator-original
+          unzip -q emulator.zip -d "$ANDROID_HOME"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx catchlogr-api36
+          grep '^Pkg.Revision=' "$ANDROID_HOME"/{emulator,system-images/android-36/google_apis/x86_64}/source.properties
+      - name: Use one verified platform-tools version for the SDK, Appium and harness
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-tools_r36.0.2-linux.zip -o tools.zip
+          echo '3afdea91441815ab41254193df0343d92c1b1c0d0237165c3a345c8af8891c31  tools.zip' | sha256sum -c -
+          mv "$ANDROID_HOME/platform-tools" platform-tools-original
+          unzip -q tools.zip -d "$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          test "$(command -v adb)" = "$ANDROID_HOME/platform-tools/adb"
+          adb version
+          ADB_TRACE=transport adb start-server
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install automation clients and server
+        run: |
+          npm install --global appium@3.9.0
+          appium driver install uiautomator2@8.7.3
+          npm ci --prefix tests/e2e
+          tests/e2e/node_modules/.bin/playwright install --with-deps chromium
+          df -h /
+      - name: Run full isolated Android E2E
+        id: suite
+        shell: bash
+        run: |
+          adb version
+          emulator -avd catchlogr-api36 -port 5554 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan \
+            -memory 4096 -cores 2 -no-snapshot -no-metrics -read-only \
+            > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          cleanup() {
+            if [[ -n "${monitor:-}" ]]; then kill "$monitor" 2>/dev/null || true; fi
+            if [[ -n "${appium_pid:-}" ]]; then kill "$appium_pid" 2>/dev/null || true; fi
+            kill "$pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          device=(adb -s emulator-5554)
+          deadline=$((SECONDS + 180))
+          until [[ "$(timeout 10 "${device[@]}" shell getprop sys.boot_completed 2>/dev/null)" == 1 ]] &&
+            timeout 10 "${device[@]}" shell pm path android | grep -q '^package:'; do
+            kill -0 "$pid"
+            if (( SECONDS >= deadline )); then echo 'Android boot or package service unavailable'; exit 1; fi
+            sleep 2
+          done
+          "${device[@]}" emu avd name | tr -d '\r' | grep -Fx catchlogr-api36
+          "${device[@]}" shell wm density 280
+          "${device[@]}" shell svc power stayon true
+          "${device[@]}" shell wm dismiss-keyguard
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "${device[@]}" shell settings put global "$scale" 0
+          done
+          # Never print raw device identifiers, Android output or Appium messages.
+          boot=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+          "${device[@]}" shell cat /proc/meminfo | grep -E '^Mem(Total|Available):'
+          daemon=$(timeout 5 "${device[@]}" shell pidof adbd 2>/dev/null || true)
+          if pci=$(timeout 5 "${device[@]}" shell 'cat /sys/bus/pci/devices/*/device' 2>/dev/null); then
+            if grep -qi '0x1053' <<< "$pci"; then echo 'Virtio vsock found'; else echo 'Virtio vsock absent'; fi
+          fi
+          server=$(pgrep -xo adb)
+          test "$(readlink "/proc/$server/exe")" = "$ANDROID_HOME/platform-tools/adb"
+          # Subscribe to ADB changes without starting a replacement server during a failure.
+          python3 -u - <<'PYTHON' &
+          import socket
+          with socket.create_connection(("127.0.0.1", 5037)) as sock:
+              sock.sendall(b"0012host:track-devices")
+              stream = sock.makefile("rb")
+              if stream.read(4) != b"OKAY":
+                  raise SystemExit("ADB tracking unavailable")
+              while size := stream.read(4):
+                  devices = stream.read(int(size, 16)).splitlines()
+                  state = next((row.split(b"\t")[1] for row in devices if row.startswith(b"emulator-5554\t")), b"absent")
+                  print("ADB transport", state.decode() if state in (b"device", b"offline", b"absent", b"unauthorized") else "other")
+              print("ADB tracking connection closed")
+          PYTHON
+          monitor=$!
+          # No scenario consumes the continuous Appium logcat stream.
+          appium --address 127.0.0.1 --port 4723 --log-level info --log-no-colors \
+            --default-capabilities '{"appium:skipLogcatCapture":true}' > "$RUNNER_TEMP/appium.log" 2>&1 &
+          appium_pid=$!
+          deadline=$((SECONDS + 120))
+          until curl -fs --max-time 5 http://127.0.0.1:4723/status | jq -e '.value.ready == true' >/dev/null; do
+            kill -0 "$appium_pid"
+            if (( SECONDS >= deadline )); then echo 'Appium unavailable'; exit 1; fi
+            sleep 1
+          done
+          status=0
+          python3 tests/e2e/ci.py || status=$?
+          if kill -0 "$pid" 2>/dev/null; then echo 'Emulator alive'; else echo 'Emulator exited'; fi
+          if kill -0 "$server" 2>/dev/null; then echo 'Original ADB server alive'; else echo 'ADB server exited'; fi
+          if [[ -n "$boot" ]] && current=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null); then
+            if [[ "$boot" == "$current" ]]; then echo 'Guest boot unchanged'; else echo 'Guest rebooted'; fi
+          else
+            echo 'Guest boot unreadable'
+          fi
+          if timeout 5 "${device[@]}" shell pm path android 2>/dev/null | grep -q '^package:'; then
+            echo 'Package service ready'
+          else
+            echo 'Package service unavailable'
+          fi
+          if [[ -n "$daemon" ]] && latest=$(timeout 5 "${device[@]}" shell pidof adbd 2>/dev/null); then
+            if [[ "$daemon" == "$latest" ]]; then echo 'Guest adbd unchanged'; else echo 'Guest adbd restarted'; fi
+          fi
+          if kill -0 "$appium_pid" 2>/dev/null; then echo 'Appium alive'; else echo 'Appium exited'; fi
+          if grep -Fq 'Skipping starting logcat capture' "$RUNNER_TEMP/appium.log"; then
+            echo 'Appium continuous logcat capture disabled'
+          fi
+          for marker in 'invalid magic' 'invalid data' 'read failed' 'write failed' 'Connection reset' \
+            'kicking transport' 'remote read' 'remote write' 'failed to read' 'failed to write' 'EOF'; do
+            if grep -Fqi "$marker" "/tmp/adb.$UID.log" "${TMPDIR:-/tmp}/adb.$UID.log" 2>/dev/null; then
+              echo "ADB server matched: $marker"
+            fi
+          done
+          exit "$status"
+      - name: Report only known failure categories
+        if: failure() && steps.suite.outcome == 'failure'
+        run: |
+          # The hierarchy may contain synthetic or private text. Print only known control names.
+          for control in TripNameEntry TripLocationEntry SaveTripButton AddTripButton AddCatchButton \
+            SaveCatchButton CatchSpeciesEntry LoginEmailEntry alertTitle permission_allow_button; do
+            if grep -Fq ":id/$control\"" artifacts/e2e/*/ui.xml 2>/dev/null; then
+              echo "Failure hierarchy contains $control"
+            fi
+          done
+          for marker in 'device offline' 'device not found' 'service not running' \
+            'Settings app is not running' 'instrumentation process cannot be initialized' \
+            'never started' 'Cannot start the' 'INSTALL_FAILED' 'socket hang up' 'timed out'; do
+            if grep -Fqi "$marker" "$RUNNER_TEMP/appium.log" 2>/dev/null; then
+              echo "Host log matched: $marker"
+            fi
+          done
+      - name: Upload scenario result
+        if: always() && steps.suite.outcome != 'skipped'
+        uses: actions/upload-artifact@v6
+        with:
+          name: hosted-android-result
+          path: artifacts/e2e/*/result.json
+          if-no-files-found: warn
+          retention-days: 7

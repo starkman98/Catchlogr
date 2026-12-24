@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -15,20 +16,23 @@ public sealed class AuthenticationService : IAuthenticationService
     private readonly HttpClient _httpClient;
     private readonly ITokenStore _tokenStore;
     private readonly TimeProvider _timeProvider;
-    private readonly SemaphoreSlim _refreshLock = new(1, 1);
+    private readonly AccountSession _session;
 
     /// <summary>Initializes a new authentication service.</summary>
     /// <param name="httpClient">The client configured for the Catchlogr API.</param>
     /// <param name="tokenStore">The secure authentication-session store.</param>
     /// <param name="timeProvider">The source of current UTC time.</param>
+    /// <param name="session">The shared backend session.</param>
     public AuthenticationService(
         HttpClient httpClient,
         ITokenStore tokenStore,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        AccountSession? session = null)
     {
         _httpClient = httpClient;
         _tokenStore = tokenStore;
         _timeProvider = timeProvider;
+        _session = session ?? new();
     }
 
     /// <inheritdoc/>
@@ -112,8 +116,10 @@ public sealed class AuthenticationService : IAuthenticationService
         response.EnsureSuccessStatusCode();
         var tokens = await ReadTokensAsync(response, ct);
 
+        await _session.Credentials.WaitAsync(ct);
         try
         {
+            _tokenStore.Clear();
             await SaveTokensAsync(tokens);
             return await GetCurrentUserWithTokenAsync(tokens.AccessToken, ct);
         }
@@ -122,29 +128,27 @@ public sealed class AuthenticationService : IAuthenticationService
             _tokenStore.Clear();
             throw;
         }
+        finally
+        {
+            _session.Credentials.Release();
+        }
     }
 
     /// <inheritdoc/>
     public async Task<string?> GetValidAccessTokenAsync(CancellationToken ct = default)
     {
-        var accessToken = await GetUsableAccessTokenAsync();
-        if (accessToken is not null)
-            return accessToken;
-
-        await _refreshLock.WaitAsync(ct);
+        await _session.Credentials.WaitAsync(ct);
         try
         {
-            // Another request may have refreshed the session while this one waited.
-            accessToken = await GetUsableAccessTokenAsync();
+            await CheckSyncOwnerAsync();
+
+            var accessToken = await GetUsableAccessTokenAsync();
             if (accessToken is not null)
                 return accessToken;
 
             var refreshToken = await _tokenStore.GetRefreshTokenAsync();
             if (string.IsNullOrWhiteSpace(refreshToken))
-            {
-                _tokenStore.Clear();
-                return null;
-            }
+                return ExpireSession();
 
             using var response = await _httpClient.PostAsJsonAsync(
                 "api/auth/refresh",
@@ -152,10 +156,7 @@ public sealed class AuthenticationService : IAuthenticationService
                 ct);
 
             if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
-            {
-                _tokenStore.Clear();
-                return null;
-            }
+                return ExpireSession();
 
             response.EnsureSuccessStatusCode();
             var tokens = await ReadTokensAsync(response, ct);
@@ -173,8 +174,26 @@ public sealed class AuthenticationService : IAuthenticationService
         }
         finally
         {
-            _refreshLock.Release();
+            _session.Credentials.Release();
         }
+    }
+
+    private async Task CheckSyncOwnerAsync()
+    {
+        if (_session.SyncUser is not Guid owner) return;
+        var current = await _tokenStore.GetCurrentUserIdAsync();
+        if (current is null)
+            throw new HttpRequestException("Sign in required.", null, HttpStatusCode.Unauthorized);
+        if (owner != current)
+            throw new OperationCanceledException("The signed-in user changed.");
+    }
+
+    private string? ExpireSession()
+    {
+        _tokenStore.Clear();
+        if (_session.SyncUser is not null)
+            throw new HttpRequestException("Sign in required.", null, HttpStatusCode.Unauthorized);
+        return null;
     }
 
     private async Task<string?> GetUsableAccessTokenAsync()

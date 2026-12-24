@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,6 +17,12 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class FishingTripDetailsViewModel : BaseViewModel
 {
+    /// <summary>Foreground save recovery shared by both trip screens.</summary>
+    public SaveRetry? Retry => _refresh?.Retry;
+
+    /// <summary>Optional species memberships and their live detail totals.</summary>
+    public TallyPanel? Tallies { get; }
+
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -27,7 +34,24 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     private readonly IPhotoCaptureService _photoCaptureService;
 
     private readonly SemaphoreSlim _syncLock = new(1, 1);
+    private AccountBinding _account;
+    private readonly TripRefresh? _refresh;
+    // Reloading the same page preserves its visit. A departure invalidates pending UI work.
+    private object? _visit = new();
+    private int _loadVersion;
     private int _tripLocalId;
+
+    /// <summary>Optional local reminder time, also retained in history.</summary>
+    [ObservableProperty] public partial string? PlanLabel { get; set; }
+
+    /// <summary>Current lifecycle state.</summary>
+    [ObservableProperty] public partial string Status { get; set; } = string.Empty;
+
+    /// <summary>Shows end actions on active or unreviewed outings.</summary>
+    [ObservableProperty] public partial bool CanEnd { get; set; }
+
+    /// <summary>Shows the explicit legacy resolution option.</summary>
+    [ObservableProperty] public partial bool CanKeepActive { get; set; }
 
     /// <summary>Catches connected to the selected fishing trip.</summary>
     [ObservableProperty]
@@ -113,7 +137,7 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     public bool IsConditionsCardAvailable => IsWeatherAvailable || IsMoonPhaseAvailable;
 
     /// <summary>Number of catches connected to the selected trip.</summary>
-    public int CatchesCount => Catches.Count;
+    public long CatchesCount => Catches.Count + (Tallies?.Rows.Sum(row => row.Quick) ?? 0);
 
     /// <summary>
     /// Set by Shell navigation when opening the trip details page.
@@ -124,8 +148,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         {
             if (int.TryParse(value, out var id) && id > 0)
             {
+                if (id == _tripLocalId || !TryEnterAccount()) return;
+                ++_loadVersion;
+                if (_visit is not null) _visit = new();
+                Tallies?.Clear();
                 _tripLocalId = id;
-                _ = LoadAsync();
+                if (_refresh?.IsVisible(LoadAsync) == true)
+                    _ = OnPageAppearingAsync();
             }
         }
     }
@@ -139,8 +168,13 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         IFishingTripLocalRepository tripRepo,
         ICatchLocalRepository catchRepo,
         ISyncOrchestrator syncOrchestrator,
-        IPhotoCaptureService photoCaptureService)
+        IPhotoCaptureService photoCaptureService,
+        TripRefresh? refresh = null,
+        TallyPanel? tallies = null)
     {
+        _refresh = refresh;
+        _account = refresh?.Bind() ?? new(null);
+        Tallies = tallies;
         _interaction = interaction;
         _navigator = navigator;
         _tripRepo = tripRepo;
@@ -150,16 +184,76 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         Title = "Trip Details";
     }
 
-    /// <summary>Reloads the selected trip and its catches from the local database.</summary>
-    public async Task LoadAsync()
+    // Explicit entry may resume this user after restart. Pending commands retain their original owner.
+    private bool TryEnterAccount()
     {
-        if (_tripLocalId <= 0)
-            return;
+        if (_account.IsCurrent) return true;
+        var next = _refresh?.Bind();
+        if (next is not { IsCurrent: true } || next.Owner?.UserId != _account.Owner?.UserId) return false;
+        if (_visit is not null) _visit = new();
+        _account = next;
+        return true;
+    }
 
-        var trip = await _tripRepo.GetByIdAsync(_tripLocalId);
-        if (trip is null)
-            return;
+    /// <summary>Register for completion of the local-first dashboard refresh.</summary>
+    public Task OnPageAppearingAsync(CancellationToken ct = default)
+    {
+        if (!TryEnterAccount()) return Task.CompletedTask;
+        _visit ??= new();
+        _refresh?.Show(_tripLocalId, LoadAsync);
+        return LoadAsync(ct);
+    }
 
+    /// <summary>Ignore late reads while History or an editor is visible.</summary>
+    public void OnPageDisappearing()
+    {
+        ++_loadVersion;
+        _visit = null;
+        _refresh?.Hide(LoadAsync);
+        Tallies?.Clear();
+    }
+
+    private bool IsCurrent(int version, AccountActivation? owner)
+        => version == _loadVersion && (_refresh is null || _refresh.IsCurrent(owner));
+
+    /// <summary>Reloads the selected trip and its catches from the local database.</summary>
+    public Task LoadAsync(CancellationToken ct = default) => _account.RunAsync(() => LoadTripAsync(ct));
+
+    private async Task LoadTripAsync(CancellationToken ct)
+    {
+        var id = _tripLocalId;
+        if (id <= 0) return;
+        var version = ++_loadVersion;
+        var owner = _account.Owner;
+
+        await WaitForTapsAsync(owner, id, ct);
+        if (!IsCurrent(version, owner)) return;
+        var trip = await _tripRepo.GetByIdAsync(id, ct);
+        ct.ThrowIfCancellationRequested();
+        if (trip is null || !IsCurrent(version, owner)) return;
+        var catches = await _catchRepo.GetByTripIdAsync(id, ct);
+        ct.ThrowIfCancellationRequested();
+        if (!IsCurrent(version, owner)) return;
+
+        if (Tallies is not null)
+        {
+            var rows = await Tallies.ReadAsync(id, catches, ct);
+            ct.ThrowIfCancellationRequested();
+            if (!IsCurrent(version, owner)) return;
+            Tallies.Display(trip, rows, LoadAsync, owner?.Taps);
+        }
+        DisplayTrip(trip);
+        Catches = new ObservableCollection<CatchLocalEntity>(catches);
+    }
+
+    private void DisplayTrip(FishingTripLocalEntity trip)
+    {
+        Status = trip.Status;
+        PlanLabel = trip.PlannedEndTime is DateTime plan
+            ? $"Planned end · {DateTime.SpecifyKind(plan, DateTimeKind.Utc).ToLocalTime():g}"
+            : null;
+        CanEnd = trip.NeedsResolution;
+        CanKeepActive = CanEnd && trip.IsActive is null;
         Name = trip.Name;
         LocationName = trip.LocationName;
         Note = trip.Note;
@@ -179,9 +273,74 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
 
         Title = trip.Name;
+    }
 
-        var catches = await _catchRepo.GetByTripIdAsync(_tripLocalId);
-        Catches = new ObservableCollection<CatchLocalEntity>(catches);
+    [RelayCommand]
+    private Task EndTripAsync(CancellationToken ct) => ResolveAsync(false, DateTime.UtcNow, ct);
+
+    [RelayCommand]
+    private Task EndUnknownAsync(CancellationToken ct) => ResolveAsync(false, null, ct);
+
+    [RelayCommand]
+    private Task KeepActiveAsync(CancellationToken ct) => ResolveAsync(true, null, ct);
+
+    private static Task WaitForTapsAsync(AccountActivation? owner, int trip, CancellationToken ct) =>
+        owner?.Taps.Pending(trip).WaitAsync(ct) ?? Task.CompletedTask;
+
+    private async Task<FishingTripLocalEntity?> ReadForResolutionAsync(int id, AccountActivation? owner, CancellationToken ct)
+    {
+        await WaitForTapsAsync(owner, id, ct);
+        if (!IsSelected(id, owner)) return null;
+        var trip = await _tripRepo.GetByIdAsync(id, ct);
+        return IsSelected(id, owner) ? trip : null;
+    }
+
+    private Task ResolveAsync(bool active, DateTime? end, CancellationToken ct) =>
+        _account.RunAsync(() => ResolveTripAsync(active, end, ct));
+
+    private bool IsSelected(int id, AccountActivation? owner) =>
+        _visit is not null && id == _tripLocalId && _account.Owner == owner && _account.IsCurrent;
+
+    private bool IsCurrentVisit(object? visit) =>
+        visit is not null && visit == _visit && _account.IsCurrent;
+
+    private async Task ResolveTripAsync(bool active, DateTime? end, CancellationToken ct)
+    {
+        if (IsBusy) return;
+        var id = _tripLocalId;
+        var owner = _account.Owner;
+        var visit = _visit;
+        var closing = active ? null : owner?.Taps;
+        if (closing?.TryStopInput(id) == false) return;
+        IsBusy = true;
+        try
+        {
+            var trip = await ReadForResolutionAsync(id, owner, ct);
+            if (trip is not { NeedsResolution: true }) return;
+            var wasActive = trip.IsActive == true;
+            trip.EndTime = end;
+            trip.IsActive = active;
+            await _tripRepo.UpdateAsync(trip, ct);
+            closing = null; // A later reload or navigation failure must not reopen input.
+            await ReloadResolvedAsync((id, owner), visit, wasActive && !active, ct);
+        }
+        catch (TripValidationException ex)
+        {
+            if (IsCurrentVisit(visit)) await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+        }
+        finally
+        {
+            closing?.ResumeInput(id);
+            IsBusy = false;
+        }
+    }
+
+    private async Task ReloadResolvedAsync((int Id, AccountActivation? Owner) trip, object? visit,
+        bool returnToTrips, CancellationToken ct)
+    {
+        if (!IsSelected(trip.Id, trip.Owner)) return;
+        await LoadAsync(ct);
+        if (returnToTrips && IsCurrentVisit(visit)) await ReturnToTripsAsync();
     }
 
     private void PopulateWeather(FishingTripLocalEntity trip)
@@ -229,14 +388,19 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
     [RelayCommand]
     private async Task SyncAsync()
     {
-        if (!await _syncLock.WaitAsync(0))
+        var visit = _visit;
+        if (!IsCurrentVisit(visit) || !await _syncLock.WaitAsync(0))
             return;
 
         try
         {
             IsRefreshing = true;
             await _syncOrchestrator.SyncAsync();
-            await LoadAsync();
+            if (IsCurrentVisit(visit)) await LoadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // The account was closed during refresh.
         }
         finally
         {
@@ -245,37 +409,63 @@ public partial class FishingTripDetailsViewModel : BaseViewModel
         }
     }
 
+    private Task NavigateAsync(string route) =>
+        IsCurrentVisit(_visit) ? _navigator.GoToAsync(route) : Task.CompletedTask;
+
+    /// <summary>Returns to the list for its guarded sign-out flow.</summary>
+    [RelayCommand]
+    private Task ReturnToTripsAsync() => NavigateAsync("..");
+
     /// <summary>Navigates to the edit page for the selected trip.</summary>
     [RelayCommand]
-    private async Task EditTripAsync()
-        => await _navigator.GoToAsync($"AddEditFishingTripPage?localId={_tripLocalId}");
+    private Task EditTripAsync()
+        => NavigateAsync($"AddEditFishingTripPage?localId={_tripLocalId}");
 
     /// <summary>Navigates to the add catch page for the selected trip.</summary>
     [RelayCommand]
-    private async Task AddCatchAsync()
-        => await _navigator.GoToAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}");
+    private Task AddCatchAsync()
+        => NavigateAsync(AppRoutes.NewCatch(_tripLocalId));
+
+    [RelayCommand]
+    private Task DetailAsync(TallyRow row)
+    {
+        if (Tallies?.CanDetail(row) != true || row.Selected is not { } choice) return Task.CompletedTask;
+        return NavigateAsync($"{AppRoutes.NewCatch(_tripLocalId)}&tally={choice.Tally}&source={choice.Addition}");
+    }
 
     /// <summary>Navigates to the edit catch page for the selected catch.</summary>
     [RelayCommand]
-    private async Task SelectCatchAsync(CatchLocalEntity localCatch)
-        => await _navigator.GoToAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}&catchLocalId={localCatch.Id}");
+    private Task SelectCatchAsync(CatchLocalEntity localCatch) =>
+        IsDisplayed(localCatch)
+            ? NavigateAsync($"AddEditCatchPage?tripLocalId={_tripLocalId}&catchLocalId={localCatch.Id}")
+            : Task.CompletedTask;
+
+    private bool IsDisplayed(CatchLocalEntity fish) =>
+        fish.FishingTripLocalId == _tripLocalId && Catches.Contains(fish);
 
     /// <summary>Soft-deletes a catch after confirmation.</summary>
     [RelayCommand]
-    private async Task DeleteCatchAsync(CatchLocalEntity localCatch)
+    private Task DeleteCatchAsync(CatchLocalEntity localCatch) =>
+        _account.RunAsync(() => ConfirmDeleteAsync(localCatch));
+
+    private async Task ConfirmDeleteAsync(CatchLocalEntity localCatch)
     {
+        var account = _account;
+        var visit = _visit;
+        bool CanDelete() => IsCurrentVisit(visit) && IsDisplayed(localCatch);
+        if (!CanDelete()) return;
         var confirmed = await _interaction.DisplayAlertAsync(
             "Delete catch",
             $"Delete \"{localCatch.Species}\"?",
             "Delete",
             "Cancel");
 
-        if (!confirmed)
+        if (!confirmed || !CanDelete())
             return;
 
         await _catchRepo.DeleteAsync(localCatch.Id);
+        if (!account.IsCurrent) return;
         await _photoCaptureService.DeleteAsync(localCatch.LocalPhotoPath);
-        Catches.Remove(localCatch);
-        OnPropertyChanged(nameof(CatchesCount));
+        if (IsCurrentVisit(visit)) await LoadAsync();
     }
 }

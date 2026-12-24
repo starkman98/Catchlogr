@@ -19,14 +19,32 @@ public partial class FishingTripDetailsPage : ContentPage, IQueryAttributable
         BindingContext = viewModel;
     }
 
+    /// <inheritdoc/>
+    protected override bool OnBackButtonPressed()
+    {
+        if (_viewModel.Tallies is not { Picking: true } panel)
+            return base.OnBackButtonPressed();
+
+        panel.CancelCommand.Execute(null);
+        return true;
+    }
+
     /// <summary>
     /// Reloads local trip details and catches whenever the page appears.
     /// </summary>
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _ = _viewModel.LoadAsync();
+        _ = _viewModel.OnPageAppearingAsync();
     }
+
+    /// <inheritdoc/>
+    protected override void OnDisappearing()
+    {
+        _viewModel.OnPageDisappearing();
+        base.OnDisappearing();
+    }
+
     /// <summary>Forwards Shell navigation values to the portable ViewModel.</summary>
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {

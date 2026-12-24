@@ -8,7 +8,15 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
 {
     public void Configure(EntityTypeBuilder<Catch> builder)
     {
+        builder.HasIndex(x => new { x.CreateUserId, x.ClientCreateId })
+            .IsUnique()
+            .HasDatabaseName("UX_Catch_Create");
+
         builder.HasKey(c => c.Id);
+        builder.HasOne<CustomSpecies>().WithMany().HasForeignKey(c => c.CustomSpeciesId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.ToTable(t => t.HasCheckConstraint("CK_Catch_Species",
+            "\"SpeciesId\" IS NULL OR \"CustomSpeciesId\" IS NULL"));
 
         builder.HasOne<FishingTrip>()
             .WithMany(t => t.Catches)
@@ -19,11 +27,13 @@ public class CatchConfiguration : IEntityTypeConfiguration<Catch>
             .IsRequired()
             .HasMaxLength(100);
 
+        builder.Property(c => c.SpeciesId).HasMaxLength(200);
+
         builder.Property(c => c.Note)
             .HasMaxLength(2000);
 
-        builder.Property(c => c.CaughtAt)
-            .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+        builder.ToTable(t => t.HasCheckConstraint("CK_Catch_Timing",
+            """("CaughtAt" IS NULL) <> ("TimingJson" IS NULL)"""));
 
         builder.Property(c => c.LastModified)
             .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Catchlogr.Sync.Entities;
 
-public class FishingTripLocalEntity
+public class FishingTripLocalEntity : ILocalSyncRow
 {
     // -------------------------
     // Local database identity
@@ -24,6 +24,13 @@ public class FishingTripLocalEntity
     /// </summary>
     [Indexed]
     public string? ServerId { get; set; }
+
+    /// <inheritdoc/>
+    public long? LocalRevision { get; set; }
+
+    /// <summary>Stable create key, independent of the local and server primary keys.</summary>
+    [Indexed(Unique = true)]
+    public Guid? ClientCreateId { get; set; }
 
     /// <summary>UTC timestamp of the last modification. Used as the sync cursor.</summary>
     public DateTime LastModifiedUtc { get; set; } = DateTime.UtcNow;
@@ -60,8 +67,40 @@ public class FishingTripLocalEntity
     /// <summary>When the trip started (UTC).</summary>
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
 
-    /// <summary>When the trip ended (UTC). Null if still ongoing.</summary>
+    /// <summary>True while active, false once ended, null for unresolved legacy trips.</summary>
+    public bool? IsActive { get; set; }
+
+    /// <summary>Current lifecycle and reminder values, independent of sync metadata.</summary>
+    [Ignore] public TripTiming Timing => new(IsActive, EndTime, PlannedEndTime);
+
+    /// <summary>Values read before editing. Downloads need not advance the local revision.</summary>
+    [Ignore] public TripTiming? OriginalTiming { get; set; }
+
+    /// <summary>True for rows that need a decision before starting another trip.</summary>
+    [Ignore] public bool NeedsResolution => !EndTime.HasValue && IsActive != false;
+
+    /// <summary>Remaining quick fish plus live detailed catches in trip history.</summary>
+    [Ignore] public long CatchCount { get; set; }
+
+    /// <summary>Identified live fish in this local history snapshot.</summary>
+    [Ignore] public HashSet<TallyKey> CaughtSpecies { get; } = [];
+
+    /// <summary>Trip state displayed in history and details.</summary>
+    [Ignore] public string Status => EndTime.HasValue ? "Ended" : IsActive switch
+    {
+        true => "Active",
+        false => "Ended · time unknown",
+        null => "Needs review"
+    };
+
+    /// <summary>Local start shown in history.</summary>
+    [Ignore] public DateTime LocalStart => StartTime.ToLocalTime();
+
+    /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
+
+    /// <summary>Optional UTC reminder, independent of the actual end and active state.</summary>
+    public DateTime? PlannedEndTime { get; set; }
 
     /// <summary>Free-text notes about the trip.</summary>
     public string? Note { get; set; }

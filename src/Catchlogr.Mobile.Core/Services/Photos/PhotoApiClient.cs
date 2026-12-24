@@ -62,11 +62,7 @@ public sealed class PhotoApiClient : IPhotoApiClient
         CancellationToken ct = default)
     {
         var photoId = ParsePhotoId(photoUrl);
-        var directory = Path.Combine(
-            _accountStorage.ActiveAccountDirectory,
-            "photos",
-            "server");
-        Directory.CreateDirectory(directory);
+        var cache = _accountStorage.PhotoCache;
 
         using var response = await _httpClient.GetAsync(
             $"api/photos/{photoId:D}",
@@ -81,17 +77,8 @@ public sealed class PhotoApiClient : IPhotoApiClient
             "image/heif" => ".heif",
             _ => ".jpg"
         };
-        var localPath = Path.Combine(directory, $"{photoId:N}{extension}");
         await using var source = await response.Content.ReadAsStreamAsync(ct);
-        await using var destination = new FileStream(
-            localPath,
-            FileMode.Create,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true);
-        await source.CopyToAsync(destination, ct);
-        return localPath;
+        return await cache.StoreAsync(photoId, extension, source, ct);
     }
 
     /// <inheritdoc/>

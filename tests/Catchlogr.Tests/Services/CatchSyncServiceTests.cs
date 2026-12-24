@@ -1,5 +1,4 @@
 using Catchlogr.Contracts.CatchDTOs;
-using Catchlogr.Sync;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Services;
@@ -29,6 +28,10 @@ public class CatchSyncServiceTests
     {
         _localRepository = Substitute.For<ICatchLocalRepository>();
         _tripRepository = Substitute.For<IFishingTripLocalRepository>();
+        _tripRepository.GetByIdAsync(42, Arg.Any<CancellationToken>()).Returns(new FishingTripLocalEntity
+        {
+            Id = 42, IsDirty = false
+        });
         _syncMetadata = Substitute.For<ISyncMetadataRepository>();
         _apiClient = Substitute.For<ICatchApiClient>();
         _photoApiClient = Substitute.For<IPhotoApiClient>();
@@ -37,14 +40,56 @@ public class CatchSyncServiceTests
             _localRepository,
             _tripRepository,
             _syncMetadata,
-            _apiClient,
-            _photoApiClient,
+            new(_apiClient, _photoApiClient, Substitute.For<IFishingTripApiClient>()),
             NullLogger<CatchSyncService>.Instance);
 
         _localRepository.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _localRepository.SaveFromServerAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);
+        _localRepository.SavePhotoUploadAsync(Arg.Any<CatchLocalEntity>(), Arg.Any<CancellationToken>()).Returns(true);
         _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns([]);
         _syncMetadata.GetLastSyncAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((DateTime?)null);
+    }
+
+    /// <summary>Only confirmed dependencies can upload, and an unavailable snapshot leaves catch sync running.</summary>
+    [Fact]
+    public async Task Tally_DefersMissingParentAndUnconfirmedPrivateSpecies()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = Substitute.For<ITallyStore>();
+        var api = Substitute.For<ITallyApi>();
+        var parent = Guid.NewGuid();
+        _tripRepository.GetByIdAsync(43, ct).Returns(new FishingTripLocalEntity { Id = 43, ServerId = parent.ToString() });
+        var choice = new CustomSpeciesDto(Guid.NewGuid(), "Private");
+        var choices = Substitute.For<ICustomSpeciesStore>();
+        choices.ListAsync(ct).Returns([choice]);
+        choices.PendingAsync(ct).Returns([choice]);
+        var privateApi = Substitute.For<ICustomSpeciesApi>();
+        privateApi.ListAsync(ct).Returns([]);
+        var policy = Substitute.For<IUploadPolicy>();
+        var custom = new CustomSpeciesSync(choices, privateApi, policy, NullLogger<CustomSpeciesSync>.Instance);
+        var pending = new TallyLocalEntity
+        {
+            TripId = 43, CustomSpeciesId = choice.Id, ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true
+        };
+        store.PendingAsync(ct).Returns([
+            new TallyLocalEntity { TripId = 42, SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206139",
+                ClientCreateId = Guid.NewGuid(), LocalRevision = 1, IsDirty = true },
+            pending
+        ]);
+        api.ListAsync(ct).ThrowsAsync(new HttpRequestException());
+        var tallies = new TallySync(store, api, _tripRepository, policy, NullLogger<TallySync>.Instance);
+        var sync = new CatchSyncService(_localRepository, _tripRepository, _syncMetadata,
+            new(_apiClient, _photoApiClient, Substitute.For<IFishingTripApiClient>()),
+            NullLogger<CatchSyncService>.Instance, custom: custom, tallies: tallies);
+        await sync.SyncAsync(ct);
+        await api.DidNotReceiveWithAnyArgs().SaveAsync(null!, ct);
+        await _apiClient.Received().GetModifiedSinceAsync(Arg.Any<DateTime>(), ct);
+        sync.LastRefresh.Should().Be(CatchRefreshResult.MissingTallies);
+
+        choices.PendingAsync(ct).Returns([]);
+        await sync.SyncAsync(ct);
+        await api.Received(1).SaveAsync(pending.ToRequest(parent), ct);
     }
 
     /// <summary>
@@ -322,15 +367,15 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.Received(1).SaveFromServerAsync(
-            Arg.Is<CatchLocalEntity>(saved =>
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 1 && rows.All(saved =>
                 saved.ServerId == serverCatch.Id.ToString()
                 && saved.FishingTripLocalId == localTrip.Id
                 && saved.FishingTripServerId == tripServerId.ToString()
                 && saved.Species == serverCatch.Species
                 && saved.BaitName == serverCatch.Bait!.Name
-                && !saved.IsDirty),
-            Arg.Any<CancellationToken>());
+                && !saved.IsDirty)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -347,9 +392,9 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.DidNotReceive().SaveFromServerAsync(
-            Arg.Any<CatchLocalEntity>(),
-            Arg.Any<CancellationToken>());
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -372,9 +417,9 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.DidNotReceive().SaveFromServerAsync(
-            Arg.Any<CatchLocalEntity>(),
-            Arg.Any<CancellationToken>());
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 0),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -401,13 +446,31 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepository.Received(1).SaveFromServerAsync(
-            Arg.Is<CatchLocalEntity>(saved =>
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Is<IReadOnlyList<CatchLocalEntity>>(rows => rows.Count == 1 && rows.All(saved =>
                 saved.Id == localCatch.Id
                 && saved.Species == "New server species"
                 && saved.LastModifiedUtc == serverCatch.LastModifiedAt
-                && !saved.IsDirty),
-            Arg.Any<CancellationToken>());
+                && !saved.IsDirty)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>An older server cannot silently remove a known identity and advance the cursor.</summary>
+    [Fact]
+    public async Task DownloadWithoutIdentity_DefersKnownSelection()
+    {
+        var trip = Guid.NewGuid();
+        var id = Guid.NewGuid();
+        var local = BuildExistingLocalCatch(id, trip);
+        local.IsDirty = false;
+        local.SpeciesId = "urn:lsid:dyntaxa.se:Taxon:206198";
+        _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([BuildServerCatch(trip, id)]);
+        _localRepository.GetByServerIdAsync(id, Arg.Any<CancellationToken>()).Returns(local);
+        _tripRepository.GetByServerIdAsync(trip, Arg.Any<CancellationToken>()).Returns(BuildLocalTrip(trip));
+        await _sut.SyncAsync(TestContext.Current.CancellationToken);
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>
@@ -431,8 +494,8 @@ public class CatchSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncMetadata.Received(1).SetLastSyncAsync(
-            SyncEntityType.Catch,
+        await _syncMetadata.Received(1).CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             latest,
             Arg.Any<CancellationToken>());
     }
@@ -445,8 +508,8 @@ public class CatchSyncServiceTests
     {
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _syncMetadata.DidNotReceive().SetLastSyncAsync(
-            Arg.Any<string>(),
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }
@@ -463,8 +526,8 @@ public class CatchSyncServiceTests
         var action = () => _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await action.Should().NotThrowAsync();
-        await _syncMetadata.DidNotReceive().SetLastSyncAsync(
-            Arg.Any<string>(),
+        await _syncMetadata.DidNotReceive().CommitCatchesAsync(
+            Arg.Any<IReadOnlyList<CatchLocalEntity>>(),
             Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
     }

@@ -7,19 +7,20 @@ namespace Catchlogr.Sync.Services;
 
 /// <summary>
 /// Two-way sync between the local SQLite database and the Catchlogr REST API.
-/// <para>
-/// Conflict resolution: last-write-wins based on <c>LastModified</c> timestamp.
-/// If a local record is dirty and newer than the server version, local wins.
-/// If the server version is newer, the server wins.
-/// </para>
+/// Revisioned pending writes survive late responses regardless of clock skew.
 /// </summary>
 public class CatchSyncService : ICatchSyncService
 {
+    private readonly TallySync? _tallies;
+    private readonly CustomSpeciesSync? _custom;
+    private HashSet<Guid> _confirmed = [];
+    private readonly TripWindow _tripWindow;
     private readonly ICatchLocalRepository _localRepository;
     private readonly IFishingTripLocalRepository _tripRepository;
     private readonly ISyncMetadataRepository _syncMetadata;
     private readonly ICatchApiClient _apiClient;
     private readonly IPhotoApiClient _photoApiClient;
+    private readonly IUploadPolicy? _policy;
     private readonly ILogger<CatchSyncService> _logger;
 
     /// <summary>
@@ -29,25 +30,46 @@ public class CatchSyncService : ICatchSyncService
         ICatchLocalRepository localRepository,
         IFishingTripLocalRepository tripRepository,
         ISyncMetadataRepository syncMetadata,
-        ICatchApiClient apiClient,
-        IPhotoApiClient photoApiClient,
-        ILogger<CatchSyncService> logger)
+        CatchSyncClients clients,
+        ILogger<CatchSyncService> logger,
+        IUploadPolicy? policy = null,
+        CustomSpeciesSync? custom = null,
+        TallySync? tallies = null)
     {
+        _custom = custom;
+        _tallies = tallies;
+        _tripWindow = new(tripRepository, clients.Trips, logger, policy);
         _localRepository = localRepository;
         _tripRepository = tripRepository;
         _syncMetadata = syncMetadata;
-        _apiClient = apiClient;
-        _photoApiClient = photoApiClient;
+        _apiClient = clients.Catches;
+        _photoApiClient = clients.Photos;
         _logger = logger;
+        _policy = policy;
     }
+
+    /// <inheritdoc/>
+    public CatchRefreshResult LastRefresh { get; private set; }
 
     /// <inheritdoc/>
     public async Task SyncAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("[Sync] Starting catch sync using {ApiClient}.", _apiClient.GetType().Name);
+        if (_custom is not null) _confirmed = await _custom.ReconcileAsync(ct);
+        var complete = _tallies is null || await _tallies.ReconcileAsync(_confirmed, _tripWindow, ct);
         await UploadDirtyCatchesAsync(ct);
-        await DownloadRemoteChangesAsync(ct);
+        var download = await DownloadRemoteChangesAsync(ct);
+        if (download == CatchRefreshResult.Deferred && _tallies?.HasConversions == true) complete = false;
+        LastRefresh = _custom?.RefreshFailed == true ? CatchRefreshResult.MissingSpecies
+            : complete ? download : CatchRefreshResult.MissingTallies;
         _logger.LogInformation("[Sync] Catch sync complete.");
+    }
+
+    private async Task<bool> CanUploadAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish is { IsDeleted: false, CustomSpeciesId: Guid id } && !_confirmed.Contains(id))
+            return false;
+        return _policy?.IsRejected(fish) != true && await _tripWindow.PrepareAsync(fish, ct);
     }
 
     private async Task UploadDirtyCatchesAsync(CancellationToken ct)
@@ -55,38 +77,40 @@ public class CatchSyncService : ICatchSyncService
         var dirtyCatches = await _localRepository.GetDirtyAsync(ct);
         _logger.LogInformation("[Sync] Upload: {Count} dirty catch(es) found.", dirtyCatches.Count);
 
+        var linked = new Lazy<Task<List<CatchResponse>>>(() => _apiClient.GetAllAsync(ct));
         foreach (var dirtyCatch in dirtyCatches)
         {
-            if (ct.IsCancellationRequested)
-                break;
+            ct.ThrowIfCancellationRequested();
+            if (!await CanUploadAsync(dirtyCatch, ct))
+                continue;
 
             try
             {
-                if (dirtyCatch.IsDeleted)
-                {
-                    _logger.LogInformation("[Sync] Deleting catch ServerId={ServerId}", dirtyCatch.ServerId);
-                    await DeleteCatchOnServerAsync(dirtyCatch, ct);
-                }
-                else if (dirtyCatch.ServerId is null)
-                {
-                    _logger.LogInformation("[Sync] Uploading new catch LocalId={Id} Species={Species}", dirtyCatch.Id, dirtyCatch.Species);
-                    await UploadNewCatchAsync(dirtyCatch, ct);
-                }
-                else
-                {
-                    _logger.LogInformation("[Sync] Updating catch ServerId={ServerId}", dirtyCatch.ServerId);
-                    await UpdateCatchOnServerAsync(dirtyCatch, ct);
-                }
+                if (await LinkDetailAsync(dirtyCatch, linked, ct))
+                    await UploadCatchAsync(dirtyCatch, ct);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
-                _logger.LogWarning(ex, "[Sync] Network error uploading catch LocalId={Id}; will retry next sync.", dirtyCatch.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[Sync] Unexpected error uploading catch LocalId={Id}.", dirtyCatch.Id);
+                SyncFailure.RecordUpload(_policy, _logger, dirtyCatch, ex);
             }
         }
+    }
+
+    private Task UploadCatchAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish.IsDeleted) return DeleteCatchOnServerAsync(fish, ct);
+        return fish.ServerId is null ? UploadNewCatchAsync(fish, ct) : UpdateCatchOnServerAsync(fish, ct);
+    }
+
+    // Never POST a detail separately, including when a tally PUT lost its reply.
+    private async Task<bool> LinkDetailAsync(CatchLocalEntity fish, Lazy<Task<List<CatchResponse>>> lookup, CancellationToken ct)
+    {
+        if (fish.DetailOf is null || fish.ServerId is not null) return true;
+        var remote = await lookup.Value;
+        var match = remote.SingleOrDefault(c => c.ClientCreateId == fish.ClientCreateId);
+        if (match is null || match.FishingTripId != await GetFishingTripServerIdAsync(fish, ct)) return false;
+        LinkCreate(fish, match);
+        return await _localRepository.SaveFromServerAsync(fish, ct);
     }
 
     private async Task UploadNewCatchAsync(CatchLocalEntity localCatch, CancellationToken ct)
@@ -103,7 +127,7 @@ public class CatchSyncService : ICatchSyncService
 
         var response = await _apiClient.CreateAsync(
             fishingTripServerId.Value,
-            MapToCreateRequest(localCatch, null),
+            localCatch.ToCreateRequest(),
             ct);
         if (response is null)
             return;
@@ -112,9 +136,28 @@ public class CatchSyncService : ICatchSyncService
         if (trip is null)
             return;
 
+        if (MissingIdentity(localCatch, response) ||
+            LocalIntent.KeepOnCreate(localCatch, response.ClientCreateId, response.LastModifiedAt))
+        {
+            LinkCreate(localCatch, response);
+            await _localRepository.SaveFromServerAsync(localCatch, ct);
+            return;
+        }
+
         ApplyRemoteToLocal(localCatch, response, trip);
-        await UploadPhotoIfNeededAsync(localCatch, ct);
-        await CompletePhotoSyncAsync(localCatch, ct);
+        await FinishCreateAsync(localCatch, ct);
+    }
+
+    private async Task FinishCreateAsync(CatchLocalEntity localCatch, CancellationToken ct)
+    {
+        if (localCatch.IsPhotoUploadPending)
+        {
+            localCatch.IsDirty = true;
+            if (!await _localRepository.SaveFromServerAsync(localCatch, ct))
+                return;
+        }
+        if (await UploadPhotoIfNeededAsync(localCatch, ct))
+            await CompletePhotoSyncAsync(localCatch, ct);
     }
 
     private async Task UpdateCatchOnServerAsync(CatchLocalEntity localCatch, CancellationToken ct)
@@ -122,10 +165,11 @@ public class CatchSyncService : ICatchSyncService
         if (!Guid.TryParse(localCatch.ServerId, out var serverId))
             return;
 
-        var photoUrl = await UploadPhotoIfNeededAsync(localCatch, ct);
+        if (!await UploadPhotoIfNeededAsync(localCatch, ct))
+            return;
         var response = await _apiClient.UpdateAsync(
             serverId,
-            MapToUpdateRequest(localCatch, photoUrl),
+            MapToUpdateRequest(localCatch, localCatch.PhotoUrl),
             ct);
         if (response is null)
             return;
@@ -134,28 +178,44 @@ public class CatchSyncService : ICatchSyncService
         if (trip is null)
             return;
 
+        if (MissingIdentity(localCatch, response))
+            throw new InvalidOperationException("The server did not confirm the species identity.");
+
         ApplyRemoteToLocal(localCatch, response, trip);
         await CompletePhotoSyncAsync(localCatch, ct);
     }
 
     private async Task DeleteCatchOnServerAsync(CatchLocalEntity localCatch, CancellationToken ct)
     {
-        if (!Guid.TryParse(localCatch.ServerId, out var serverId))
-        {
-            await DeleteRemotePhotosAsync(localCatch, ct);
-            await _localRepository.PermanentlyDeleteAsync(localCatch.Id, ct);
+        if (!await ResolveDeletionAsync(localCatch, ct))
             return;
-        }
 
         await DeleteRemotePhotosAsync(localCatch, ct);
-        await _apiClient.DeleteAsync(serverId, ct);
+        if (Guid.TryParse(localCatch.ServerId, out var serverId))
+            await _apiClient.DeleteAsync(serverId, ct);
         await _localRepository.PermanentlyDeleteAsync(localCatch.Id, ct);
     }
 
-    private async Task DownloadRemoteChangesAsync(CancellationToken ct)
+    private async Task<bool> ResolveDeletionAsync(CatchLocalEntity fish, CancellationToken ct)
+    {
+        if (fish.ServerId is not null || fish.ClientCreateId is not Guid key)
+            return true;
+
+        var remote = (await _apiClient.GetAllAsync(ct)).SingleOrDefault(c => c.ClientCreateId == key);
+        if (remote is null)
+            return true;
+        if (remote.FishingTripId != await GetFishingTripServerIdAsync(fish, ct))
+            return false;
+
+        fish.ServerId = remote.Id.ToString();
+        fish.PhotoUrl = remote.PhotoUrl;
+        return true;
+    }
+
+    private async Task<CatchRefreshResult> DownloadRemoteChangesAsync(CancellationToken ct)
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.Catch, ct);
-        var syncFrom = lastSync ?? new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var syncFrom = DownloadWindow.Since(lastSync);
         _logger.LogInformation("[Sync] Download: fetching catches modified since {SyncFrom}.", syncFrom);
 
         List<CatchResponse> remoteCatches;
@@ -164,90 +224,162 @@ public class CatchSyncService : ICatchSyncService
             remoteCatches = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote catch(es).", remoteCatches.Count);
         }
+        catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
+        {
+            throw;
+        }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "[Sync] Network error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (TaskCanceledException ex)
         {
             _logger.LogWarning(ex, "[Sync] Timeout during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[Sync] Unexpected error during catch download.");
-            return;
+            return CatchRefreshResult.Deferred;
         }
 
-        foreach (var remoteCatch in remoteCatches)
-        {
-            if (ct.IsCancellationRequested)
-                break;
-
-            await UpsertRemoteCatchAsync(remoteCatch, ct);
-        }
-
-        if (remoteCatches.Count > 0)
-            await _syncMetadata.SetLastSyncAsync(SyncEntityType.Catch, remoteCatches.Max(c => c.LastModifiedAt), ct);
+        return remoteCatches.Count == 0
+            ? CatchRefreshResult.Complete
+            : await CommitDownloadAsync(remoteCatches, ct);
     }
 
-    private async Task UpsertRemoteCatchAsync(CatchResponse remoteCatch, CancellationToken ct)
+    private async Task<CatchRefreshResult> CommitDownloadAsync(List<CatchResponse> remoteCatches, CancellationToken ct)
     {
-        var existing = await _localRepository.GetByServerIdAsync(remoteCatch.Id, ct);
-        var localTrip = await _tripRepository.GetByServerIdAsync(remoteCatch.FishingTripId, ct);
-
-        if (localTrip is null)
+        var writes = new List<CatchLocalEntity>();
+        foreach (var remoteCatch in remoteCatches)
         {
-            _logger.LogWarning(
-                "[Sync] Skipping remote catch ServerId={ServerId}; parent trip ServerId={FishingTripServerId} is not in the local database.",
-                remoteCatch.Id,
-                remoteCatch.FishingTripId);
-            return;
+            ct.ThrowIfCancellationRequested();
+            var trip = await FindLiveParentAsync(remoteCatch.FishingTripId, ct);
+            if (trip is null)
+                return CatchRefreshResult.Deferred;
+
+            var existing = await FindCatchAsync(remoteCatch, ct);
+            if (!CanApplySpeciesIdentity(existing, remoteCatch))
+            {
+                _logger.LogWarning("[Sync] Deferring catch download with missing species identity.");
+                return remoteCatch.CustomSpeciesId is null ? CatchRefreshResult.Deferred : CatchRefreshResult.MissingSpecies;
+            }
+            if (!await CanUseParentAsync(existing, remoteCatch, trip.Id, ct))
+            {
+                _logger.LogWarning("[Sync] Deferring catch download due to conflicting parent.");
+                return CatchRefreshResult.Deferred;
+            }
+            if (await PrepareCatchAsync(existing, remoteCatch, trip, ct) is { } row)
+                writes.Add(row);
         }
 
+        await _syncMetadata.CommitCatchesAsync(writes, remoteCatches.Max(c => c.LastModifiedAt), ct);
+        return CatchRefreshResult.Complete;
+    }
+
+    private async Task<bool> CanUseParentAsync(CatchLocalEntity? existing, CatchResponse remote,
+        int parentId, CancellationToken ct)
+    {
+        if (existing is null || existing.FishingTripLocalId == parentId)
+            return true;
+
+        // A replayed trip can have a new SQLite ID. Never move a pending or ambiguous catch.
+        if (existing is not { IsDirty: false, IsDeleted: false, IsPhotoRemovalPending: not true })
+            return false;
+        if (HasPendingPhotoWork(existing))
+            return false;
+        if (existing.ServerId != remote.Id.ToString() || existing.FishingTripServerId != remote.FishingTripId.ToString())
+            return false;
+
+        return !await _tripRepository.ContainsAsync(existing.FishingTripLocalId, ct);
+    }
+
+    private async Task<FishingTripLocalEntity?> FindLiveParentAsync(Guid id, CancellationToken ct)
+    {
+        var trip = await _tripRepository.GetByServerIdAsync(id, ct);
+        if (trip is { IsDeleted: false })
+            return trip;
+
+        _logger.LogWarning("[Sync] Deferring catch download until its parent is available.");
+        if (trip is null)
+            await _syncMetadata.ReplayTripsAsync(ct);
+        return null;
+    }
+
+    private async Task<CatchLocalEntity?> PrepareCatchAsync(CatchLocalEntity? existing,
+        CatchResponse remoteCatch, FishingTripLocalEntity localTrip, CancellationToken ct)
+    {
         if (existing is null)
         {
             var added = MapToLocalEntity(remoteCatch, localTrip);
             added.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(remoteCatch.PhotoUrl, ct);
-            await _localRepository.SaveFromServerAsync(added, ct);
+            return added;
         }
-        else if (existing.IsDirty && existing.LastModifiedUtc > remoteCatch.LastModifiedAt)
+
+        if (KeepLocalChanges(existing, remoteCatch))
         {
-            // Local is dirty and newer. Upload step will push it to the server.
+            if (existing.ServerId is not null)
+                return null;
+            LinkCreate(existing, remoteCatch);
+            return existing;
         }
-        else
-        {
-            var photoChanged = !string.Equals(
-                existing.PhotoUrl,
-                remoteCatch.PhotoUrl,
-                StringComparison.Ordinal);
-            ApplyRemoteToLocal(existing, remoteCatch, localTrip);
-            if (photoChanged || (
-                !string.IsNullOrWhiteSpace(remoteCatch.PhotoUrl) &&
-                string.IsNullOrWhiteSpace(existing.LocalPhotoPath)))
-            {
-                existing.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(
-                    remoteCatch.PhotoUrl,
-                    ct);
-            }
-            existing.IsPhotoUploadPending = false;
-            existing.PhotoUrlPendingDeletion = null;
-            await _localRepository.SaveFromServerAsync(existing, ct);
-        }
+
+        await ApplyDownloadAsync(existing, remoteCatch, localTrip, ct);
+        return existing;
     }
 
-    private static CreateCatchRequest MapToCreateRequest(CatchLocalEntity c, string? photoUrl) => new(
-        c.Species,
-        c.Length,
-        c.Weight,
-        photoUrl,
-        c.Note,
-        c.CaughtAt,
-        c.Depth,
-        c.Latitude,
-        c.Longitude,
-        MapToBaitDto(c));
+    private async Task<CatchLocalEntity?> FindCatchAsync(CatchResponse remote, CancellationToken ct)
+    {
+        var existing = await _localRepository.GetByServerIdAsync(remote.Id, ct);
+        if (existing is null && remote.ClientCreateId is Guid key)
+            return await _localRepository.GetByCreateIdAsync(key, ct);
+        return existing;
+    }
+
+    private static bool HasPendingPhotoWork(CatchLocalEntity existing)
+        => existing.IsPhotoUploadPending || existing.PhotoUrlPendingDeletion is not null;
+
+    private static bool KeepLocalChanges(CatchLocalEntity existing, CatchResponse remote)
+        => HasPendingPhotoWork(existing) || LocalIntent.KeepOnDownload(existing, remote.LastModifiedAt);
+
+    private bool CanApplySpeciesIdentity(CatchLocalEntity? existing, CatchResponse remote)
+    {
+        if (remote.CustomSpeciesId is Guid id)
+            return remote.SpeciesId is null && _confirmed.Contains(id);
+        return remote.SpeciesId is not null || existing is not { IsDirty: false }
+            || (existing.SpeciesId is null && existing.CustomSpeciesId is null);
+    }
+
+    private static bool MissingIdentity(CatchLocalEntity local, CatchResponse remote)
+        => (local.SpeciesId is not null || local.CustomSpeciesId is not null) &&
+           (remote.SpeciesId != local.SpeciesId || remote.CustomSpeciesId != local.CustomSpeciesId);
+
+    private static void LinkCreate(CatchLocalEntity local, CatchResponse remote)
+    {
+        local.ServerId = remote.Id.ToString();
+        local.FishingTripServerId = remote.FishingTripId.ToString();
+    }
+
+    private async Task ApplyDownloadAsync(CatchLocalEntity existing, CatchResponse remoteCatch,
+        FishingTripLocalEntity localTrip, CancellationToken ct)
+    {
+        var photoChanged = !string.Equals(
+            existing.PhotoUrl,
+            remoteCatch.PhotoUrl,
+            StringComparison.Ordinal);
+        ApplyRemoteToLocal(existing, remoteCatch, localTrip);
+        if (photoChanged || (
+            !string.IsNullOrWhiteSpace(remoteCatch.PhotoUrl) &&
+            string.IsNullOrWhiteSpace(existing.LocalPhotoPath)))
+        {
+            existing.LocalPhotoPath = await DownloadPhotoIfAvailableAsync(
+                remoteCatch.PhotoUrl,
+                ct);
+        }
+        existing.IsPhotoUploadPending = false;
+        existing.PhotoUrlPendingDeletion = null;
+    }
 
     private static UpdateCatchRequest MapToUpdateRequest(CatchLocalEntity c, string? photoUrl) => new(
         c.Species,
@@ -259,10 +391,11 @@ public class CatchSyncService : ICatchSyncService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapToBaitDto(c));
+        CatchRequestMapping.MapToBaitDto(c), c.SpeciesId, c.OriginalSpecies, c.CustomSpeciesId, CatchTiming.Read(c.TimingJson));
 
     private static CatchLocalEntity MapToLocalEntity(CatchResponse r, FishingTripLocalEntity trip) => new()
     {
+        ClientCreateId = r.ClientCreateId,
         ServerId = r.Id.ToString(),
         FishingTripLocalId = trip.Id,
         FishingTripServerId = r.FishingTripId.ToString(),
@@ -270,11 +403,15 @@ public class CatchSyncService : ICatchSyncService
         IsDirty = false,
         IsDeleted = false,
         Species = r.Species,
+        SpeciesId = r.SpeciesId,
+        CustomSpeciesId = r.CustomSpeciesId,
+        OriginalSpecies = r.OriginalSpecies,
         Length = r.Length,
         Weight = r.Weight,
         PhotoUrl = r.PhotoUrl,
         Note = r.Note,
         CaughtAt = r.CaughtAt,
+        TimingJson = r.Timing?.Write(),
         Depth = r.Depth,
         Latitude = r.Latitude,
         Longitude = r.Longitude,
@@ -296,15 +433,20 @@ public class CatchSyncService : ICatchSyncService
             local.LocalPhotoPath = null;
         }
 
+        local.ClientCreateId ??= remote.ClientCreateId;
         local.ServerId = remote.Id.ToString();
         local.FishingTripLocalId = trip.Id;
         local.FishingTripServerId = remote.FishingTripId.ToString();
         local.Species = remote.Species;
+        local.SpeciesId = remote.SpeciesId;
+        local.CustomSpeciesId = remote.CustomSpeciesId;
+        local.OriginalSpecies = remote.OriginalSpecies;
         local.Length = remote.Length;
         local.Weight = remote.Weight;
-        local.PhotoUrl = remote.PhotoUrl;
+        ApplyPhotoReference(local, remote.PhotoUrl);
         local.Note = remote.Note;
-        local.CaughtAt = remote.CaughtAt;
+        local.CaughtAt = LocalIntent.PreservePrecision(local.CaughtAt, remote.CaughtAt);
+        local.TimingJson = remote.Timing?.Write();
         local.Depth = remote.Depth;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;
@@ -318,19 +460,32 @@ public class CatchSyncService : ICatchSyncService
         local.IsDeleted = false;
     }
 
-    private async Task<string?> UploadPhotoIfNeededAsync(
+    private static void ApplyPhotoReference(CatchLocalEntity local, string? photoUrl)
+    {
+        // PUT returns the current attachment, including an upload whose reply was lost.
+        if (local.IsPhotoRemovalPending == true)
+        {
+            local.PhotoUrlPendingDeletion = photoUrl ?? local.PhotoUrlPendingDeletion;
+            local.PhotoUrl = null;
+            local.IsPhotoRemovalPending = null;
+            return;
+        }
+        local.PhotoUrl = photoUrl;
+    }
+
+    private async Task<bool> UploadPhotoIfNeededAsync(
         CatchLocalEntity localCatch,
         CancellationToken ct)
     {
         if (!localCatch.IsPhotoUploadPending)
-            return localCatch.PhotoUrl;
+            return true;
 
         if (string.IsNullOrWhiteSpace(localCatch.LocalPhotoPath))
-            return null;
+            return false;
 
         _logger.LogInformation("[Sync] Uploading photo for catch LocalId={Id}.", localCatch.Id);
         if (!Guid.TryParse(localCatch.ServerId, out var catchId))
-            return localCatch.PhotoUrl;
+            return false;
 
         var uploadedUrl = await _photoApiClient.UploadAsync(
             catchId,
@@ -341,9 +496,7 @@ public class CatchSyncService : ICatchSyncService
         // the next sync reuses this upload instead of creating an orphaned duplicate.
         localCatch.PhotoUrl = uploadedUrl;
         localCatch.IsPhotoUploadPending = false;
-        await _localRepository.SaveFromServerAsync(localCatch, ct);
-
-        return uploadedUrl;
+        return await _localRepository.SavePhotoUploadAsync(localCatch, ct);
     }
 
     private async Task<string?> DownloadPhotoIfAvailableAsync(
@@ -357,7 +510,7 @@ public class CatchSyncService : ICatchSyncService
         {
             return await _photoApiClient.DownloadAsync(photoUrl, ct);
         }
-        catch (HttpRequestException exception)
+        catch (HttpRequestException exception) when (SyncFailure.CanContinue(exception, ct))
         {
             _logger.LogWarning(
                 exception,
@@ -370,12 +523,13 @@ public class CatchSyncService : ICatchSyncService
     {
         localCatch.IsPhotoUploadPending = false;
         localCatch.IsDirty = !string.IsNullOrWhiteSpace(localCatch.PhotoUrlPendingDeletion);
-        await _localRepository.SaveFromServerAsync(localCatch, ct);
-
-        if (string.IsNullOrWhiteSpace(localCatch.PhotoUrlPendingDeletion))
+        if (!await _localRepository.SaveFromServerAsync(localCatch, ct) ||
+            string.IsNullOrWhiteSpace(localCatch.PhotoUrlPendingDeletion))
             return;
 
         await _photoApiClient.DeleteAsync(localCatch.PhotoUrlPendingDeletion, ct);
+        if (localCatch.PhotoUrl == localCatch.PhotoUrlPendingDeletion)
+            localCatch.PhotoUrl = null;
         localCatch.PhotoUrlPendingDeletion = null;
         localCatch.IsDirty = false;
         await _localRepository.SaveFromServerAsync(localCatch, ct);
@@ -401,32 +555,5 @@ public class CatchSyncService : ICatchSyncService
             return null;
 
         return tripServerId;
-    }
-
-    private static BaitDto? MapToBaitDto(CatchLocalEntity c)
-    {
-        if (string.IsNullOrWhiteSpace(c.BaitName)
-            && string.IsNullOrWhiteSpace(c.BaitType)
-            && string.IsNullOrWhiteSpace(c.BaitColor)
-            && c.BaitWeightGrams is null
-            && c.BaitLengthMm is null)
-        {
-            return null;
-        }
-
-        BaitType? baitType = null;
-
-        if (!string.IsNullOrWhiteSpace(c.BaitType)
-            && Enum.TryParse<BaitType>(c.BaitType, ignoreCase: true, out var parsed))
-        {
-            baitType = parsed;
-        }
-
-        return new BaitDto(
-            c.BaitName ?? string.Empty,
-            baitType,
-            c.BaitColor,
-            c.BaitWeightGrams,
-            c.BaitLengthMm);
     }
 }

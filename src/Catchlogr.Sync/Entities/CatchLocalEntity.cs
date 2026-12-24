@@ -1,11 +1,12 @@
 using SQLite;
+using Catchlogr.Contracts.CatchDTOs;
 
 namespace Catchlogr.Sync.Entities;
 
 /// <summary>
 /// Represents an offline-first catch stored in the mobile SQLite database.
 /// </summary>
-public class CatchLocalEntity
+public class CatchLocalEntity : ILocalSyncRow
 {
     /// <summary>Local auto-increment primary key. Never sent to the server.</summary>
     [PrimaryKey, AutoIncrement]
@@ -18,6 +19,13 @@ public class CatchLocalEntity
     /// </summary>
     [Indexed]
     public string? ServerId { get; set; }
+
+    /// <inheritdoc/>
+    public long? LocalRevision { get; set; }
+
+    /// <summary>Stable create key, independent of the local and server primary keys.</summary>
+    [Indexed(Unique = true)]
+    public Guid? ClientCreateId { get; set; }
 
     /// <summary>UTC timestamp of the last modification. Used as the sync cursor.</summary>
     public DateTime LastModifiedUtc { get; set; } = DateTime.UtcNow;
@@ -42,6 +50,19 @@ public class CatchLocalEntity
     /// <summary>The name of the species (Required).</summary>
     public string Species { get; set; } = string.Empty;
 
+    /// <summary>Disambiguate private and unclassified names in trip details.</summary>
+    [Ignore] public string Identification => CustomSpeciesId is Guid custom ? $"Private {custom:N}"
+        : SpeciesId is null ? "Unidentified" : "Catalogue";
+
+    /// <summary>Private identity independent of the shared catalogue.</summary>
+    public Guid? CustomSpeciesId { get; set; }
+
+    /// <summary>Accepted source LSID for a catalogue selection.</summary>
+    public string? SpeciesId { get; set; }
+
+    /// <summary>Verbatim text retained when identifying a legacy catch.</summary>
+    public string? OriginalSpecies { get; set; }
+
     /// <summary>Length in centimeters of the catch.</summary>
     public int? Length { get; set; }
 
@@ -57,6 +78,9 @@ public class CatchLocalEntity
     /// <summary>True when <see cref="LocalPhotoPath"/> still needs to be uploaded.</summary>
     public bool IsPhotoUploadPending { get; set; }
 
+    /// <summary>Explicit removal even if a pending upload has not returned its URL yet.</summary>
+    public bool? IsPhotoRemovalPending { get; set; }
+
     /// <summary>Previous server photo URL that should be deleted after catch sync succeeds.</summary>
     public string? PhotoUrlPendingDeletion { get; set; }
 
@@ -71,8 +95,24 @@ public class CatchLocalEntity
     /// <summary>Free-text note about the catch.</summary>
     public string? Note { get; set; }
 
-    /// <summary>When this was caught (UTC).</summary>
-    public DateTime CaughtAt { get; set; } = DateTime.UtcNow;
+    private DateTime? _caughtAt;
+
+    /// <summary>SQLite stores UTC ticks without a DateTime kind.</summary>
+    public DateTime? CaughtAt
+    {
+        get => _caughtAt;
+        set => _caughtAt = value is DateTime time ? DateTime.SpecifyKind(time, DateTimeKind.Utc) : null;
+    }
+
+    /// <summary>Unknown timing or an approximate interval when CaughtAt is absent.</summary>
+    public string? TimingJson { get; set; }
+
+    /// <summary>Initial creation belongs exclusively to a tally PUT.</summary>
+    public Guid? DetailOf { get; set; }
+
+    /// <summary>Local timing without fabricating a moment for uncertain fish.</summary>
+    [Ignore]
+    public string TimingLabel => CatchTiming.Label(CaughtAt, CatchTiming.Read(TimingJson));
 
     /// <summary>The water depth at the catch position.</summary>
     public double? Depth { get; set; }

@@ -9,23 +9,16 @@
     Title="{Binding Title}">
 
     <ScrollView>
-        <VerticalStackLayout
-            Margin="32"
-            MaximumWidthRequest="480"
-            Spacing="18"
-            VerticalOptions="Center">
+        <VerticalStackLayout Style="{StaticResource Form}" VerticalOptions="Center">
 
-            <Label
-                FontAttributes="Bold"
-                FontSize="32"
-                HorizontalTextAlignment="Center"
+            <Label Style="{StaticResource Heading}"
                 Text="Catchlogr" />
 
             <Label
-                HorizontalTextAlignment="Center"
-                Text="Sign in to sync your fishing trips across devices."
-                TextColor="Gray" />
+                Style="{StaticResource Supporting}"
+                Text="Sign in to your fishing log." />
 
+            <Label Style="{StaticResource Field}" Text="Email address" />
             <Entry
                 AutomationId="LoginEmailEntry"
                 IsEnabled="{Binding IsNotBusy}"
@@ -34,6 +27,7 @@
                 ReturnType="Next"
                 Text="{Binding Email}" />
 
+            <Label Style="{StaticResource Field}" Text="Password" />
             <Entry
                 AutomationId="LoginPasswordEntry"
                 IsEnabled="{Binding IsNotBusy}"
@@ -42,20 +36,21 @@
                 IsSpellCheckEnabled="False"
                 Placeholder="Password"
                 ReturnType="Go"
+                ReturnCommand="{Binding LoginCommand}"
                 Text="{Binding Password}" />
 
-            <HorizontalStackLayout Spacing="8">
-                <Switch IsToggled="{Binding HidePassword}" AutomationId="LoginHidePasswordSwitch" />
-                <Label Text="Hide password" VerticalOptions="Center" />
-            </HorizontalStackLayout>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Switch IsToggled="{Binding HidePassword}" AutomationId="LoginHidePasswordSwitch" SemanticProperties.Description="Hide password" />
+                <Label Grid.Column="1" Text="Hide password" VerticalOptions="Center" />
+            </Grid>
 
             <Label
                 IsVisible="{Binding HasErrorMessage}"
                 Text="{Binding ErrorMessage}"
-                TextColor="Red" />
+                Style="{StaticResource Problem}" />
 
-            <Grid>
-                <Button
+            <VerticalStackLayout Spacing="8">
+                <Button Style="{StaticResource PrimaryAction}"
                     AutomationId="LoginButton"
                     Command="{Binding LoginCommand}"
                     IsEnabled="{Binding IsNotBusy}"
@@ -64,25 +59,25 @@
                     IsRunning="{Binding IsBusy}"
                     IsVisible="{Binding IsBusy}"
                     VerticalOptions="Center" />
-            </Grid>
+            </VerticalStackLayout>
 
             <Button
                 AutomationId="OpenForgotPasswordButton"
-                BackgroundColor="Transparent"
+                Style="{StaticResource QuietAction}"
                 Command="{Binding OpenForgotPasswordCommand}"
                 IsEnabled="{Binding IsNotBusy}"
                 Text="Forgot password?" />
 
             <Button
                 AutomationId="OpenCheckEmailButton"
-                BackgroundColor="Transparent"
+                Style="{StaticResource QuietAction}"
                 Command="{Binding OpenCheckEmailCommand}"
                 IsEnabled="{Binding IsNotBusy}"
                 Text="Resend confirmation email" />
 
             <Button
                 AutomationId="OpenRegisterButton"
-                BackgroundColor="Transparent"
+                Style="{StaticResource QuietAction}"
                 Command="{Binding OpenRegisterCommand}"
                 IsEnabled="{Binding IsNotBusy}"
                 Text="Create a new account" />

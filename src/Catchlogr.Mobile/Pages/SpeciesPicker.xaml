@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Name="picker"
+    x:Class="Catchlogr.Mobile.Pages.SpeciesPicker"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:Catchlogr.Mobile.Core.ViewModels;assembly=Catchlogr.Mobile.Core"
+    x:DataType="vm:SpeciesPickerViewModel">
+    <VerticalStackLayout Spacing="8">
+        <Label AutomationId="SelectedSpecies" FontAttributes="Bold" Text="{Binding Selection}" />
+        <Label Style="{StaticResource Supporting}" Text="{Binding Original, StringFormat='Original text: {0}'}">
+            <Label.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding Original}" Value="{x:Null}">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Label.Triggers>
+        </Label>
+        <Button Style="{StaticResource QuietAction}" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" Text="Undo selection" />
+        <Label Style="{StaticResource Supporting}" Text="Search by Swedish, English or scientific name" />
+        <Entry
+            AutomationId="SpeciesSearch"
+            ClearButtonVisibility="WhileEditing"
+            Placeholder="Species name"
+            Text="{Binding Query}" />
+        <Label Style="{StaticResource Supporting}" Text="{Binding Hint}" />
+        <Label Style="{StaticResource Problem}" Text="{Binding PrivateError}" />
+        <Label Style="{StaticResource Problem}" Text="{Binding ReadError}" />
+        <Button Style="{StaticResource PrimaryAction}"
+            AutomationId="CreatePrivateSpecies"
+            Command="{Binding CreatePrivateCommand}"
+            IsVisible="{Binding ShowCreate}"
+            Text="Save as new private species" />
+        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Results}" Spacing="8">
+            <BindableLayout.ItemTemplate>
+                <DataTemplate x:DataType="vm:SpeciesResult">
+                    <Grid ColumnDefinitions="3*,2*" ColumnSpacing="8">
+                        <Button
+                            Command="{Binding Source={x:Reference picker}, Path=BindingContext.SelectCommand}"
+                            CommandParameter="{Binding .}"
+                            LineBreakMode="WordWrap"
+                            Text="{Binding Description}"
+                            TextTransform="None" />
+                        <Button Style="{StaticResource QuietAction}"
+                            Grid.Column="1"
+                            IsVisible="{Binding Source={x:Reference picker}, Path=BindingContext.CanFavourite}"
+                            Command="{Binding Source={x:Reference picker}, Path=BindingContext.ToggleFavouriteCommand}"
+                            CommandParameter="{Binding .}"
+                            SemanticProperties.Hint="{Binding Description}"
+                            Text="{Binding FavouriteAction}"
+                            TextTransform="None" />
+                    </Grid>
+                </DataTemplate>
+            </BindableLayout.ItemTemplate>
+        </VerticalStackLayout>
+        <Button
+            AutomationId="MoreSpecies"
+            Command="{Binding MoreCommand}"
+            IsVisible="{Binding HasMore}"
+            Text="Show more fish" />
+    </VerticalStackLayout>
+</ContentView>

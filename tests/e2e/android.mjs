@@ -1,16 +1,29 @@
-import assert from 'node:assert/strict';
+import { keyboardShown } from './keyboard.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PACKAGE, waitFor } from './support.mjs';
 
 export const SERVER = 'http://127.0.0.1:4723';
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 
-function verifyResponse(response, value, method, path) {
+const categories = new Set([
+  'stale element reference', 'no such element', 'element not interactable',
+  'element click intercepted', 'invalid session id', 'timeout', 'unknown error',
+]);
+
+class WebDriverError extends Error {
+  constructor(error) {
+    super('Appium command failed');
+    this.category = categories.has(error) ? error : 'unclassified';
+    this.name = `WebDriverError (${this.category})`;
+  }
+}
+
+function verifyResponse(response, error, method) {
   // A previous attempt can close the same session after its response timed out.
-  const sessionClosed = response.status === 404 && value?.error === 'invalid session id';
+  const sessionClosed = response.status === 404 && error === 'invalid session id';
   if (method === 'DELETE' && sessionClosed) return;
   // WebDriver errors may echo entered credentials. Never propagate their bodies.
-  assert(response.ok && !value?.error, `Appium command failed: ${method} ${path.split('/').at(-1)}`);
+  if (!response.ok || error) throw new WebDriverError(error);
 }
 
 /** Drives only the disposable E2E package on the explicitly selected emulator. */
@@ -33,7 +46,7 @@ export class Android {
       signal: AbortSignal.timeout(method === 'DELETE' ? 10000 : 180000),
     });
     const { value } = await response.json();
-    verifyResponse(response, value, method, path);
+    verifyResponse(response, value?.error, method);
     return value;
   }
 
@@ -84,7 +97,7 @@ export class Android {
     await this.command('POST', `${this.prefix}/element/${element}/clear`, {});
     await this.command('POST', `${this.prefix}/element/${element}/value`, { text });
     // Android Back dismisses the keyboard only when it is shown.
-    const shown = await this.command('GET', `${this.prefix}/appium/device/is_keyboard_shown`);
+    const shown = await keyboardShown(() => this.command('GET', `${this.prefix}/appium/device/is_keyboard_shown`));
     if (shown) await this.command('POST', `${this.prefix}/back`, {});
   }
 
@@ -107,6 +120,18 @@ export class Android {
   async tapText(text) {
     const element = await this.waitVisibleText(text);
     await this.command('POST', `${this.prefix}/element/${element}/click`, {});
+  }
+
+  /** Re-locate a trip once if list refresh invalidates its handle before navigation. */
+  async openTrip(text) {
+    const element = await this.waitVisibleText(text);
+    try {
+      await this.command('POST', `${this.prefix}/element/${element}/click`, {});
+    } catch (error) {
+      if (!(error instanceof WebDriverError) || error.category !== 'stale element reference') throw error;
+      console.warn('Trip navigation: stale element reference, locating the row once more');
+      await this.tapText(text);
+    }
   }
 
   async restart() {
@@ -137,7 +162,8 @@ export class Android {
     if (!this.prefix) return;
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const source = await this.source();
-    await writeFile(`${directory}/ui.xml`, source.replace(/text="[^"]*"/g, 'text="[redacted]"'), { mode: 0o600 });
+    const redacted = source.replace(/(text|content-desc|hint)="[^"]*"/g, '$1="[redacted]"');
+    await writeFile(`${directory}/ui.xml`, redacted, { mode: 0o600 });
     if (!screenshot) return;
     // Screenshot capture has been unreliable on this host; hierarchy remains useful.
     try {

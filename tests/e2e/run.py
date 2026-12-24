@@ -30,6 +30,7 @@ def execute(args, artifacts, ci=False):
     print("Checking dedicated E2E ports and prerequisites...", flush=True)
     require_free_ports()
     env = os.environ.copy()
+    env["E2E_API_PORT"] = api_port(args)
     env["E2E_DEVICE"] = args.device
     env["E2E_ARTIFACTS"] = str(artifacts)
     env["E2E_CAPTURE_SUCCESS"] = "1" if ci else "0"
@@ -47,14 +48,50 @@ def execute(args, artifacts, ci=False):
                 run_scenario(args, artifacts, env)
 
 
+def api_port(args):
+    """Reserve the app port for fault injection or account sync observation."""
+    if requested_scenario(args) not in ("android-e2e", "favourite-switch"):
+        return "15001"
+    require_free_ports(15002)
+    return "15002"
+
+
 def should_start_hosts(args, ci):
     """Provision the default emulator for CI and the one-command journey."""
     wants_hosts = ci or args.scenario is not None or args.explore
     return not args.backend_only and args.device == "emulator-5554" and wants_hosts
 
 
+SAVED_JOURNEYS = {
+    "planned-end": "Restart offline past a plan, keep fishing, then end explicitly and verify both times after sync.",
+    "dashboard-light": "Cancel, save offline, resume one fish, reconnect and end in light mode.",
+    "dashboard-dark": "Cancel, save offline, resume one fish, reconnect and end in dark mode.",
+    "dashboard-start-light": "Start a trip offline, add one fish, restart and reconnect in light mode.",
+    "dashboard-start-dark": "Start a trip offline, add one fish, restart and reconnect in dark mode.",
+    "trip-lifecycle": "Restart offline with zero catches, reconnect and review two ambiguous trips without losing the fish.",
+    "fish-catalogue": "Identify löja, log gös and makrill, and reuse private gös offline. Verify all five catches after reconnect.",
+    "empty-tallies": "Recreate a tally, restart offline with two memberships and verify three details and a photo after reconnect.",
+    "favourite-switch": "Restart with two tallies and a private favourite, reconnect, switch accounts and return.",
+    "history-filters": "Filter five local trips, add fish offline, repeat after restart and reconnect.",
+    "counted-details": "Convert a counted fish, log another and verify ten after restart and sync, then convert interval and unknown units.",
+    "tally-taps": "Mix exact, interval and unknown fish, undo to zero, burst to nine and verify timing on reconnect.",
+    "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
+}
+
+
+DASHBOARD_SCENARIOS = {
+    f"dashboard-{prefix}{theme}": (entry, theme)
+    for prefix, entry in (("", "log"), ("start-", "start"))
+    for theme in ("light", "dark")
+}
+
+
 def run_scenario(args, artifacts, env):
-    script = "saved-trip.mjs" if args.scenario == "saved-trip" else "auth-smoke.mjs"
+    script = f"{args.scenario}.mjs" if args.scenario else "auth-smoke.mjs"
+    if args.scenario in DASHBOARD_SCENARIOS:
+        script = "dashboard.mjs"
+        entry, theme = DASHBOARD_SCENARIOS[args.scenario]
+        env = {**env, "E2E_THEME": theme, "E2E_DASHBOARD_ENTRY": entry}
     command = ["node", str(HERE / script)]
     if args.backend_only:
         command.append("--backend-only")
@@ -84,7 +121,7 @@ def disposable_backend(env):
         try:
             run(*compose, "up", "--build", "--detach", env=env)
             print("Waiting for API, Web, and inbox readiness...", flush=True)
-            wait_http("http://127.0.0.1:15001/health")
+            wait_http(f"http://127.0.0.1:{env['E2E_API_PORT']}/health")
             wait_http("https://localhost:17056/confirm-email", ssl.create_default_context(cafile=str(certs / "ca.crt")))
             wait_http("http://127.0.0.1:18025/api/v1/info")
             yield
@@ -105,10 +142,11 @@ def main(ci=False):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--backend-only", action="store_true", help="Exercise API/email/Web without Android")
-    mode.add_argument("--scenario", choices=["saved-trip"], help="Run a saved Android user journey")
+    mode.add_argument("--scenario", choices=SAVED_JOURNEYS,
+                      help="Run a saved Android user journey")
     mode.add_argument("--explore", action="store_true", help="Open a time-bounded Android UI session")
     parser.add_argument("--device", default="emulator-5554", help="Dedicated emulator to receive the E2E package")
-    parser.add_argument("--state", choices=["signed-out", "empty", "populated"], help="Exploratory starting state (default: signed-out)")
+    parser.add_argument("--state", choices=["signed-out", "empty", "populated", "season"], help="Exploratory starting state (default: signed-out)")
     parser.add_argument("--minutes", type=exploration_minutes, help="Exploratory UI time limit (1–30, default: 10)")
     args = parser.parse_args()
     has_exploration_options = args.state is not None or args.minutes is not None
@@ -142,9 +180,9 @@ def new_report(args):
     scenario = requested_scenario(args)
     expected = {
         "explore": "Exercise the ticket's acceptance steps through the Android UI.",
-        "saved-trip": "Sign in, open Willow Lake morning, and see one Northern pike catch before and after relaunch.",
-        "backend-auth": "Register, confirm email, and sign in.",
-        "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage, and isolate accounts.",
+        **SAVED_JOURNEYS,
+        "backend-auth": "Register, confirm email, sign in, verify isolated saved fixtures and race creates.",
+        "android-e2e": "Register, sign in, sync trips, catches and photos, recover from an API outage and lost create replies, verify Catches (1), and isolate accounts.",
     }
     report = {
         "commit": commit,

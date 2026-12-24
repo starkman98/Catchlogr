@@ -10,9 +10,13 @@ public record CreateCatchRequest(
     int? Weight,
     string? PhotoUrl,
     string? Note,
-    DateTime CaughtAt,
+    DateTime? CaughtAt,
     double? Depth,
     double? Latitude,
     double? Longitude,
-    BaitDto? Bait
-    );
+    BaitDto? Bait,
+    Guid? ClientCreateId = null,
+    string? SpeciesId = null,
+    string? OriginalSpecies = null,
+    Guid? CustomSpeciesId = null,
+    CatchTiming? Timing = null);

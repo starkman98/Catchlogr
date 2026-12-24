@@ -9,6 +9,12 @@ namespace Catchlogr.Domain.Entities;
 /// </summary>
 public class Catch
 {
+    /// <summary>Stable create key supplied by replay-aware clients.</summary>
+    public Guid? ClientCreateId { get; init; }
+
+    /// <summary>Authenticated account for create uniqueness. Access still follows the trip.</summary>
+    public Guid? CreateUserId { get; init; }
+
     /// <summary>Unique identifier for the catch.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -19,6 +25,15 @@ public class Catch
     /// <summary>The name of the species (Required).</summary>
     [Required]
     public string Species { get; set; } = string.Empty;
+
+    /// <summary>Private identity independent of the shared catalogue.</summary>
+    public Guid? CustomSpeciesId { get; set; }
+
+    /// <summary>Accepted source LSID for a catalogue selection.</summary>
+    public string? SpeciesId { get; set; }
+
+    /// <summary>Verbatim text retained when identifying a legacy catch.</summary>
+    public string? OriginalSpecies { get; set; }
 
     /// <summary>Length in centimeters of the catch.</summary>
     public int? Length { get; set; }
@@ -36,7 +51,10 @@ public class Catch
     public string? Note { get; set; }
 
     /// <summary>When this was caught (UTC).</summary>
-    public DateTime CaughtAt { get; set; } = DateTime.UtcNow;
+    public DateTime? CaughtAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>Unknown timing or an approximate interval when CaughtAt is absent.</summary>
+    public string? TimingJson { get; set; }
 
     /// <summary>
     /// When this record was last modified (UTC).

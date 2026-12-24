@@ -7,17 +7,14 @@ namespace Catchlogr.Sync.Services;
 
 /// <summary>
 /// Two-way sync between the local SQLite database and the Catchlogr REST API.
-/// <para>
-/// Conflict resolution: last-write-wins based on <c>LastModified</c> timestamp.
-/// If a local record is dirty and newer than the server version, local wins.
-/// If the server version is newer, the server wins.
-/// </para>
+/// Revisioned pending writes survive late responses regardless of clock skew.
 /// </summary>
 public class FishingTripSyncService : IFishingTripSyncService
 {
     private readonly IFishingTripLocalRepository _localRepository;
     private readonly ISyncMetadataRepository _syncMetadata;
     private readonly IFishingTripApiClient _apiClient;
+    private readonly IUploadPolicy? _policy;
     private readonly ILogger<FishingTripSyncService> _logger;
 
     /// <summary>
@@ -27,12 +24,14 @@ public class FishingTripSyncService : IFishingTripSyncService
         IFishingTripLocalRepository localRepository,
         ISyncMetadataRepository syncMetadata,
         IFishingTripApiClient apiClient,
-        ILogger<FishingTripSyncService> logger)
+        ILogger<FishingTripSyncService> logger,
+        IUploadPolicy? policy = null)
     {
         _localRepository = localRepository;
         _syncMetadata = syncMetadata;
         _apiClient = apiClient;
         _logger = logger;
+        _policy = policy;
     }
 
     /// <inheritdoc/>
@@ -56,39 +55,40 @@ public class FishingTripSyncService : IFishingTripSyncService
         var dirtyTrips = await _localRepository.GetDirtyAsync(ct);
         _logger.LogInformation("[Sync] Upload: {Count} dirty trip(s) found.", dirtyTrips.Count);
 
-        foreach (var trip in dirtyTrips)
+        foreach (var trip in dirtyTrips.OrderBy(t => t.IsActive == true && !t.IsDeleted))
         {
-            if (ct.IsCancellationRequested)
-                break;
+            ct.ThrowIfCancellationRequested();
+            if (await MustWaitAsync(trip, ct))
+                continue;
 
             try
             {
-                if (trip.ServerId is null)
-                {
-                    _logger.LogInformation("[Sync] Uploading new trip LocalId={Id} Name={Name}", trip.Id, trip.Name);
-                    await UploadNewTripAsync(trip, ct);
-                    _logger.LogInformation("[Sync] Upload succeeded for LocalId={Id}", trip.Id);
-                }
-                else if (trip.IsDeleted)
-                {
-                    _logger.LogInformation("[Sync] Deleting trip ServerId={ServerId}", trip.ServerId);
-                    await DeleteTripOnServerAsync(trip, ct);
-                }
-                else
-                {
-                    _logger.LogInformation("[Sync] Updating trip ServerId={ServerId}", trip.ServerId);
-                    await UpdateTripOnServerAsync(trip, ct);
-                }
+                await UploadTripAsync(trip, ct);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (SyncFailure.CanContinue(ex, ct))
             {
-                _logger.LogWarning(ex, "[Sync] Network error uploading LocalId={Id} — will retry next sync.", trip.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "[Sync] Unexpected error uploading LocalId={Id}", trip.Id);
+                SyncFailure.RecordUpload(_policy, _logger, trip, ex);
             }
         }
+    }
+
+    private Task UploadTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        if (trip.IsDeleted)
+            return DeleteTripOnServerAsync(trip, ct);
+        return trip.ServerId is null ? UploadNewTripAsync(trip, ct) : UpdateTripOnServerAsync(trip, ct);
+    }
+
+    private async Task<bool> MustWaitAsync(FishingTripLocalEntity trip, CancellationToken ct)
+    {
+        if (_policy?.IsRejected(trip) == true)
+            return true;
+        if (trip.IsDeleted || !trip.NeedsResolution)
+            return false;
+        if (trip.IsActive is null)
+            return trip.ServerId is null; // Never turn a legacy pending create into an active trip.
+        // A replayed POST may have linked a previously active trip without uploading its closure.
+        return (await _localRepository.GetDirtyAsync(ct)).Any(t => t.Id != trip.Id && _policy?.IsRejected(t) != true);
     }
 
     private async Task UploadNewTripAsync(FishingTripLocalEntity trip, CancellationToken ct)
@@ -98,8 +98,16 @@ public class FishingTripSyncService : IFishingTripSyncService
         if (response is null)
             return;
 
-        ApplyRemoteToLocal(trip, response);
+        MergeCreate(trip, response);
         await _localRepository.SaveFromServerAsync(trip, ct);
+    }
+
+    private static void MergeCreate(FishingTripLocalEntity trip, FishingTripResponse response)
+    {
+        if (LocalIntent.KeepOnCreate(trip, response.ClientCreateId, response.LastModified))
+            trip.ServerId = response.Id.ToString();
+        else
+            ApplyRemoteToLocal(trip, response);
     }
 
     private async Task UpdateTripOnServerAsync(FishingTripLocalEntity trip, CancellationToken ct)
@@ -118,14 +126,16 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private async Task DeleteTripOnServerAsync(FishingTripLocalEntity trip, CancellationToken ct)
     {
-        if (!Guid.TryParse(trip.ServerId, out var serverId))
-        {
-            await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
-            return;
-        }
-
+        if (Guid.TryParse(trip.ServerId, out var serverId))
             await _apiClient.DeleteAsync(serverId, ct);
-            await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
+        else if (trip.ClientCreateId is Guid key)
+        {
+            // A previous POST may have committed despite losing its reply and download.
+            var remote = (await _apiClient.GetAllAsync(ct)).SingleOrDefault(t => t.ClientCreateId == key);
+            if (remote is not null)
+                await _apiClient.DeleteAsync(remote.Id, ct);
+        }
+        await _localRepository.PermanentlyDeleteAsync(trip.Id, ct);
     }
 
     // -------------------------------------------------------------------------
@@ -136,8 +146,7 @@ public class FishingTripSyncService : IFishingTripSyncService
     {
         var lastSync = await _syncMetadata.GetLastSyncAsync(SyncEntityType.FishingTrip, ct);
 
-        // Use a safe minimum date rather than DateTime.MinValue — some serialisers/APIs reject year 0001
-        var syncFrom = lastSync ?? new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var syncFrom = DownloadWindow.Since(lastSync);
         _logger.LogInformation("[Sync] Download: fetching trips modified since {SyncFrom}", syncFrom);
 
         List<FishingTripResponse> remoteTrips;
@@ -145,6 +154,10 @@ public class FishingTripSyncService : IFishingTripSyncService
         {
             remoteTrips = await _apiClient.GetModifiedSinceAsync(syncFrom, ct);
             _logger.LogInformation("[Sync] Download: received {Count} remote trip(s).", remoteTrips.Count);
+        }
+        catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
+        {
+            throw;
         }
         catch (HttpRequestException ex)
         {
@@ -162,39 +175,40 @@ public class FishingTripSyncService : IFishingTripSyncService
             return;
         }
 
+        if (remoteTrips.Count == 0)
+            return;
+
+        var writes = new List<FishingTripLocalEntity>();
         foreach (var remoteTrip in remoteTrips)
         {
-            if (ct.IsCancellationRequested)
-                break;
-
-            await UpsertRemoteTripAsync(remoteTrip, ct);
+            ct.ThrowIfCancellationRequested();
+            if (await PrepareTripAsync(remoteTrip, ct) is { } row)
+                writes.Add(row);
         }
-
-        // Advance the sync cursor so the next sync only downloads new changes
-        if (remoteTrips.Count > 0)
-            await _syncMetadata.SetLastSyncAsync(SyncEntityType.FishingTrip, remoteTrips.Max(t => t.LastModified), ct);
+        await _syncMetadata.CommitTripsAsync(writes, remoteTrips.Max(t => t.LastModified), ct);
     }
 
-    private async Task UpsertRemoteTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
+    private async Task<FishingTripLocalEntity?> PrepareTripAsync(FishingTripResponse remoteTrip, CancellationToken ct)
     {
         var existing = await _localRepository.GetByServerIdAsync(remoteTrip.Id, ct);
-
         if (existing is null)
         {
-            // Not in local DB at all — insert as a clean record
-            await _localRepository.SaveFromServerAsync(MapToLocalEntity(remoteTrip), ct);
+            if (remoteTrip.ClientCreateId is not Guid key)
+                return MapToLocalEntity(remoteTrip);
+
+            var pending = await _localRepository.GetByCreateIdAsync(key, ct);
+            if (pending is null)
+                return MapToLocalEntity(remoteTrip);
+
+            MergeCreate(pending, remoteTrip);
+            return pending;
         }
-        else if (existing.IsDirty && existing.LastModifiedUtc > remoteTrip.LastModified)
-        {
-            // Local is dirty and newer — local wins, skip
-            // The upload step above will push local changes to the server
-        }
-        else
-        {
-            // Server is newer, or local is clean — apply server changes
-            ApplyRemoteToLocal(existing, remoteTrip);
-            await _localRepository.SaveFromServerAsync(existing, ct);
-        }
+
+        if (LocalIntent.KeepOnDownload(existing, remoteTrip.LastModified))
+            return null;
+
+        ApplyRemoteToLocal(existing, remoteTrip);
+        return existing;
     }
 
     // -------------------------------------------------------------------------
@@ -241,7 +255,7 @@ public class FishingTripSyncService : IFishingTripSyncService
                 ApplyRemoteToLocal(localTrip, response);
                 await _localRepository.SaveFromServerAsync(localTrip, ct);
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            catch (Exception ex) when (!SyncFailure.CanContinue(ex, ct))
             {
                 throw;
             }
@@ -284,7 +298,10 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.Longitude,
         t.StartTime,
         t.EndTime,
-        t.Note);
+        t.Note,
+        t.ClientCreateId,
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static UpdateFishingTripRequest MapToUpdateRequest(FishingTripLocalEntity t) => new(
         t.Name,
@@ -295,10 +312,13 @@ public class FishingTripSyncService : IFishingTripSyncService
         t.Longitude,
         t.StartTime,
         t.EndTime,
-        t.Note);
+        t.Note,
+        t.IsActive,
+        t.PlannedEndTime);
 
     private static FishingTripLocalEntity MapToLocalEntity(FishingTripResponse r) => new()
     {
+        ClientCreateId = r.ClientCreateId,
         ServerId = r.Id.ToString(),
         LastModifiedUtc = r.LastModified,
         IsDirty = false,
@@ -311,6 +331,8 @@ public class FishingTripSyncService : IFishingTripSyncService
         Longitude = r.Longitude,
         StartTime = r.StartTime,
         EndTime = r.EndTime,
+        PlannedEndTime = r.PlannedEndTime,
+        IsActive = r.IsActive,
         Note = r.Note,
         CreatedAt = r.CreatedAt,
         AirTemperatureC = r.AirTemperatureC,
@@ -325,6 +347,7 @@ public class FishingTripSyncService : IFishingTripSyncService
 
     private static void ApplyRemoteToLocal(FishingTripLocalEntity local, FishingTripResponse remote)
     {
+        local.ClientCreateId ??= remote.ClientCreateId;
         local.ServerId = remote.Id.ToString();
         local.Name = remote.Name;
         local.LocationName = remote.LocationName;
@@ -332,8 +355,10 @@ public class FishingTripSyncService : IFishingTripSyncService
         local.WeatherDescription = remote.WeatherDescription;
         local.Latitude = remote.Latitude;
         local.Longitude = remote.Longitude;
-        local.StartTime = remote.StartTime;
-        local.EndTime = remote.EndTime;
+        local.StartTime = LocalIntent.PreservePrecision(local.StartTime, remote.StartTime);
+        local.EndTime = LocalIntent.PreservePrecision(local.EndTime, remote.EndTime);
+        local.PlannedEndTime = LocalIntent.PreservePrecision(local.PlannedEndTime, remote.PlannedEndTime);
+        local.IsActive = remote.IsActive;
         local.Note = remote.Note;
         local.LastModifiedUtc = remote.LastModified;
         local.IsDirty = false;

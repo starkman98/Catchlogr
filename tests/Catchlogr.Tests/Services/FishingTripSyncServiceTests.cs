@@ -1,5 +1,4 @@
 using Catchlogr.Contracts.FishingTripDTOs;
-using Catchlogr.Sync;
 using Catchlogr.Sync.Abstractions;
 using Catchlogr.Sync.Entities;
 using Catchlogr.Sync.Services;
@@ -47,6 +46,33 @@ public class FishingTripSyncServiceTests
 
         _syncRepo.GetLastSyncAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((DateTime?)null);
+    }
+
+    /// <summary>A lost reply and replay cannot restore a reminder removed offline.</summary>
+    [Fact]
+    public async Task RemovedPlanWinsOverReplayedCreate()
+    {
+        var trip = BuildNewLocalTrip();
+        trip.ClientCreateId = Guid.NewGuid();
+        trip.LocalRevision = 1;
+        trip.PlannedEndTime = trip.StartTime.AddHours(1);
+        var original = BuildServerTrip() with
+        {
+            ClientCreateId = trip.ClientCreateId, IsActive = true, PlannedEndTime = trip.PlannedEndTime
+        };
+        _localRepo.GetDirtyAsync(Arg.Any<CancellationToken>()).Returns([trip]);
+        _apiClient.CreateAsync(Arg.Any<CreateFishingTripRequest>(), Arg.Any<CancellationToken>())
+            .Returns(_ => throw new HttpRequestException("Lost reply"), _ => Task.FromResult<FishingTripResponse?>(original));
+        var ct = TestContext.Current.CancellationToken;
+        await _sut.SyncAsync(ct);
+        trip.LocalRevision++;
+        trip.PlannedEndTime = null;
+        await _sut.SyncAsync(ct);
+        trip.PlannedEndTime.Should().BeNull();
+        trip.IsDirty.Should().BeTrue();
+        await _sut.SyncAsync(ct);
+        await _apiClient.Received(1).UpdateAsync(original.Id,
+            Arg.Is<UpdateFishingTripRequest>(r => r.PlannedEndTime == null && r.IsActive == true), ct);
     }
 
     [Fact]
@@ -170,8 +196,9 @@ public class FishingTripSyncServiceTests
             .GetModifiedSinceAsync(Arg.Is<DateTime>(d => d.Year == 2000), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A newly downloaded trip retains the server weather fields.</summary>
     [Fact]
-    public async Task SyncAsync_RemoteTripNotInLocal_CallsSaveFromServer()
+    public async Task SyncAsync_RemoteTripNotInLocal_CommitsMappedTrip()
     {
         var serverTrip = BuildServerTrip();
         _apiClient.GetModifiedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
@@ -182,11 +209,7 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.Received(1)
-            .SaveFromServerAsync(
-                Arg.Is<FishingTripLocalEntity>(trip =>
-                    HasWeatherFrom(trip, serverTrip)),
-                Arg.Any<CancellationToken>());
+        await AssertCommittedWeatherAsync(serverTrip);
     }
 
     [Fact]
@@ -206,8 +229,9 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.DidNotReceive()
-            .SaveFromServerAsync(Arg.Any<FishingTripLocalEntity>(), Arg.Any<CancellationToken>());
+        await _syncRepo.Received(1).CommitTripsAsync(
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 0),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -228,12 +252,14 @@ public class FishingTripSyncServiceTests
 
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
-        await _localRepo.Received(1)
-            .SaveFromServerAsync(
-                Arg.Is<FishingTripLocalEntity>(trip =>
-                    HasWeatherFrom(trip, serverTrip)),
-                Arg.Any<CancellationToken>());
+        await AssertCommittedWeatherAsync(serverTrip);
     }
+
+    private Task AssertCommittedWeatherAsync(FishingTripResponse serverTrip)
+        => _syncRepo.Received(1).CommitTripsAsync(
+            Arg.Is<IReadOnlyList<FishingTripLocalEntity>>(rows => rows.Count == 1 &&
+                rows[0].PlannedEndTime == serverTrip.PlannedEndTime && HasWeatherFrom(rows[0], serverTrip)),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
 
     [Fact]
     public async Task SyncAsync_DownloadSucceeds_UsesNewestServerTimestampAsCursor()
@@ -255,8 +281,8 @@ public class FishingTripSyncServiceTests
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await _syncRepo.Received(1)
-            .SetLastSyncAsync(
-                SyncEntityType.FishingTrip,
+            .CommitTripsAsync(
+                Arg.Any<IReadOnlyList<FishingTripLocalEntity>>(),
                 newerTimestamp,
                 Arg.Any<CancellationToken>());
     }
@@ -267,7 +293,8 @@ public class FishingTripSyncServiceTests
         await _sut.SyncAsync(TestContext.Current.CancellationToken);
 
         await _syncRepo.DidNotReceive()
-            .SetLastSyncAsync(Arg.Any<string>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            .CommitTripsAsync(
+                Arg.Any<IReadOnlyList<FishingTripLocalEntity>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -395,6 +422,7 @@ public class FishingTripSyncServiceTests
     {
         Id = 1,
         ServerId = null,
+        IsActive = true,
         Name = name,
         StartTime = DateTime.UtcNow,
         LastModifiedUtc = DateTime.UtcNow,
@@ -447,7 +475,8 @@ public class FishingTripSyncServiceTests
         PressureHpa: 1012.4,
         WeatherSampleTimeUtc: DateTime.UtcNow,
         WeatherProvider: "Open-Meteo",
-        MoonPhase: "WaxingGibbous"
+        MoonPhase: "WaxingGibbous",
+        PlannedEndTime: DateTime.UtcNow.AddDays(1)
         );
 
     private static FishingTripResponse BuildServerTripWithoutWeather(Guid? id = null) => new(

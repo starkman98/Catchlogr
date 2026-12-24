@@ -10,11 +10,24 @@ public partial class FishingTripsPage : ContentPage
 {
     private readonly FishingTripsViewModel _viewModel;
 
+    /// <summary>Bind the dashboard to its local history and trip actions.</summary>
     public FishingTripsPage(FishingTripsViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
         BindingContext = viewModel;
+    }
+
+    /// <inheritdoc/>
+    protected override bool OnBackButtonPressed()
+    {
+        var history = _viewModel.History;
+        if (!history.Editing)
+            return base.OnBackButtonPressed();
+
+        var close = history.Choosing ? history.ChooseCommand : history.ToggleCommand;
+        close.Execute(null);
+        return true;
     }
 
     /// <summary>
@@ -24,6 +37,21 @@ public partial class FishingTripsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (Window is { } window)
+            window.Resumed += OnResumed;
         _ = _viewModel.OnPageAppearingAsync();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnDisappearing()
+    {
+        if (Window is { } window)
+            window.Resumed -= OnResumed;
+        base.OnDisappearing();
+    }
+
+    private void OnResumed(object? sender, EventArgs args)
+    {
+        _ = _viewModel.ResumeActiveAsync();
     }
 }

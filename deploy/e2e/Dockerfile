@@ -1,6 +1,7 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0.302 AS source
 WORKDIR /src
 COPY global.json .
+COPY catalogue/fish-se-v1.json catalogue/fish-se-v1.json
 COPY src/Catchlogr.Api src/Catchlogr.Api
 COPY src/Catchlogr.Application src/Catchlogr.Application
 COPY src/Catchlogr.Contracts src/Catchlogr.Contracts

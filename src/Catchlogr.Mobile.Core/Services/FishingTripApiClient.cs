@@ -8,12 +8,7 @@ namespace Catchlogr.Mobile.Core.Services;
 /// <summary>
 /// HttpClient implementation of <see cref="IFishingTripApiClient"/>.
 /// Registered as a typed HttpClient in MauiProgram.cs.
-/// <para>
-/// Error handling strategy:
-/// - 404 Not Found  → return null / false (expected, not an exception)
-/// - 400 / 409      → return null / false (validation or conflict)
-/// - 5xx            → throws HttpRequestException (unexpected, let it propagate)
-/// </para>
+/// Writes propagate HTTP status for retry decisions. Missing deletes are idempotent.
 /// </summary>
 public class FishingTripApiClient : IFishingTripApiClient
 {
@@ -63,8 +58,7 @@ public class FishingTripApiClient : IFishingTripApiClient
     {
         var response = await _httpClient.PostAsJsonAsync("api/fishing-trips", request, ct);
 
-        if (!response.IsSuccessStatusCode)
-            return null;
+        response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadFromJsonAsync<FishingTripResponse>(ct);
     }
@@ -73,9 +67,6 @@ public class FishingTripApiClient : IFishingTripApiClient
     public async Task<FishingTripResponse?> UpdateAsync(Guid id, UpdateFishingTripRequest request, CancellationToken ct = default)
     {
         var response = await _httpClient.PutAsJsonAsync($"api/fishing-trips/{id}", request, ct);
-
-        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest)
-            return null;
 
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<FishingTripResponse>(ct);

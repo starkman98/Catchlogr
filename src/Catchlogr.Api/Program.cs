@@ -84,6 +84,10 @@ builder.Services.AddScoped<ICurrentUserContext, HttpCurrentUserContext>();
 // --- Repositories ---
 builder.Services.AddScoped<IFishingTripRepository, FishingTripRepository>();
 builder.Services.AddScoped<ICatchRepository, CatchRepository>();
+builder.Services.AddScoped<ICustomSpeciesRepository, CustomSpeciesRepository>();
+builder.Services.AddScoped<CustomSpeciesService>();
+builder.Services.AddScoped<ITallyRepository, TallyRepository>();
+builder.Services.AddScoped<TallyService>();
 builder.Services.AddScoped<ICatchPhotoRepository, CatchPhotoRepository>();
 
 // --- Services ---
@@ -171,6 +175,8 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapFishingTripEndpoints();
 app.MapCatchEndpoints();
+app.MapCustomSpeciesEndpoints();
+app.MapTallyEndpoints();
 app.MapLocationEndpoints();
 app.MapPhotoEndpoints();
 app.MapAuthenticationEndpoints();

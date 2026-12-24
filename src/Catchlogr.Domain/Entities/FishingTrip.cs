@@ -8,6 +8,9 @@ namespace Catchlogr.Domain.Entities;
 /// </summary>
 public class FishingTrip
 {
+    /// <summary>Stable create key supplied by replay-aware clients.</summary>
+    public Guid? ClientCreateId { get; init; }
+
     /// <summary>Unique identifier for the trip.</summary>
     public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -36,8 +39,14 @@ public class FishingTrip
     /// <summary>When the trip started (UTC).</summary>
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
 
-    /// <summary>When the trip ended (UTC). Null if still ongoing.</summary>
+    /// <summary>True while active, false once ended, null for unresolved legacy trips.</summary>
+    public bool? IsActive { get; set; }
+
+    /// <summary>Actual end in UTC when known.</summary>
     public DateTime? EndTime { get; set; }
+
+    /// <summary>Optional UTC reminder, independent of the actual end and active state.</summary>
+    public DateTime? PlannedEndTime { get; set; }
 
     /// <summary>Free-text notes about the trip.</summary>
     public string? Note { get; set; }

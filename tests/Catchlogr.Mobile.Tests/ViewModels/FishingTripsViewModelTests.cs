@@ -13,6 +13,25 @@ namespace Catchlogr.Mobile.Tests.ViewModels;
 /// <summary>Tests account-session behavior exposed by the fishing-trips page.</summary>
 public sealed class FishingTripsViewModelTests
 {
+    /// <summary>Cancel leaves the active trip unchanged without opening the new trip form.</summary>
+    [Fact]
+    public async Task AddTrip_CancelReviewPreservesActiveTrip()
+    {
+        var repository = Substitute.For<IFishingTripLocalRepository>();
+        var active = new FishingTripLocalEntity { Id = 3, Name = "River", IsActive = true };
+        repository.GetAllAsync(Arg.Any<CancellationToken>()).Returns([active]);
+        var ui = Substitute.For<IAppInteraction>();
+        var nav = Substitute.For<IAppNavigator>();
+        var sut = new FishingTripsViewModel(Substitute.For<IConnectivityService>(), ui, new(repository, new()),
+            Substitute.For<ISyncOrchestrator>(), Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
+            Substitute.For<ILogoutDialogService>(), nav, Substitute.For<ILogger<FishingTripsViewModel>>());
+        await sut.AddTripCommand.ExecuteAsync(null);
+        await ui.Received().DisplayAlertAsync("Resolve previous trips", Arg.Any<string>(), "Review", "Cancel");
+        await nav.DidNotReceive().GoToAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await repository.DidNotReceive().UpdateAsync(active, Arg.Any<CancellationToken>());
+        active.IsActive.Should().BeTrue();
+    }
+
     /// <summary>Verifies that a prepared logout completes and navigates to login.</summary>
     [Fact]
     public async Task LogoutCommand_ActiveAccount_ClosesStorageAndNavigatesToLogin()
@@ -27,7 +46,7 @@ public sealed class FishingTripsViewModelTests
         var sut = new FishingTripsViewModel(
             Substitute.For<IConnectivityService>(),
             Substitute.For<IAppInteraction>(),
-            Substitute.For<IFishingTripLocalRepository>(),
+            new(Substitute.For<IFishingTripLocalRepository>(), new()),
             Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IApiHealthClient>(),
             logoutService,
@@ -66,7 +85,7 @@ public sealed class FishingTripsViewModelTests
         var sut = new FishingTripsViewModel(
             Substitute.For<IConnectivityService>(),
             Substitute.For<IAppInteraction>(),
-            Substitute.For<IFishingTripLocalRepository>(),
+            new(Substitute.For<IFishingTripLocalRepository>(), new()),
             Substitute.For<ISyncOrchestrator>(),
             Substitute.For<IApiHealthClient>(),
             logoutService,
@@ -95,12 +114,12 @@ public sealed class FishingTripsViewModelTests
         repository.GetAllAsync(Arg.Any<CancellationToken>())
             .Returns([new FishingTripLocalEntity { Name = "Offline trip" }]);
         var sync = Substitute.For<ISyncOrchestrator>();
-        var sut = new FishingTripsViewModel(connectivity, interaction, repository, sync,
+        var sut = new FishingTripsViewModel(connectivity, interaction, new(repository, new()), sync,
             Substitute.For<IApiHealthClient>(), Substitute.For<ILogoutService>(),
             Substitute.For<ILogoutDialogService>(), Substitute.For<IAppNavigator>(),
             Substitute.For<ILogger<FishingTripsViewModel>>()) { IsRefreshing = true };
 
-        await sut.OnPageAppearingAsync();
+        await sut.OnPageAppearingAsync(TestContext.Current.CancellationToken);
 
         interaction.Received(1).BeginInvokeOnMainThread(Arg.Any<Action>());
         sut.IsRefreshing.Should().BeFalse();

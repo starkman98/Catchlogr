@@ -1,3 +1,4 @@
+using Catchlogr.Contracts.FishingTripDTOs;
 using Catchlogr.Application.Exceptions;
 using Catchlogr.Application.Interfaces;
 using Catchlogr.Contracts.CatchDTOs;
@@ -12,6 +13,7 @@ public class CatchService : ICatchService
     private readonly ICatchRepository _repo;
     private readonly IFishingTripRepository _tripRepo;
     private readonly ICurrentUserContext _currentUserContext;
+    private readonly CustomSpeciesService _custom;
     private readonly IPhotoService _photoService;
 
     /// <summary>Initializes the catch application service.</summary>
@@ -19,12 +21,14 @@ public class CatchService : ICatchService
         ICatchRepository repo,
         IFishingTripRepository tripRepo,
         ICurrentUserContext currentUserContext,
-        IPhotoService photoService)
+        IPhotoService photoService,
+        CustomSpeciesService custom)
     {
         _repo = repo;
         _tripRepo = tripRepo;
         _currentUserContext = currentUserContext;
         _photoService = photoService;
+        _custom = custom;
     }
 
     /// <inheritdoc/>
@@ -33,13 +37,26 @@ public class CatchService : ICatchService
         var trip = await _tripRepo.GetByIdAsync(tripId, _currentUserContext.UserId, ct)
             ?? throw new NotFoundException($"Trip {tripId} not found");
 
+        var userId = _currentUserContext.UserId;
+        if (request.ClientCreateId is Guid key &&
+            await _repo.FindCreateAsync(new CreateIdentity(userId, key), ct) is { } existing)
+            return MapCreateResult(existing, tripId);
+
         ValidateCatchTime(request.CaughtAt, trip);
 
-        var newCatch = MapFromCreateToCatch(request, tripId);
+        var newCatch = MapFromCreateToCatch(request, tripId, userId);
+        if (request.CustomSpeciesId is Guid custom)
+            newCatch.Species = (await _custom.GetAsync(custom, ct)).Name;
 
-        await _repo.AddAsync(newCatch, ct);
+        newCatch = await _repo.AddAsync(newCatch, ct);
+        return MapCreateResult(newCatch, tripId);
+    }
 
-        return MapFromCatchToResponse(newCatch);
+    private static CatchResponse MapCreateResult(Catch result, Guid tripId)
+    {
+        if (result.TripId != tripId)
+            throw new ResourceConflictException("This catch create key belongs to a different trip.");
+        return MapFromCatchToResponse(result);
     }
 
     /// <inheritdoc/>
@@ -102,6 +119,7 @@ public class CatchService : ICatchService
 
         ValidateCatchTime(request.CaughtAt, trip);
 
+        await ApplySpeciesAsync(existingCatch, request, ct);
         ApplyUpdate(existingCatch, request);
         await _repo.UpdateAsync(existingCatch, ct);
 
@@ -125,8 +143,11 @@ public class CatchService : ICatchService
         c.Depth,
         c.Latitude,
         c.Longitude,
-        MapFromBaitToBaitDto(c.Bait)
-        );
+        MapFromBaitToBaitDto(c.Bait),
+        c.ClientCreateId,
+        c.SpeciesId,
+        c.OriginalSpecies,
+        c.CustomSpeciesId, CatchTiming.Read(c.TimingJson));
 
     private static BaitDto? MapFromBaitToBaitDto(Bait? b)
         => b is null ? null : new(
@@ -146,16 +167,22 @@ public class CatchService : ICatchService
         dto.LengthMm
         );
 
-    private static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId) => new()
+    internal static Catch MapFromCreateToCatch(CreateCatchRequest r, Guid tripId, Guid userId) => new()
     {
         Id = Guid.NewGuid(),
+        ClientCreateId = r.ClientCreateId,
+        CreateUserId = r.ClientCreateId.HasValue ? userId : null,
         TripId = tripId,
-        Species = r.Species,
+        Species = r.SpeciesId is null ? r.Species : RequireFish(r.SpeciesId).Name,
+        SpeciesId = r.SpeciesId,
+        CustomSpeciesId = r.CustomSpeciesId,
+        OriginalSpecies = r.OriginalSpecies,
         Length = r.Length,
         Weight = r.Weight,
         PhotoUrl = null,
         Note = r.Note,
-        CaughtAt = DateTime.SpecifyKind(r.CaughtAt, DateTimeKind.Utc),
+        CaughtAt = r.CaughtAt,
+        TimingJson = r.Timing?.Write(),
         LastModified = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc),
         Depth = r.Depth,
         Latitude = r.Latitude,
@@ -165,11 +192,11 @@ public class CatchService : ICatchService
 
     private static void ApplyUpdate(Catch existing, UpdateCatchRequest r)
     {
-        existing.Species = r.Species;
         existing.Length = r.Length;
         existing.Weight = r.Weight;
         existing.Note = r.Note;
-        existing.CaughtAt = DateTime.SpecifyKind(r.CaughtAt, DateTimeKind.Utc);
+        existing.CaughtAt = r.CaughtAt;
+        existing.TimingJson = r.Timing?.Write();
         existing.LastModified = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Utc);
         existing.Depth = r.Depth;
         existing.Latitude = r.Latitude;
@@ -177,12 +204,48 @@ public class CatchService : ICatchService
         existing.Bait = MapFromBaitDtoToBait(r.Bait);
     }
 
-    private static void ValidateCatchTime(DateTime catchTime, FishingTrip trip)
+    private static CatalogueFish RequireFish(string id)
+        => FishCatalogue.Find(id) ?? throw new BusinessRuleException("Choose a species from the catalogue.");
+
+    private async Task ApplySpeciesAsync(Catch existing, UpdateCatchRequest request, CancellationToken ct)
     {
-        if (catchTime < trip.StartTime)
+        var identified = existing.SpeciesId is not null || existing.CustomSpeciesId is not null;
+        if (request.SpeciesId is null && request.CustomSpeciesId is null)
+        {
+            ApplyText(existing, request.Species, identified);
+            return;
+        }
+
+        // Preserve the saved label on unrelated edits, including retired identities.
+        if (request.SpeciesId == existing.SpeciesId && request.CustomSpeciesId == existing.CustomSpeciesId)
+            return;
+        var name = request.CustomSpeciesId is Guid custom
+            ? (await _custom.GetAsync(custom, ct)).Name
+            : RequireFish(request.SpeciesId!).Name;
+        if (!identified) PreserveOriginal(existing, request.OriginalSpecies);
+        existing.SpeciesId = request.SpeciesId;
+        existing.CustomSpeciesId = request.CustomSpeciesId;
+        existing.Species = name;
+    }
+
+    private static void PreserveOriginal(Catch existing, string? original) =>
+        existing.OriginalSpecies ??= string.IsNullOrWhiteSpace(original) ? existing.Species : original;
+
+    private static void ApplyText(Catch existing, string text, bool identified)
+    {
+        // An older client can edit notes, but cannot detach or relabel an accepted ID.
+        if (identified && text != existing.Species)
+            throw new BusinessRuleException("Use the picker to change an identified species.");
+        existing.Species = text;
+    }
+
+    internal static void ValidateCatchTime(DateTime? catchTime, FishingTrip trip)
+    {
+        var bounds = new TripTimeBounds(trip.StartTime, trip.EndTime);
+        if (catchTime < bounds.First)
             throw new BusinessRuleException("Catch time cannot be before the trip started.");
 
-        if (trip.EndTime.HasValue && catchTime > trip.EndTime.Value)
+        if (catchTime > bounds.Last)
             throw new BusinessRuleException("Catch time cannot be after the trip ended.");
     }
 }

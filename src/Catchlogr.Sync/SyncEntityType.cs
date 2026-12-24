@@ -7,6 +7,8 @@ namespace Catchlogr.Sync;
 public static class SyncEntityType
 {
     /// <summary>Key for fishing trip sync metadata.</summary>
-    public const string FishingTrip = "FishingTrip";
-    public const string Catch = "Catch";
+    public const string FishingTrip = "FishingTrip:v2";
+
+    /// <summary>Key for catch sync metadata.</summary>
+    public const string Catch = "Catch:v2";
 }

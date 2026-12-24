@@ -1,3 +1,4 @@
+import { raceCreates } from './replay.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { API, jsonRequest, login } from './support.mjs';
@@ -35,5 +36,6 @@ export async function ownershipFlow(browser, ownerTokens) {
     const response = await fetch(`${API}${path}`, { headers, signal: AbortSignal.timeout(15000) });
     assert.equal(response.status, 404, 'Foreign resource must remain inaccessible');
   }
+  await raceCreates(headers);
   console.log('PASS: second-account trip, catch and photo isolation');
 }

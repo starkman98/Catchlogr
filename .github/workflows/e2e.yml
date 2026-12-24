@@ -8,8 +8,6 @@ on:
         type: boolean
         required: false
         default: false
-  pull_request:
-    branches: [dev, main]
 
 permissions:
   contents: read
@@ -20,8 +18,8 @@ concurrency:
 
 jobs:
   android-e2e:
-    # A persistent emulator host executes only code from this repository.
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    # Keep the persistent host reserved for explicit manual runs.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: [catchlogr-e2e]
     timeout-minutes: 35
     steps:
@@ -38,7 +36,7 @@ jobs:
       - name: Run isolated Android E2E
         shell: bash
         env:
-          E2E_RECORD_VIDEO: ${{ github.event_name == 'workflow_dispatch' && inputs.record_videos && '1' || '0' }}
+          E2E_RECORD_VIDEO: ${{ inputs.record_videos && '1' || '0' }}
         run: |
           source "$HOME/.local/share/catchlogr-android/env.sh"
           export DOTNET_ROOT="$HOME/.dotnet"
@@ -55,7 +53,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Upload requested recordings
-        if: always() && github.event_name == 'workflow_dispatch' && inputs.record_videos
+        if: always() && inputs.record_videos
         uses: actions/upload-artifact@v4
         with:
           name: android-e2e-videos

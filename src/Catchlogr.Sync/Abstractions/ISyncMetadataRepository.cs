@@ -1,3 +1,5 @@
+using Catchlogr.Sync.Entities;
+
 namespace Catchlogr.Sync.Abstractions;
 
 /// <summary>
@@ -12,9 +14,12 @@ public interface ISyncMetadataRepository
     /// </summary>
     Task<DateTime?> GetLastSyncAsync(string entityType, CancellationToken ct = default);
 
-    /// <summary>
-    /// Saves (or updates) the last sync timestamp for the given entity type.
-    /// Call this after a successful sync to advance the cursor.
-    /// </summary>
-    Task SetLastSyncAsync(string entityType, DateTime syncTime, CancellationToken ct = default);
+    /// <summary>Commit guarded trip writes together with the server cursor.</summary>
+    Task CommitTripsAsync(IReadOnlyList<FishingTripLocalEntity> rows, DateTime cursor, CancellationToken ct);
+
+    /// <summary>Commit guarded catch writes and their cursor only with live local parents.</summary>
+    Task CommitCatchesAsync(IReadOnlyList<CatchLocalEntity> rows, DateTime cursor, CancellationToken ct);
+
+    /// <summary>Request a full trip replay when a catch references a missing older trip.</summary>
+    Task ReplayTripsAsync(CancellationToken ct);
 }

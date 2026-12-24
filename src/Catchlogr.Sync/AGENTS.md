@@ -11,9 +11,8 @@ Applies to this directory and descendants, together with the root instructions.
 - Preserve backend/account isolation through the repository abstractions and
   their Mobile implementations; cursor state must remain in the correct scope.
 - Read [Sync strategy](../../docs/SYNC_STRATEGY.md) before changing cursors,
-  conflict resolution, deletion, or photos. Current reconciliation is not atomic
-  with cursor advancement, and remote hard deletes do not propagate tombstones.
-  Do not describe either guarantee as implemented.
+  conflict resolution, deletion, or photos. Preserve the transaction for each
+  download and its cursor. Remote hard deletes do not propagate tombstones.
 
 Start in Services for reconciliation, Entities for local state, and Abstractions
 for storage/API boundaries. For persisted fields or DTO changes, inspect both

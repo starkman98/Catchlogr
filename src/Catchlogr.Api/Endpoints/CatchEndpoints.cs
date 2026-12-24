@@ -27,6 +27,7 @@ public static class CatchEndpoints
             .Produces<CatchResponse>(StatusCodes.Status201Created)
             .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
             .WithSummary("Create a catch on a trip");
 
         // Flat routes — act on a single known catch or sync
@@ -47,6 +48,7 @@ public static class CatchEndpoints
             .Produces<CatchResponse>(StatusCodes.Status200OK)
             .Produces<ValidationProblemDetails>(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
             .WithSummary("Update an existing catch");
 
         catchesGroup.MapDelete("/{id:guid}", DeleteAsync)

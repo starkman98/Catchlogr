@@ -16,8 +16,15 @@ public sealed class UpdateCatchRequestValidator : AbstractValidator<UpdateCatchR
             .NotEmpty().WithMessage("Species is required.")
             .MaximumLength(100).WithMessage("Species must be 100 characters or fewer.");
 
+        RuleFor(c => c.OriginalSpecies).Null().When(c => c.SpeciesId is null && c.CustomSpeciesId is null);
+        RuleFor(c => c.CustomSpeciesId).NotEqual(Guid.Empty);
+        RuleFor(c => c.CustomSpeciesId).Null().When(c => c.SpeciesId is not null)
+            .WithMessage("Choose either a private species or a catalogue species.");
+        RuleFor(c => c.SpeciesId).MaximumLength(200);
+
         RuleFor(c => c.CaughtAt)
-            .NotEmpty().WithMessage("CaughtAt is required.");
+            .Must((c, instant) => CatchTimingRules.Valid(instant, c.Timing))
+            .WithMessage("Choose an exact UTC instant, increasing UTC interval or unknown timing.");
 
         RuleFor(c => c.Length)
             .GreaterThan(0).WithMessage("Length must be greater than 0.")

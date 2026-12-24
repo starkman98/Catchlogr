@@ -10,6 +10,16 @@ import emulator
 class HostOwnershipTests(unittest.TestCase):
     """The wrapper owns only emulator/Appium processes it actually started."""
 
+    def test_appium_timeout_does_not_allocate_an_emulator(self):
+        with patch.object(emulator, "emulator_ready", side_effect=[False, True]), \
+                patch.object(emulator, "appium_ready", return_value=False), \
+                patch.object(emulator, "require_free_ports"), \
+                patch.object(emulator, "wait_http", side_effect=RuntimeError("Appium timeout")), \
+                patch.object(emulator, "start_process") as start:
+            with self.assertRaisesRegex(RuntimeError, "Appium timeout"):
+                emulator.start_hosts([], Mock(), "/fake/adb", "catchlogr-api36")
+        self.assertEqual([call.args[2][0] for call in start.call_args_list], ["appium"])
+
     def test_live_hosts_are_reused(self):
         children = []
         with patch.object(emulator, "emulator_ready", return_value=True), \

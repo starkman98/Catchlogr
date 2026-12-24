@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <EmbeddedResource Include="../../catalogue/fish-se-v1.json" LogicalName="fish-se-v1.json" />
     <ProjectReference Include="..\Catchlogr.Domain\Catchlogr.Domain.csproj" />
     <ProjectReference Include="..\Catchlogr.Contracts\Catchlogr.Contracts.csproj" />
   </ItemGroup>

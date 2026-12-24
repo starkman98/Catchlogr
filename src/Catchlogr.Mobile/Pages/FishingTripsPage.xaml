@@ -4,108 +4,153 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:entities="clr-namespace:Catchlogr.Sync.Entities;assembly=Catchlogr.Sync"
+    xmlns:pages="clr-namespace:Catchlogr.Mobile.Pages"
     xmlns:vm="clr-namespace:Catchlogr.Mobile.Core.ViewModels;assembly=Catchlogr.Mobile.Core"
     x:DataType="vm:FishingTripsViewModel"
     x:Name="page"
     Title="{Binding Title}">
 
     <ContentPage.ToolbarItems>
-        <ToolbarItem AutomationId="AddTripButton" Text="+" Command="{Binding AddTripCommand}" Order="Primary" Priority="0" />
         <ToolbarItem Text="Sign out" Command="{Binding LogoutCommand}" Order="Secondary" Priority="1" />
     </ContentPage.ToolbarItems>
 
-    <Grid RowDefinitions="Auto,*">
-        <Border
-            Padding="16,12"
-            Grid.Row="0"
-            IsVisible="{Binding HasStatusMessage}">
-            <Label Text="{Binding StatusMessage}" TextColor="Orange"/>
-        </Border>
+    <ContentPage.Triggers>
+        <DataTrigger TargetType="ContentPage" Binding="{Binding History.Editing}" Value="True">
+            <Setter Property="Shell.NavBarIsVisible" Value="False" />
+        </DataTrigger>
+    </ContentPage.Triggers>
 
-        <!--  Pull-to-refresh triggers a full sync  -->
-        <RefreshView Grid.Row="1" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
-            <CollectionView ItemsSource="{Binding Trips}" SelectionMode="None">
+    <Grid>
+        <Grid RowDefinitions="Auto,*">
+            <Grid.Triggers>
+                <DataTrigger TargetType="Grid" Binding="{Binding History.Editing}" Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Grid.Triggers>
+            <VerticalStackLayout Padding="16,8" Spacing="8">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Style="{StaticResource PrimaryAction}" Text="Log catch" AutomationId="LogCatchButton" Command="{Binding LogCatchCommand}" />
+                    <Button Grid.Column="1" Text="Start trip" AutomationId="AddTripButton" Command="{Binding AddTripCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="History" Style="{StaticResource Section}" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Filters" AutomationId="HistoryFilters" Command="{Binding History.ToggleCommand}" />
+                </Grid>
+            </VerticalStackLayout>
 
-                <CollectionView.EmptyView>
-                    <Label
-                        Margin="24"
-                        HorizontalTextAlignment="Center"
-                        Text="No fishing trips yet.&#10;Pull down to sync or tap + to add one."
-                        VerticalOptions="Center" />
-                </CollectionView.EmptyView>
+            <!--  Pull-to-refresh triggers a full sync  -->
+            <RefreshView Grid.Row="1" Command="{Binding SyncCommand}" IsRefreshing="{Binding IsRefreshing, Mode=TwoWay}">
+                <CollectionView ItemsSource="{Binding History.Results}" SelectionMode="None">
 
-                <CollectionView.ItemTemplate>
-                    <DataTemplate x:DataType="entities:FishingTripLocalEntity">
-                        <SwipeView>
-
-                            <!--  Swipe left to reveal delete  -->
-                            <SwipeView.RightItems>
-                                <SwipeItems>
-                                    <SwipeItem
-                                        BackgroundColor="Red"
-                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteTripCommand}"
-                                        CommandParameter="{Binding .}"
-                                        Text="Delete" />
-                                </SwipeItems>
-                            </SwipeView.RightItems>
-
-                            <!--  Tap anywhere on the row to edit  -->
-                            <Grid
-                                Padding="16,12"
-                                ColumnDefinitions="*,Auto"
-                                RowDefinitions="Auto,Auto,Auto">
-                                <Grid.GestureRecognizers>
-                                    <TapGestureRecognizer
-                                        Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectTripCommand}"
-                                        CommandParameter="{Binding .}" />
-                                </Grid.GestureRecognizers>
-
-                                <Label
-                                    Grid.Row="0" Grid.Column="0"
-                                    FontAttributes="Bold"
-                                    FontSize="16"
-                                    Text="{Binding Name}" />
-
-                                <Label
-                                    Grid.Row="1" Grid.Column="0"
-                                    FontSize="13"
-                                    Text="{Binding LocationName}"
-                                    TextColor="Gray" />
-
-                                <Label
-                                    Grid.Row="2" Grid.Column="0"
-                                    FontSize="12"
-                                    Text="{Binding StartTime, StringFormat='{0:MMM dd, yyyy  HH:mm}'}"
-                                    TextColor="Gray" />
-
-                                <!--  Orange dot = has unsynced local changes  -->
-                                <!--<Label
-                                    Grid.Row="0" Grid.Column="1"
-                                    Grid.RowSpan="3"
-                                    FontSize="10"
-                                    IsVisible="{Binding IsDirty}"
-                                    Text="●"
-                                    TextColor="Orange"
-                                    VerticalOptions="Center" />-->
-                                <BoxView
-                                    Grid.Row="0" Grid.Column="1"
-                                    Grid.RowSpan="3"
-                                    VerticalOptions="Center"
-                                    WidthRequest="8"
-                                    HeightRequest="8"
-                                    CornerRadius="4"
-                                    Color="Orange"
-                                    IsVisible="{Binding IsDirty}"
-                                    Background="Transparent"
-                                    />
+                    <CollectionView.Header>
+                        <VerticalStackLayout Padding="16,0,16,8" Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Retry.HasProblem, TargetNullValue=False}">
+                                <Label AutomationId="FishingTripsSyncProblem" Text="{Binding Retry.Problem}" VerticalOptions="Center" Style="{StaticResource Problem}" />
+                                <Button Grid.Column="1" Text="Retry" IsVisible="{Binding Retry.CanRetry}" Command="{Binding SyncCommand}" />
+                                <Button Grid.Column="1" Text="Sign out" IsVisible="{Binding Retry.NeedsLogin}" Command="{Binding LogoutCommand}" />
                             </Grid>
+                            <Label Style="{StaticResource Supporting}" Text="{Binding History.Summary}" AutomationId="HistoryCount" />
+                            <Label Text="{Binding History.EmptyMessage}" IsVisible="False">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding History.Results.Count}" Value="0">
+                                        <Setter Property="IsVisible" Value="True" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                        </VerticalStackLayout>
+                    </CollectionView.Header>
 
-                        </SwipeView>
-                    </DataTemplate>
-                </CollectionView.ItemTemplate>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="entities:FishingTripLocalEntity">
+                            <SwipeView>
 
-            </CollectionView>
-        </RefreshView>
+                                <!--  Swipe left to reveal delete  -->
+                                <SwipeView.RightItems>
+                                    <SwipeItems>
+                                        <SwipeItem
+                                            BackgroundColor="{StaticResource Danger}"
+                                            Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteTripCommand}"
+                                            CommandParameter="{Binding .}"
+                                            Text="Delete" />
+                                    </SwipeItems>
+                                </SwipeView.RightItems>
+
+                                <!-- Tap the summary to open this trip. -->
+                                <VerticalStackLayout Margin="16,4"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource Surface}, Dark={StaticResource SurfaceDark}}">
+                                    <Grid
+                                        Padding="12,12,12,0"
+                                        RowDefinitions="Auto,Auto,Auto,Auto">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectTripCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        </Grid.GestureRecognizers>
+
+                                        <Label
+                                            Grid.Row="0" Grid.Column="0"
+                                            FontAttributes="Bold"
+                                            FontSize="16"
+                                            Text="{Binding Name}" />
+
+                                        <Label
+                                            Grid.Row="1" Grid.Column="0"
+                                            Style="{StaticResource Supporting}"
+                                            Text="{Binding LocationName}" />
+
+                                        <Label
+                                            Grid.Row="2" Grid.Column="0"
+                                            Style="{StaticResource Supporting}"
+                                            Text="{Binding LocalStart, StringFormat='{0:MMM dd, yyyy  HH:mm}'}" />
+                                        <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
+                                            <Label Text="{Binding Status}" />
+                                            <Label Grid.Column="1" HorizontalTextAlignment="End" Text="{Binding CatchCount, StringFormat='Catches ({0})'}" />
+                                        </Grid>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <Button Text="Open trip" Style="{StaticResource QuietAction}" SemanticProperties.Hint="{Binding Name}"
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.SelectTripCommand}"
+                                                CommandParameter="{Binding .}" />
+                                        <Button Grid.Column="1" Text="Delete trip" Style="{StaticResource DangerAction}"
+                                                SemanticProperties.Hint="{Binding Name}"
+                                                Command="{Binding Source={x:Reference page}, Path=BindingContext.DeleteTripCommand}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </SwipeView>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+
+                </CollectionView>
+            </RefreshView>
+        </Grid>
+        <Grid Padding="{StaticResource PageInset}" RowDefinitions="Auto,*" RowSpacing="8"
+              IsVisible="{Binding History.Editing}">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Button Style="{StaticResource QuietAction}" Text="Reset" AutomationId="HistoryReset" Command="{Binding History.ResetCommand}" />
+                <Button Style="{StaticResource PrimaryAction}" Grid.Column="1" Text="Show trips" AutomationId="HistoryShow" Command="{Binding History.ToggleCommand}" />
+            </Grid>
+            <ScrollView Grid.Row="1">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding History.Summary}" Style="{StaticResource Section}" />
+                    <Label Style="{StaticResource Field}" Text="Named water or destination" />
+                    <Entry AutomationId="HistoryWater" Placeholder="Any water" Text="{Binding History.Water}" ClearButtonVisibility="WhileEditing" />
+                    <Label Style="{StaticResource Field}" Text="Trip start · local date (YYYY-MM-DD)" />
+                    <Entry AutomationId="HistoryFrom" Placeholder="One day or first date" Text="{Binding History.From}" ClearButtonVisibility="WhileEditing" />
+                    <Label Text="Last date (optional, inclusive)" />
+                    <Entry AutomationId="HistoryThrough" Placeholder="Through (inclusive, optional)" Text="{Binding History.Through}" ClearButtonVisibility="WhileEditing" />
+                    <Label Style="{StaticResource Field}" Text="Species caught" />
+                    <Label Text="{Binding History.Picker.Selection}" FontAttributes="Bold" />
+                    <Button Style="{StaticResource QuietAction}" Text="Clear species" IsVisible="{Binding History.Picker.CanUndo}" Command="{Binding History.Picker.UndoCommand}" />
+                    <Button Text="Choose species" AutomationId="HistorySpecies" Command="{Binding History.ChooseCommand}" />
+                    <VerticalStackLayout IsVisible="{Binding History.Choosing}">
+                        <Label Text="Select a result to filter by fish." />
+                        <pages:SpeciesPicker BindingContext="{Binding History.Picker}" />
+                        <Button Style="{StaticResource QuietAction}" Text="Catalogue sources" Command="{Binding HistoryCreditCommand}" />
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
     </Grid>
 
 </ContentPage>

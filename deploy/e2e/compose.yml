@@ -56,7 +56,7 @@ services:
       ASPNETCORE_Kestrel__Certificates__Default__Path: /certs/server.crt
       ASPNETCORE_Kestrel__Certificates__Default__KeyPath: /certs/server.key
     ports:
-      - 127.0.0.1:15001:8080
+      - 127.0.0.1:${E2E_API_PORT:-15001}:8080
       - 127.0.0.1:17160:8443
     volumes:
       - ${E2E_CERT_DIRECTORY:?Runner must supply certificates}:/certs:ro

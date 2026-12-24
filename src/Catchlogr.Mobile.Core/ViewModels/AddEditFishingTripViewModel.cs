@@ -1,3 +1,4 @@
+using Catchlogr.Mobile.Core.Data;
 using Catchlogr.Mobile.Core.Services;
 using Catchlogr.Mobile.Core.Services.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,6 +17,7 @@ namespace Catchlogr.Mobile.Core.ViewModels;
 /// </summary>
 public partial class AddEditFishingTripViewModel : BaseViewModel
 {
+    private readonly AccountBinding _account;
     private readonly IAppInteraction _interaction;
     private readonly IAppNavigator _navigator;
 
@@ -24,12 +26,18 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private readonly ILocationSearchApiClient _locationSearchApiClient;
     private readonly ILogger<AddEditFishingTripViewModel> _logger;
     private int _localId;
+    private int _queryVersion;
+    private bool _loadedTrip;
+    private TripTiming _loaded;
+    private (DateTime Date, TimeSpan Time)? _originalPicker;
+    private (DateTime Date, TimeSpan Time)? PlanPicker => HasPlan ? (PlanDate, PlanTime) : null;
+    private Task _loading = Task.CompletedTask;
 
     // -------------------------------------------------------------------------
     // Form Properties
     // -------------------------------------------------------------------------
 
-    [ObservableProperty] public partial string Name { get; set; } = string.Empty;
+    [ObservableProperty] public partial string Name { get; set; } = $"Fishing trip {DateTime.Now:g}";
     [ObservableProperty] public partial string? LocationName { get; set; }
     [ObservableProperty] public partial string? Note { get; set; }
 
@@ -67,6 +75,20 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     [NotifyPropertyChangedFor(nameof(IsLocationActionIdle))]
     public partial bool IsSearchingLocation { get; set; }
 
+    /// <summary>Only new and active outings offer a reminder.</summary>
+    [ObservableProperty] public partial bool CanPlan { get; set; } = true;
+
+    /// <summary>Whether to keep an optional planned end.</summary>
+    [ObservableProperty] public partial bool HasPlan { get; set; }
+
+    /// <summary>Local date chosen for the reminder.</summary>
+    [ObservableProperty] public partial DateTime PlanDate { get; set; } = DateTime.Now.AddHours(1).Date;
+
+    /// <summary>Local time chosen for the reminder.</summary>
+    [ObservableProperty] public partial TimeSpan PlanTime { get; set; } = DateTime.Now.AddHours(1).TimeOfDay;
+
+    private DateTime? PlannedEndUtc => HasPlan ? ToUtc(PlanDate, PlanTime) : null;
+
     // DatePicker and TimePicker are separate controls in MAUI
     [ObservableProperty] public partial DateTime StartDate { get; set; } = DateTime.Today;
     [ObservableProperty] public partial TimeSpan StartTimeOfDay { get; set; } = DateTime.Now.TimeOfDay;
@@ -102,8 +124,9 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     {
         set
         {
-            if (int.TryParse(value, out var id) && id > 0)
-                _ = LoadTripAsync(id);
+            if (IsBusy || !int.TryParse(value, out var id) || id <= 0) return;
+            var version = ++_queryVersion;
+            _loading = _account.RunAsync(() => LoadTripAsync(id, version));
         }
     }
 
@@ -113,21 +136,22 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     /// <summary>
     /// Initializes a new instance of <see cref="AddEditFishingTripViewModel"/>.
     /// </summary>
-    /// <param name="repository">Repository used to persist trips locally.</param>
+    /// <param name="data">Repository used to persist trips locally.</param>
     /// <param name="deviceLocationService">Service used to capture device coordinates.</param>
     /// <param name="locationSearchApiClient">Client used to search locations through the API.</param>
     /// <param name="logger">Logger used for unexpected location failures.</param>
     public AddEditFishingTripViewModel(
         IAppInteraction interaction,
         IAppNavigator navigator,
-        IFishingTripLocalRepository repository,
+        TripEditorData data,
         IDeviceLocationService deviceLocationService,
         ILocationSearchApiClient locationSearchApiClient,
         ILogger<AddEditFishingTripViewModel> logger)
     {
+        _account = new(data.Session);
         _interaction = interaction;
         _navigator = navigator;
-        _repository = repository;
+        _repository = data.Trips;
         _deviceLocationService = deviceLocationService;
         _locationSearchApiClient = locationSearchApiClient;
         _logger = logger;
@@ -140,8 +164,27 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
 
     /// <summary>Validates and saves the trip locally, then navigates back.</summary>
     [RelayCommand]
-    private async Task SaveAsync()
+    private Task SaveAsync() => RunEditorActionAsync(SaveTripAsync);
+
+    private async Task RunEditorActionAsync(Func<Task> action)
     {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            await _account.RunAsync(action);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task SaveTripAsync()
+    {
+        await _loading;
+        if (!_account.IsCurrent) return;
+        if (IsEditMode && !_loadedTrip) return;
         if (string.IsNullOrWhiteSpace(Name))
         {
             await _interaction.DisplayAlertAsync("Validation", "Name is required.", "OK");
@@ -151,24 +194,40 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         var startTimeUtc = ToUtc(StartDate.Date, StartTimeOfDay);
         var endTimeUtc = HasEndDate ? (DateTime?)ToUtc(EndDate, EndTimeOfDay) : null;
 
-        if (endTimeUtc.HasValue && endTimeUtc < startTimeUtc)
+        if (endTimeUtc.HasValue && endTimeUtc <= startTimeUtc)
         {
             await _interaction.DisplayAlertAsync("Validation", "End date must be after start date.", "OK");
             return;
         }
 
-        if (IsEditMode)
-            await UpdateExistingTripAsync(startTimeUtc, endTimeUtc);
-        else
-            await AddNewTripAsync(startTimeUtc, endTimeUtc);
+        await PersistAsync(startTimeUtc, endTimeUtc);
+    }
 
-        await _navigator.GoToAsync("..");
+    private async Task PersistAsync(DateTime startTimeUtc, DateTime? endTimeUtc)
+    {
+        try
+        {
+            if (IsEditMode)
+                await UpdateExistingTripAsync(startTimeUtc, endTimeUtc);
+            else
+                await AddNewTripAsync(startTimeUtc, endTimeUtc);
+        }
+        catch (TripValidationException ex)
+        {
+            if (_account.IsCurrent) await _interaction.DisplayAlertAsync("Trip", ex.Message, "OK");
+            return;
+        }
+
+        if (_account.IsCurrent) await _navigator.GoToAsync("..");
     }
 
     /// <summary>Navigates back without saving.</summary>
     [RelayCommand]
-    private async Task CancelAsync()
-        => await _navigator.GoToAsync("..");
+    private Task CancelAsync() => RunEditorActionAsync(() =>
+    {
+        ++_queryVersion;
+        return _navigator.GoToAsync("..");
+    });
 
     /// <summary>Captures the current device coordinates for weather lookup.</summary>
     [RelayCommand]
@@ -303,12 +362,15 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private async Task LoadTripAsync(int id)
+    private async Task LoadTripAsync(int id, int version)
     {
-        var trip = await _repository.GetByIdAsync(id);
-        if (trip is null) return;
-
         _localId = id;
+        _loadedTrip = false;
+        var trip = await _repository.GetByIdAsync(id);
+        if (version != _queryVersion || !_account.IsCurrent) return;
+        if (trip is null) return;
+        _loadedTrip = true;
+
         Name = trip.Name;
         LocationName = trip.LocationName;
         Note = trip.Note;
@@ -321,6 +383,16 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
         StartDate = localStart.Date;
         StartTimeOfDay = localStart.TimeOfDay;
 
+        CanPlan = trip.IsActive == true;
+        HasPlan = trip.PlannedEndTime.HasValue;
+        if (trip.PlannedEndTime is DateTime plan)
+        {
+            var localPlan = DateTime.SpecifyKind(plan, DateTimeKind.Utc).ToLocalTime();
+            PlanDate = localPlan.Date;
+            PlanTime = localPlan.TimeOfDay;
+        }
+
+        RememberTiming(trip);
         HasEndDate = trip.EndTime.HasValue;
         if (trip.EndTime.HasValue)
         {
@@ -342,6 +414,8 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
             Note = Note,
             StartTime = startTime,
             EndTime = endTime,
+            PlannedEndTime = PlannedEndUtc,
+            IsActive = !endTime.HasValue,
             CreatedAt = DateTime.UtcNow
         };
         await _repository.AddAsync(trip);
@@ -350,16 +424,37 @@ public partial class AddEditFishingTripViewModel : BaseViewModel
     private async Task UpdateExistingTripAsync(DateTime startTime, DateTime? endTime)
     {
         var trip = await _repository.GetByIdAsync(_localId);
-        if (trip is null) return;
+        if (trip is null || !_account.IsCurrent) return;
 
+        if (_loaded.IsActive != trip.IsActive || _loaded.EndTime != trip.EndTime)
+            throw new TripValidationException("This trip changed. Reopen it before editing.");
+
+        ApplyPlan(trip);
         trip.Name = Name;
         trip.LocationName = LocationName;
         trip.Latitude = Latitude;
         trip.Longitude = Longitude;
         trip.Note = Note;
         trip.StartTime = startTime;
+        if (endTime.HasValue || trip.EndTime.HasValue)
+            trip.IsActive = false;
         trip.EndTime = endTime;
         await _repository.UpdateAsync(trip);
+        if (_account.IsCurrent) RememberTiming(trip);
+    }
+
+    private void RememberTiming(FishingTripLocalEntity trip)
+    {
+        _loaded = trip.Timing;
+        _originalPicker = PlanPicker;
+    }
+
+    private void ApplyPlan(FishingTripLocalEntity trip)
+    {
+        if (!CanPlan || PlanPicker == _originalPicker) return;
+        if (_loaded.PlannedEndTime != trip.PlannedEndTime && PlannedEndUtc != trip.PlannedEndTime)
+            throw new TripValidationException("The planned end changed. Reopen the trip to review it.");
+        trip.PlannedEndTime = PlannedEndUtc;
     }
 
     private static DateTime ToUtc(DateTime localDate, TimeSpan localTime)

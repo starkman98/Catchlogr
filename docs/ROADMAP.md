@@ -23,7 +23,6 @@ Sync limitations are described in [Sync strategy](SYNC_STRATEGY.md#known-limitat
 - [ ] Add an interactive map-pin picker and optional reverse geocoding.
 - [ ] Add user-facing conflict visibility or a stronger merge strategy.
 - [ ] Add server deletion tombstones so remote deletes reconcile across devices.
-- [ ] Make downloaded row application and cursor advancement atomic; test interruption/cancellation.
 
 ## Future product work
 
