@@ -62,7 +62,8 @@ API 36 AVD with an emulated rear camera, and the build and automation tools on
 a fresh standard Ubuntu 24.04 runner. The pilot verifies archive checksums for
 emulator 37.2.13 and platform-tools 36.0.2 and uses that SDK copy of ADB
 throughout the run. It boots the emulator with 4096 MiB before the build,
-checks the package service, sets density and dismisses the keyguard.
+checks the package service, sets density, dismisses the keyguard and
+disables Android system animations.
 The full `tests/e2e/ci.py` journey below
 reuses the device and a loopback Appium server with continuous logcat capture
 disabled. Only the pilot sets `E2E_DEVICE_KEYBOARD_PROBE=1` to read the first
@@ -72,6 +73,7 @@ The pilot has separate concurrency and a 45-minute job limit.
 
 The job reports ADB state changes and checks emulator liveness, guest boot
 continuity and package service availability before stopping the emulator.
+On failure it reports allowlisted control names from any captured hierarchy.
 Only `result.json` is uploaded for seven days when available. Raw device and
 Appium logs stay on the disposable runner. The pilot adds no pull request
 check or deployment path.

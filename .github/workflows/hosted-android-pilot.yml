@@ -118,6 +118,9 @@ jobs:
           "${device[@]}" shell wm density 280
           "${device[@]}" shell svc power stayon true
           "${device[@]}" shell wm dismiss-keyguard
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "${device[@]}" shell settings put global "$scale" 0
+          done
           # Never print raw device identifiers, Android output or Appium messages.
           boot=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
           "${device[@]}" shell cat /proc/meminfo | grep -E '^Mem(Total|Available):'
@@ -183,6 +186,13 @@ jobs:
       - name: Report only known failure categories
         if: failure() && steps.suite.outcome == 'failure'
         run: |
+          # The hierarchy may contain synthetic or private text. Print only known control names.
+          for control in TripNameEntry TripLocationEntry SaveTripButton AddTripButton AddCatchButton \
+            SaveCatchButton CatchSpeciesEntry LoginEmailEntry alertTitle permission_allow_button; do
+            if grep -Fq ":id/$control\"" artifacts/e2e/*/ui.xml 2>/dev/null; then
+              echo "Failure hierarchy contains $control"
+            fi
+          done
           for marker in 'device offline' 'device not found' 'service not running' \
             'Settings app is not running' 'instrumentation process cannot be initialized' \
             'never started' 'Cannot start the' 'INSTALL_FAILED' 'socket hang up' 'timed out'; do
