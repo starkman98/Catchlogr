@@ -536,12 +536,13 @@ again. It checks the perch and `Catches (1)` in trip details and requests a
 capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
-and their catches download into fresh local storage. During this check and when
-opening the online trip to end it before the outage, a stale trip row click
-triggers one fresh lookup and click. The harness never repeats the End Trip
-click. Other failures propagate. It reports allowlisted WebDriver error categories
-without response bodies. Run `node --test tests/e2e/android.test.mjs` to check
-these rules with simulated responses. A SHA-256 comparison against
+and their catches download into fresh local storage. When opening a trip here,
+before ending the online trip, or from History during Reed Bay recovery, the
+harness locates the same row once more only if the click reports a stale element.
+It never repeats the End Trip click. Other failures propagate. The harness
+reports allowlisted WebDriver error categories without response bodies.
+Run `node --test tests/e2e/android.test.mjs` to check these rules with
+simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must
 leave exactly two trips and two catches. The journey stops the API again, edits
 the offline perch to **Recovered E2E perch**, restarts offline and leaves its
@@ -574,8 +575,9 @@ Identity, account-scoped SQLite, and the production sync orchestrator.
 Finally the journey seeds **Reed Bay recovery** through the authenticated API
 on the first account. Pull to refresh on Trips. The proxy holds the catch
 response after the trip download. Restart the app, allow the startup refresh
-to retry, then open the outing. Expect **Catches (2)** with **Bay perch** and
-**Bay pike** once each. The journey requests a capture in `download-recovery/`.
+to retry, then open the outing from History. Expect **Catches (2)** with
+**Bay perch** and **Bay pike** once each. The journey requests a capture in
+`download-recovery/`.
 This exercises interruption between streams. Portable SQLite tests inject
 failures and cancellation inside each transaction.
 

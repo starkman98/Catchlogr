@@ -3,6 +3,8 @@ import test from 'node:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { interruptDownload, recoverDownload } from './download-recovery.mjs';
+import { API } from './support.mjs';
 import { Android } from './android.mjs';
 import { endOnlineTrip } from './sync-flow.mjs';
 
@@ -24,6 +26,7 @@ function simulate(t, ...errors) {
   const calls = [];
   let lookup = 0;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.startsWith(`${API}/api/fishing-trips`)) return Response.json({ id: 'synthetic-trip' });
     const path = new URL(url).pathname.replace('/session/synthetic/', '');
     if (path === 'elements') {
       calls.push(JSON.parse(options.body).value);
@@ -53,6 +56,45 @@ test('before the outage a stale trip row is located again and the trip ends once
   assert.match(calls[4], /EndTripButton/);
   assert.deepEqual(calls.slice(5), ['element/3/click', '//*[@text="Ended" and @displayed="true"]']);
 });
+
+function simulateRecovery(t, ...rowErrors) {
+  const calls = simulate(t, null, ...rowErrors); // History opens on the first click.
+  const path = '/api/catches?cursor=synthetic';
+  const response = { statusCode: 200, resume() {} };
+  t.mock.method(android, 'refresh', async () => {
+    assert.equal(interruptDownload('GET', path, response, { destroyed: false, destroy() {} }), true);
+  });
+  t.mock.method(android, 'restart', async () => {
+    assert.equal(interruptDownload('GET', path, response, { once: (_, finish) => finish() }), false);
+  });
+  t.mock.method(android, 'source', async () => 'Catches (2)');
+  t.mock.method(android, 'capture', async () => {});
+  return calls;
+}
+
+test('interrupted download re-locates a stale Reed Bay row and verifies both fish', async t => {
+  const calls = simulateRecovery(t, stale);
+  await recoverDownload(android, { accessToken: 'synthetic' });
+  const row = '//*[@text="Reed Bay recovery" and @displayed="true"]';
+  assert.match(calls[0], /TripHistoryButton/);
+  assert.deepEqual(calls.slice(1), [
+    'element/1/click', row, 'element/2/click', row, 'element/3/click',
+    '//*[@text="Bay perch" and @displayed="true"]',
+    '//*[@text="Bay pike" and @displayed="true"]',
+  ]);
+  assert.equal(android.source.mock.callCount(), 1);
+  assert.equal(android.capture.mock.callCount(), 1);
+});
+
+for (const errors of [[stale, stale], ['no such element']]) {
+  test(`Reed Bay navigation stops after ${errors.join(' then ')}`, async t => {
+    const calls = simulateRecovery(t, ...errors);
+    await assert.rejects(recoverDownload(android, { accessToken: 'synthetic' }),
+      { name: `WebDriverError (${errors.at(-1)})` });
+    assert.equal(calls.length, 2 + 2 * errors.length);
+    assert.equal(android.capture.mock.callCount(), 0);
+  });
+}
 
 test('a stale End Trip click fails without repeating the mutation', async t => {
   const calls = simulate(t, null, stale);
