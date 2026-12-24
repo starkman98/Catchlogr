@@ -476,6 +476,12 @@ before APK installation, check the local run's `host.log` for emulator boot
 completion and QEMU stalls, then check host memory and swap pressure. Keep
 raw logs local. A startup timeout leaves the app journey untested.
 
+Before installing, the runner checks `pm path android` on the selected AVD.
+It uses `adb install --no-streaming` to transfer the APK separately from
+package processing. If installation fails, compare the transfer and package
+manager output with the local ADB transport log and teardown time. Emulator
+shutdown can also cause a transport disconnect.
+
 The full flow registers a unique account through MAUI, observes the check-email
 screen, verifies API and UI rejection before confirmation, finds that recipient's
 email, opens its real Web confirmation URL in Chromium, signs in through MAUI,

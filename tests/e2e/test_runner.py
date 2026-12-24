@@ -113,6 +113,14 @@ class CleanupTests(unittest.TestCase):
                     with android_host.prepare_android("/sdk/platform-tools/adb", device, {}):
                         self.fail("An unrelated emulator cannot run a scenario")
 
+    def test_unavailable_package_service_blocks_install(self):
+        with patch.object(Path, "is_file", return_value=True), patch.object(android_host, "run") as command:
+            command.return_value.stdout = ""
+            with self.assertRaisesRegex(android_host.BlockedError, "package service"):
+                android_host.install_android("adb", "emulator-5554")
+            command.assert_called_once_with("adb", "-s", "emulator-5554", "shell", "pm", "path", "android",
+                                            capture_output=True, text=True, timeout=10)
+
     def test_activity_resolution_failure_clears_the_installed_e2e_package(self):
         cleared_packages = []
 
@@ -123,6 +131,10 @@ class CleanupTests(unittest.TestCase):
                 return subprocess.CompletedProcess(args, 0, "1\n")
             if args[3:] == ("emu", "avd", "name"):
                 return subprocess.CompletedProcess(args, 0, "manual-qa\nOK\n")
+            if args[3:] == ("shell", "pm", "path", "android"):
+                return subprocess.CompletedProcess(args, 0, "package:/system/framework/framework-res.apk\n")
+            if "install" in args:
+                self.assertIn("--no-streaming", args)
             if "clear" in args:
                 cleared_packages.append(args[-1])
                 return subprocess.CompletedProcess(args, 0, "Success\n")

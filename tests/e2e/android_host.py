@@ -76,7 +76,11 @@ def install_android(adb, device):
     apk = ROOT / "src/Catchlogr.Mobile/bin/Local/net10.0-android/android-x64/com.catchlogr.e2e-Signed.apk"
     if not apk.is_file():
         raise RuntimeError("Build did not produce the E2E package")
-    run(adb, "-s", device, "install", "--no-incremental", "-r", str(apk), timeout=120)
+    reason = "Android package service unavailable before E2E installation"
+    if not read_device(adb, device, ("shell", "pm", "path", "android"), reason).startswith("package:"):
+        raise BlockedError(reason)
+    # Separate APK transfer from package processing so transport failures are visible.
+    run(adb, "-s", device, "install", "--no-streaming", "--no-incremental", "-r", str(apk), timeout=120)
 
 
 def clear_android(adb, device):
