@@ -79,7 +79,7 @@ jobs:
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
           test "$(command -v adb)" = "$ANDROID_HOME/platform-tools/adb"
           adb version
-          adb start-server
+          ADB_TRACE=transport adb start-server
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
@@ -96,8 +96,8 @@ jobs:
         run: |
           adb version
           emulator -avd catchlogr-api36 -port 5554 -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -lowram \
-            -memory 1536 -cores 2 -no-snapshot -no-metrics -read-only \
+            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan \
+            -memory 4096 -cores 2 -no-snapshot -no-metrics -read-only \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
           cleanup() {
@@ -120,6 +120,7 @@ jobs:
           "${device[@]}" shell wm dismiss-keyguard
           # Never print raw device identifiers, Android output or Appium messages.
           boot=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+          "${device[@]}" shell cat /proc/meminfo | grep -E '^Mem(Total|Available):'
           daemon=$(timeout 5 "${device[@]}" shell pidof adbd 2>/dev/null || true)
           if pci=$(timeout 5 "${device[@]}" shell 'cat /sys/bus/pci/devices/*/device' 2>/dev/null); then
             if grep -qi '0x1053' <<< "$pci"; then echo 'Virtio vsock found'; else echo 'Virtio vsock absent'; fi
@@ -172,6 +173,12 @@ jobs:
           if grep -Fq 'Skipping starting logcat capture' "$RUNNER_TEMP/appium.log"; then
             echo 'Appium continuous logcat capture disabled'
           fi
+          for marker in 'invalid magic' 'invalid data' 'read failed' 'write failed' 'Connection reset' \
+            'kicking transport' 'remote read' 'remote write' 'failed to read' 'failed to write' 'EOF'; do
+            if grep -Fqi "$marker" "/tmp/adb.$UID.log" "${TMPDIR:-/tmp}/adb.$UID.log" 2>/dev/null; then
+              echo "ADB server matched: $marker"
+            fi
+          done
           exit "$status"
       - name: Report only known failure categories
         if: failure() && steps.suite.outcome == 'failure'
