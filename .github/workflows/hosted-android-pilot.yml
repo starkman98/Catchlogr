@@ -19,7 +19,7 @@ jobs:
     env:
       E2E_RECORD_VIDEO: '0'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Check host and reserve space for Android and Compose
@@ -32,11 +32,11 @@ jobs:
           df -h /
           sudo rm -rf /usr/share/swift /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup
           df -h /
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
         env:
@@ -53,11 +53,16 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -accel-check
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          "$tools/avdmanager" create avd --name catchlogr-api36 --package "$image" --device pixel_6 <<< no
-          config="$HOME/.android/avd/catchlogr-api36.avd/config.ini"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          device="$ANDROID_AVD_HOME/catchlogr-api36.avd"
+          "$tools/avdmanager" create avd --name catchlogr-api36 --package "$image" --device pixel_6 --path "$device" <<< no
+          config="$device/config.ini"
           sed -i '/^hw.camera.back *=/d' "$config"
           echo 'hw.camera.back=emulated' >> "$config"
-      - uses: actions/setup-node@v4
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx catchlogr-api36
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - name: Install automation clients and server
@@ -72,7 +77,7 @@ jobs:
         run: python3 tests/e2e/ci.py
       - name: Upload scenario result
         if: always() && steps.suite.outcome != 'skipped'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: hosted-android-result
           path: artifacts/e2e/*/result.json
