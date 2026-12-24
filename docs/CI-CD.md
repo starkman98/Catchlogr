@@ -1,13 +1,14 @@
 # CI/CD
 
-Catchlogr uses three GitHub Actions workflows. The ordinary pull-request test and
-documentation jobs use a self-hosted Linux runner labelled `self-hosted`, `linux`, `x64`, and
+The ordinary pull-request test and documentation jobs use a self-hosted Linux
+runner labelled `self-hosted`, `linux`, `x64`, and
 `catchlogr`.
 
 ## Branch flow
 
 ```mermaid
 flowchart TD
+    PR["Same-repository PR to dev or main"] --> Hosted["Hosted Android E2E on Ubuntu"]
     Feature["feature/*"] -->|Pull request and checks| Dev[dev]
     Dev -->|Eligible push or manual deployment| Deploy["Deploy Dev workflow"]
     Deploy --> Tests["Unit and API integration tests"]
@@ -49,37 +50,64 @@ an in-memory sender, and photo storage with an isolated temporary directory. CI
 therefore does not require a PostgreSQL service.
 
 The self-hosted runner supplies the .NET SDK; its jobs report dotnet --info
-instead of installing an SDK. Mobile tests reference Mobile.Core; The ordinary CI workflow does not
+instead of installing an SDK. Mobile tests reference Mobile.Core. Ordinary CI does not
 build the MAUI shell or validate device UI. See [Validation](VALIDATION.md) for
 local commands and test limitations.
 
 ## Android E2E CI
 
-`.github/workflows/e2e.yml` adds a separate `android-e2e` job for pull requests to
-`dev`/`main` whose source repository is this repository, plus manual dispatch.
-Fork pull requests are skipped. It uses only the dedicated `catchlogr-e2e` label,
-a 35-minute timeout, read-only repository permissions, and host-wide workflow
-concurrency without cancelling an active run. It does not change deployment
-conditions or make E2E a required branch check.
+Both Android workflows use read-only repository permissions, disable persistent
+checkout credentials and run `tests/e2e/ci.py` with a disposable backend.
+[Validation](VALIDATION.md#isolated-authentication-and-sync-e2e) covers the
+scenarios, ports, isolation and local commands. Ordinary CI and deployment
+continue to use the separate `catchlogr` runner.
 
-The intended machine is **agent-server**, alongside its emulator/Appium tooling.
-The existing **LXC runner** retains its `catchlogr` label and ordinary CI/deployment
-work. The deployed development VM and developer laptop are not E2E backends.
-The workflow provisions disposable backend services and invokes
-`tests/e2e/ci.py`; [Validation](VALIDATION.md#isolated-authentication-and-sync-e2e)
-owns prerequisites, scenarios, ports, isolation, and local commands.
+### Automatic pull request runs
 
-The following is the test topology, not the shared development deployment.
-Appium controls the emulator; the scenario scripts also inspect API results and
-open the real Web confirmation page in Chromium. Backend services are disposable.
+`.github/workflows/hosted-android.yml` runs **Hosted Android E2E** for
+pull requests from this repository targeting `dev` or `main`. The job skips
+fork pull requests before checkout. Each PR has a separate concurrency group
+with no cancellation of active runs and a 45-minute job timeout.
+
+Each job provisions KVM, a Pixel 6 API 36 AVD with an emulated rear camera,
+and the build and automation tools on a fresh standard Ubuntu 24.04 runner.
+It verifies archive checksums for emulator 37.2.13 and platform-tools 36.0.2
+and uses that SDK copy of ADB throughout the run. It boots the emulator with
+4096 MiB before the build, checks the package service, sets density, dismisses
+the keyguard and disables Android system animations.
+
+The suite reuses the device and a loopback Appium server with continuous
+logcat capture disabled. Only the hosted job sets `E2E_DEVICE_KEYBOARD_PROBE=1`
+to read the first `mInputShown` value on the emulator before pressing Back.
+Missing or invalid output fails the journey. Other runners keep the Appium
+keyboard check.
+
+The job reports ADB state changes and checks emulator liveness, guest boot
+continuity and package service availability before stopping the emulator.
+On failure it reports allowlisted control names from any captured hierarchy.
+Only `result.json` is uploaded for seven days when available. Raw device and
+Appium logs stay on the disposable runner. Recording is disabled.
+
+### Manual agent-server runs
+
+`.github/workflows/e2e.yml` runs **Android E2E** only on `workflow_dispatch`.
+Select a trusted repository ref for this persistent host. The job uses the
+dedicated `catchlogr-e2e` label, a 35-minute timeout and a host-wide
+concurrency group independent of hosted runs. New requests do not cancel active runs.
+
+### Shared Android journey
+
+The hosted workflow starts the emulator and Appium before invoking the
+harness. On agent-server the harness starts missing hosts under the local
+verification lock. Each run uses its own backend on the selected machine.
 
 ```mermaid
 flowchart TD
-    GitHub["GitHub Actions: Android E2E"]
-    subgraph Host["agent-server"]
-        Runner["Runner labelled catchlogr-e2e"]
+    PR["Same-repository PR to dev or main"] --> Hosted["GitHub-hosted Ubuntu"]
+    Manual["Manual Android E2E"] --> Dedicated["agent-server: catchlogr-e2e"]
+    subgraph Host["Selected runner"]
         Python["Python: ci.py calls run.py"]
-        Lock["Host lock shared with local verification"]
+        Lock["Local harness lock"]
         Proxy["Loopback proxy for lost create replies"]
         Scenarios["JavaScript test scenarios"]
         Appium[Appium]
@@ -92,11 +120,11 @@ flowchart TD
             Mailpit["Mailpit: captured email"]
         end
     end
-    GitHub --> Runner
-    Runner --> Python
-    Python -->|Acquire before startup; hold through teardown| Lock
-    Python -->|Build and install app; prepare hosts| App
-    Python -->|Create, migrate and dispose stack| Stack
+    Hosted -->|Preboot emulator and Appium| Python
+    Dedicated --> Python
+    Python -->|Hold during harness execution| Lock
+    Python -->|Build and install app| App
+    Python -->|Manage stack| Stack
     Python -->|Run| Scenarios
     Scenarios -->|WebDriver commands| Appium
     Appium --> App
@@ -110,6 +138,8 @@ flowchart TD
     API --> DB
     API -->|Send account email| Mailpit
 ```
+
+### Dedicated runner setup and recordings
 
 The host owner installed and registered the dedicated runner on 2026-11-13;
 GitHub reported it online. Registration lets repository workflows execute code
@@ -136,7 +166,7 @@ repository and existing Linux x64 host. Stop job intake with
 `systemctl --user stop catchlogr-e2e-runner.service`. Removing the runner also
 requires removing its registration in repository Settings → Actions → Runners.
 
-Each job provisions Node.js 24, installs the locked Playwright client/browser,
+Each manual job provisions Node.js 24, installs the locked Playwright client/browser,
 loads the existing Android host environment, and builds the real E2E APK. The
 workflow selects the host SDK and MAUI workload under `~/.dotnet` and adds
 `~/.local/bin` to PATH so the service does not depend on an interactive shell.
@@ -146,7 +176,7 @@ Screenshots and raw host/WebDriver logs stay local. Retention is seven days.
 
 To request videos, open **Actions → Android E2E → Run workflow**, select the
 branch, and enable **Record Android and email confirmation videos**. The checkbox
-is off by default and automatic pull-request runs never enable recording. GitHub
+is off by default. GitHub
 must have this workflow on the default branch (`main`) before offering the manual
 run menu; once available, the branch selector can target `dev`.
 After the run, download `android-e2e-videos` from its Artifacts section. Requested
@@ -154,11 +184,6 @@ videos are uploaded even on test failure when available, with seven-day retentio
 The video artifact contains unredacted disposable test UI data; see
 [Validation](VALIDATION.md#isolated-authentication-and-sync-e2e) for recording scope
 and local commands.
-
-PR #16 triggered the workflow and the dedicated runner accepted its job. Initial
-attempts exposed missing Node.js and user SDK paths in the service environment;
-the workflow now configures these explicitly. A complete passing Actions run
-has not yet been verified.
 
 ## Development deployment
 
