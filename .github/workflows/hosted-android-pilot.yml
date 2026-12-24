@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 45
     env:
       E2E_RECORD_VIDEO: '0'
+      E2E_DEVICE_KEYBOARD_PROBE: '1'
     steps:
       - uses: actions/checkout@v6
         with:
