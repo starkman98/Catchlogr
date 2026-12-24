@@ -94,6 +94,7 @@ jobs:
           pid=$!
           cleanup() {
             if [[ -n "${monitor:-}" ]]; then kill "$monitor" 2>/dev/null || true; fi
+            if [[ -n "${appium_pid:-}" ]]; then kill "$appium_pid" 2>/dev/null || true; fi
             kill "$pid" 2>/dev/null || true
           }
           trap cleanup EXIT
@@ -128,6 +129,16 @@ jobs:
               print("ADB tracking connection closed")
           PYTHON
           monitor=$!
+          # No scenario consumes the continuous Appium logcat stream.
+          appium --address 127.0.0.1 --port 4723 --log-level info --log-no-colors \
+            --default-capabilities '{"appium:skipLogcatCapture":true}' > "$RUNNER_TEMP/appium.log" 2>&1 &
+          appium_pid=$!
+          deadline=$((SECONDS + 120))
+          until curl -fs --max-time 5 http://127.0.0.1:4723/status | jq -e '.value.ready == true' >/dev/null; do
+            kill -0 "$appium_pid"
+            if (( SECONDS >= deadline )); then echo 'Appium unavailable'; exit 1; fi
+            sleep 1
+          done
           status=0
           python3 tests/e2e/ci.py || status=$?
           if kill -0 "$pid" 2>/dev/null; then echo 'Emulator alive'; else echo 'Emulator exited'; fi
@@ -142,6 +153,10 @@ jobs:
           else
             echo 'Package service unavailable'
           fi
+          if kill -0 "$appium_pid" 2>/dev/null; then echo 'Appium alive'; else echo 'Appium exited'; fi
+          if grep -Fq 'Skipping starting logcat capture' "$RUNNER_TEMP/appium.log"; then
+            echo 'Appium continuous logcat capture disabled'
+          fi
           exit "$status"
       - name: Report only known failure categories
         if: failure() && steps.suite.outcome == 'failure'
@@ -149,7 +164,7 @@ jobs:
           for marker in 'device offline' 'device not found' 'service not running' \
             'Settings app is not running' 'instrumentation process cannot be initialized' \
             'never started' 'Cannot start the' 'INSTALL_FAILED' 'socket hang up' 'timed out'; do
-            if grep -Fqi "$marker" artifacts/e2e/*/host.log 2>/dev/null; then
+            if grep -Fqi "$marker" "$RUNNER_TEMP/appium.log" 2>/dev/null; then
               echo "Host log matched: $marker"
             fi
           done
