@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Android } from './android.mjs';
+import { endOnlineTrip } from './sync-flow.mjs';
 
 const stale = 'stale element reference';
 const android = new Android('synthetic');
@@ -42,6 +43,22 @@ test('trip navigation re-locates the same displayed row after a stale click', as
   await android.openTrip('Offline E2E trip');
   const selector = '//*[@text="Offline E2E trip" and @displayed="true"]';
   assert.deepEqual(calls, [selector, 'element/1/click', selector, 'element/2/click']);
+});
+
+test('before the outage a stale trip row is located again and the trip ends once', async t => {
+  const calls = simulate(t, stale);
+  await endOnlineTrip(android);
+  const row = '//*[@text="Online E2E trip" and @displayed="true"]';
+  assert.deepEqual(calls.slice(0, 4), [row, 'element/1/click', row, 'element/2/click']);
+  assert.match(calls[4], /EndTripButton/);
+  assert.deepEqual(calls.slice(5), ['element/3/click', '//*[@text="Ended" and @displayed="true"]']);
+});
+
+test('a stale End Trip click fails without repeating the mutation', async t => {
+  const calls = simulate(t, null, stale);
+  await assert.rejects(endOnlineTrip(android), { name: 'WebDriverError (stale element reference)' });
+  assert.match(calls[2], /EndTripButton/);
+  assert.equal(calls.length, 4);
 });
 
 test('a second stale click fails', async t => {

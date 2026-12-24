@@ -536,9 +536,10 @@ again. It checks the perch and `Catches (1)` in trip details and requests a
 capture in `recovered/`. These interruptions leave emulator networking enabled.
 
 The scenario clears only the E2E package, signs in again, and verifies both trips
-and their catches download into fresh local storage. In this step only, a stale
-element response to a trip row click triggers one fresh lookup and click. Other
-failures propagate. The harness reports allowlisted WebDriver error categories
+and their catches download into fresh local storage. During this check and when
+opening the online trip to end it before the outage, a stale trip row click
+triggers one fresh lookup and click. The harness never repeats the End Trip
+click. Other failures propagate. It reports allowlisted WebDriver error categories
 without response bodies. Run `node --test tests/e2e/android.test.mjs` to check
 these rules with simulated responses. A SHA-256 comparison against
 the private photo cache proves image bytes were downloaded. Another sync must

@@ -147,6 +147,13 @@ async function freshDownload(android, email, password) {
   await android.back();
 }
 
+/** Open the uploaded trip and end it once before the API outage. */
+export async function endOnlineTrip(android) {
+  await android.openTrip('Online E2E trip');
+  await android.click('EndTripButton');
+  await android.waitVisibleText('Ended');
+}
+
 /** Exercise real UI, SQLite, sync, authenticated API and disposable PostgreSQL. */
 export async function syncFlow(android, tokens, email, password) {
   const headers = { Authorization: `Bearer ${tokens.accessToken}` };
@@ -159,9 +166,7 @@ export async function syncFlow(android, tokens, email, password) {
   const photo = await verifyPhoto(caught, headers);
   console.log('PASS: online trip and catch upload');
   console.log('STEP: API outage, local persistence and recovery');
-  await android.tapText('Online E2E trip');
-  await android.click('EndTripButton');
-  await android.waitVisibleText('Ended');
+  await endOnlineTrip(android);
   await waitFor('first trip closure', async () => (await records(headers)).trips[0]?.isActive === false);
   await recoverOffline(android, headers);
   console.log('PASS: API outage, local persistence and recovery');
