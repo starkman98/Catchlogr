@@ -1,6 +1,7 @@
 """Manage the shared Linux Android E2E emulator and Appium server."""
 from contextlib import contextmanager
 import json
+from pathlib import Path
 import subprocess
 import time
 import urllib.request
@@ -49,6 +50,23 @@ def start_hosts(processes, log, adb, avd):
             time.sleep(2)
         require_avd(adb, "emulator-5554", avd)
         run(adb, "-s", "emulator-5554", "shell", "wm", "density", "280", timeout=30)
+        wait_for_boot_io()
+
+
+def wait_for_boot_io():
+    """Keep APK transfer out of the initial post-boot disk burst on shared Linux hosts."""
+    pressure = Path("/proc/pressure/io")
+    if not pressure.is_file():
+        return
+    print("Waiting for emulator boot I/O to settle...", flush=True)
+    time.sleep(15)
+    for attempt in range(10):
+        full = next((line for line in pressure.read_text().splitlines() if line.startswith("full ")), "")
+        if not full or float(full.split("avg10=")[1].split()[0]) < 10:
+            return
+        if attempt < 9:
+            time.sleep(5)
+    raise BlockedError("Host I/O pressure remained high after emulator boot")
 
 
 def start_process(processes, log, command):

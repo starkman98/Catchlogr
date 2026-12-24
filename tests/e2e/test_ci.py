@@ -10,6 +10,18 @@ import emulator
 class HostOwnershipTests(unittest.TestCase):
     """The wrapper owns only emulator/Appium processes it actually started."""
 
+    def test_boot_io_must_settle_before_install(self):
+        busy = "some avg10=63.00\nfull avg10=25.00 avg60=4.00"
+        quiet = "some avg10=18.00\nfull avg10=0.25 avg60=5.00"
+        with patch.object(emulator, "Path") as path, patch.object(emulator.time, "sleep") as sleep:
+            path.return_value.read_text.side_effect = [busy, quiet]
+            emulator.wait_for_boot_io()
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [15, 5])
+            path.return_value.read_text.side_effect = None
+            path.return_value.read_text.return_value = busy
+            with self.assertRaisesRegex(emulator.BlockedError, "I/O pressure"):
+                emulator.wait_for_boot_io()
+
     def test_appium_timeout_does_not_allocate_an_emulator(self):
         with patch.object(emulator, "emulator_ready", side_effect=[False, True]), \
                 patch.object(emulator, "appium_ready", return_value=False), \
