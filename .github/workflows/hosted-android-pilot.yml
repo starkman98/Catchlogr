@@ -88,7 +88,7 @@ jobs:
         run: |
           adb version
           emulator -avd catchlogr-api36 -port 5554 -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -lowram \
+            -gpu swiftshader -accel on -skin 720x1600 -feature -Vulkan -feature -VirtioVsockPipe -lowram \
             -memory 1536 -cores 2 -no-snapshot -no-metrics -read-only \
             > "$RUNNER_TEMP/emulator.log" 2>&1 &
           pid=$!
@@ -112,6 +112,10 @@ jobs:
           "${device[@]}" shell wm dismiss-keyguard
           # Never print raw device identifiers, Android output or Appium messages.
           boot=$(timeout 5 "${device[@]}" shell cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+          daemon=$(timeout 5 "${device[@]}" shell pidof adbd 2>/dev/null || true)
+          if pci=$(timeout 5 "${device[@]}" shell 'cat /sys/bus/pci/devices/*/device' 2>/dev/null); then
+            if grep -qi '0x1053' <<< "$pci"; then echo 'Virtio vsock found'; else echo 'Virtio vsock absent'; fi
+          fi
           server=$(pgrep -xo adb)
           test "$(readlink "/proc/$server/exe")" = "$ANDROID_HOME/platform-tools/adb"
           # Subscribe to ADB changes without starting a replacement server during a failure.
@@ -152,6 +156,9 @@ jobs:
             echo 'Package service ready'
           else
             echo 'Package service unavailable'
+          fi
+          if [[ -n "$daemon" ]] && latest=$(timeout 5 "${device[@]}" shell pidof adbd 2>/dev/null); then
+            if [[ "$daemon" == "$latest" ]]; then echo 'Guest adbd unchanged'; else echo 'Guest adbd restarted'; fi
           fi
           if kill -0 "$appium_pid" 2>/dev/null; then echo 'Appium alive'; else echo 'Appium exited'; fi
           if grep -Fq 'Skipping starting logcat capture' "$RUNNER_TEMP/appium.log"; then
