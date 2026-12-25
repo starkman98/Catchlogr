@@ -1,3 +1,4 @@
+import { keyboardShown } from './keyboard.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { PACKAGE, waitFor } from './support.mjs';
@@ -84,7 +85,7 @@ export class Android {
     await this.command('POST', `${this.prefix}/element/${element}/clear`, {});
     await this.command('POST', `${this.prefix}/element/${element}/value`, { text });
     // Android Back dismisses the keyboard only when it is shown.
-    const shown = await this.command('GET', `${this.prefix}/appium/device/is_keyboard_shown`);
+    const shown = await keyboardShown(() => this.command('GET', `${this.prefix}/appium/device/is_keyboard_shown`));
     if (shown) await this.command('POST', `${this.prefix}/back`, {});
   }
 

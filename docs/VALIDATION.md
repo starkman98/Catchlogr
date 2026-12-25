@@ -364,7 +364,10 @@ python3 tests/e2e/run.py --scenario saved-trip
 The runner builds the worktree's Local `com.catchlogr.e2e` APK and starts a
 fresh stack before launching missing hosts for `emulator-5554` (AVD
 `catchlogr-api36` by default). The automatic launcher uses a temporary AVD
-overlay with 3 GiB of RAM and four virtual cores. Before installing or
+overlay in low-RAM mode with 1536 MiB, two virtual cores, a 720×1600 display
+at 280 dpi and Vulkan disabled. The APK build
+disables persistent build servers to leave memory for the emulator, Appium
+and browser on the shared host. Before installing or
 clearing the E2E app, the runner checks that the selected emulator serial
 belongs to the designated AVD. This check also applies to manually started
 emulators and alternate serials. Set `E2E_AVD` to the exact name when using a
@@ -396,6 +399,16 @@ python3 tests/e2e/run.py --device emulator-5554
 The full suite command expects a booted dedicated emulator and Appium at
 `127.0.0.1:4723`. Use `python3 tests/e2e/ci.py` to run the full suite with
 automatic host startup and CI artifact paths. Use a dedicated test emulator.
+
+The runner waits for Appium before starting a missing emulator so Appium can
+initialize before emulator boot competes for resources. It checks Appium again
+before installation. The display and low-RAM settings apply only to an emulator
+the runner starts. It verifies the AVD before changing density. On the
+shared Linux host, keep `-lowram` with `-memory 1536` because the API 36 image
+can otherwise raise the allocation to 2560 MiB. If Appium readiness times out
+before APK installation, check the local run's `host.log` for emulator boot
+completion and QEMU stalls, then check host memory and swap pressure. Keep
+raw logs local. A startup timeout leaves the app journey untested.
 
 The full flow registers a unique account through MAUI, observes the check-email
 screen, verifies API and UI rejection before confirmation, finds that recipient's
